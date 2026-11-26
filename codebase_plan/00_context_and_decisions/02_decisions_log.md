@@ -1,0 +1,58 @@
+# Decisions log
+
+Status values: **Decided** (owner confirmed), **Default** (proposed by the plan, owner did not object), **Open** (needs an answer).
+
+| ID | Topic | Decision | Status | Source |
+|---|---|---|---|---|
+| D-01 | Order of work | Fix warnings and issues first (Phase A), refactor after (Phase B) | Decided | Owner |
+| D-02 | Tag scope | YAML frontmatter tags only; body tags ignored and documented | Decided | Owner (point 5) |
+| D-03 | Folder metadata location | Keep hidden `.TagNodeMeta` folder, one JSON per folder, SHA-256 hashed names, deletion = move to `.trash` | Decided | Owner (point 2) |
+| D-04 | Folder metadata access | Switch from Node `fs` to `vault.adapter` + Web Crypto, with in-memory cache; no data migration | Default | Plan, answered by owner's explanation |
+| D-05 | Platform | Desktop only; `isDesktopOnly: true` stays | Decided | Owner (point 2) |
+| D-06 | Rollback register | Remove half-built code; keep the idea in docs; keep a no-op `Journal` hook | Default | Owner (point 3) |
+| D-07 | License | MIT, simple default text, holder `semisenioritis`, year 2026 | Decided | Owner |
+| D-08 | Author name | Must be `semisenioritis` everywhere. Manifest currently says `semisemioritis`; change it | Decided | Owner (final message) |
+| D-09 | Single authority for mutations | Keep the orchestrator as sole mutation entry; replace flag with serial queue | Default | Owner (point 6) |
+| D-10 | Facade for UI | Replace `ControllerInterface` with slim `UiApi`; keep the "one object" idea | Default | Owner (point 7) |
+| D-11 | Lock decoupling | Backend does not import plugin or `svelte/store`; UI adapter mirrors lock state | Default | Owner (point 8) |
+| D-12 | Physical edits | Aggregate in `io/` (`noteEditor`, `folderMetaStore`); model classes pure | Default | Owner (point 9) |
+| D-13 | File naming | camelCase for all TS files except `FileLeaf`, `TagNode`, `TreeRoot`; `eventlistener.ts` becomes `eventListener.ts` | Decided | Owner (point 10) |
+| D-14 | Indentation | Tabs everywhere; apply to surviving and new files only | Decided | Owner (point 11) |
+| D-15 | Tests | Vitest unit tests plus `docs/manual-test-checklist.md` | Decided | Owner (point 12) |
+| D-16 | `owner` flag | Replace with `OperationContext { batchId, parent }`; journal groups by `batchId` | Default | Owner (point 13) |
+| D-17 | Unused lock variables in move, duplicate, recreate, remove-folder | **Open.** Owner said "keep it for now, we will refine it later" about locking. The plan's recommendation: remove the unused declarations and record the intent in `docs/lock-design.md`. Until answered, task A2-01 leaves them in place and lists them as known warnings | Open | Owner answer ambiguous |
+| D-18 | Reads | One `TreeQueries` with per-section methods; batched status data; scoped change events | Default | Owner (point 14) |
+| D-19 | `vault.trash(file, true)` | Replace with `fileManager.trashFile(file)`. Behavior change: follows the user's deletion setting instead of always using system trash | Default | Bot finding |
+| D-20 | `.svelte` file names | Stay PascalCase (Svelte convention) | Default | Plan |
+| D-21 | Reads after writes | Fresh read via `vault.read` plus `parseYaml`; cache only for the initial tree build | Default | Owner (point 1) |
+| D-22 | Busy operations | Queue them; do not reject | Default | Owner (point 6) |
+| D-23 | External events during a plugin operation | Replay after the queue drains; do not drop | Default | Plan |
+| D-24 | Lint harness | ESLint 10 with `eslint-plugin-obsidianmd`, modeled on the scanner's configuration | Decided | Owner ("install eslint if you require") |
+| D-25 | Diagrams before work | Draw current and target architecture before starting | Decided | Owner |
+| D-26 | Documentation | The whole plan lives in `codebase_plan/` (this folder), nothing from the conversation lost | Decided | Owner |
+| D-27 | Behavior to preserve | Existing legend and pinned lock behavior (🔒 entries block cycling) stays as is until refined | Decided | Owner |
+| D-28 | Test ordering | A7 (characterization tests) runs after A3 and before A4 | Default | Plan |
+| D-29 | Reformatting | Do not reformat the soon-to-be-deleted `orchestrator.ts`; format surviving and new files | Default | Plan |
+| D-30 | Command "Pull all tags from body into metadata" | **Open.** It uses `shiftTagsFromBodyToMetadata`, the one user-facing body-tag function. Options: (a) keep and reimplement safely, (b) remove the command. Plan default: (a) if the owner wants it | Open | Task A4-09 |
+| D-31 | Trashed metadata name collisions | **Open (low).** Deleting, recreating, and deleting the same tag folder gives the same name in `.trash/TagNodeMetadata/`. Default: same as today (overwrite). Alternative: timestamp suffix to keep every version | Open | Task A5-03 |
+| D-32 | Next release version and `minAppVersion` | **Open.** Repository manifest says 1.0.1 / 1.7.2; the published release differs. Choose the next version (suggested 1.0.2, or 1.1.0 if Phase A includes visible changes) and confirm the lowest `minAppVersion` the code needs | Open | Task A6-01 |
+| D-33 | Settings API level | **Open (low).** Keep `display()` (allowed below minAppVersion 1.13) or raise the minimum and adopt `getSettingDefinitions()` for settings search. Default: keep `display()` | Open | Task A6-05 |
+| D-34 | Ctrl plus empty-parent drag-and-drop branch | **Open.** In `TagExplorer.onItemDrop`, with Ctrl and an empty source parent the code calls move, while the non-empty parent calls copy; looks inverted. Recorded as current behavior; ask before changing | Open | Tasks B5-02, B7-03 |
+| D-35 | Lock-method quirk | Lock and unlock methods overwrite `SelfLegend` without reading the old value. Preserved in the engine and documented for the owner's lock refinement | Decided (keep for now) | Owner (lock statement), B3-01, B3-04 |
+| D-36 | Command and view labels | Sentence case: command "Launch tag file explorer", view name "Tag explorer"; ids unchanged | Default | A2-03, B7-08 |
+
+## Items the owner has not answered yet
+
+1. **D-17:** Delete or keep the unused lock-related variables. Recommended: delete the declarations, preserve the intent in `docs/lock-design.md` and git history. Alternative: keep them and accept about 11 `no-unused-vars` warnings in `orchestrator.ts` until the lock refinement.
+2. **D-30:** Keep (reimplemented safely) or remove the "Pull all tags from body into metadata" command.
+3. **D-32:** Next release version and the real `minAppVersion`.
+4. **D-31, D-33, D-34:** low-impact; defaults apply unless the owner says otherwise.
+
+Each open item is attached to the task that needs it. That task states what to do while the item is open.
+
+## Inconsistencies noticed (so they are not lost)
+
+- Author spelling: the manifest has `semisemioritis`; the owner asked for `semisenioritis`. Decision D-08 sets `semisenioritis` in `manifest.json`, `package.json` `author`, and `LICENSE`. The `authorUrl` (`https://atharvadhamankar.github.io/`) is not part of this change.
+- `package.json` license field says MIT while `LICENSE` is currently the 0BSD-style Obsidian sample text. Task A6-02 aligns them.
+- The `.eslintrc` and `.eslintignore` files are dead under ESLint 10 and are removed in A0.
+- The previous attempt at a `codebase_plan` folder (six files) was reverted by the owner and no longer exists on disk. This folder is a fresh, complete rewrite.
