@@ -1,0 +1,599 @@
+# Implementation Plan: Tag Folder Explorer architecture refinement
+
+## Overview
+
+Implementation language: TypeScript (Svelte 5 for components), bundled with esbuild, tested with Vitest and `fast-check`. The plan in `codebase_plan/` gives the step-level detail for every task. Each sub-task names its plan file, for example `A0-01` is `codebase_plan/02_phase_a_warnings_and_issues/A0_harness_and_tooling/01_lint_and_format_pipeline.md`.
+
+Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Characterization tests (A7) run before the behavior-changing groups A4 and A5.
+
+Rules for every task (Requirement 19.10 to 19.12):
+- After each task, `npm run lint`, `npm run check`, `npm test` and `npm run build` pass, except where a task states a known warning.
+- A task that changes behavior states the change and names the covering test or Manual_Checklist item.
+- Each sub-phase overview in `codebase_plan/` records the lint finding count before and after.
+- Open decisions keep their default behavior: D-17 (lock variables stay), D-30 (keep the pull-tags command), D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk).
+
+## Tasks
+
+- [ ] 1. A0: Harness and tooling
+  - [ ] 1.1 Set up the lint and format pipeline (A0-01)
+    - Add ESLint 10 flat config with `eslint-plugin-obsidianmd` and type-aware rules to reproduce the review findings
+    - Add Prettier with tab indentation; add `lint` and `format` scripts
+    - Do not run Prettier on `orchestrator.ts` (D-29)
+    - _Requirements: 1.1, 1.2, 1.4, 3.13_
+
+  - [ ] 1.2 Clean up dependencies (A0-02)
+    - Remove unused packages from `package.json`; replace `builtin-modules`; pin `obsidian` to an explicit version
+    - _Requirements: 1.7, 1.8_
+
+  - [ ] 1.3 Update tsconfig and build scripts (A0-03)
+    - Enable `strict` and `noUnusedLocals`; add `check` (tsc plus `svelte-check`), `test` and `build` scripts
+    - Remove `.eslintrc` and `.eslintignore`
+    - _Requirements: 1.1, 1.3, 1.5, 1.6_
+
+  - [ ] 1.4 Clean up the repository (A0-04)
+    - Stop tracking `dist/manifest.json`, `dist/styles.css`, `mainold.ts.txt` and other build artifacts
+    - Keep the rollback register samples under `docs/`; update `.gitignore`
+    - _Requirements: 1.9, 1.10, 19.4_
+
+  - [ ] 1.5 Add the Vitest test harness (A0-05)
+    - Add `vitest.config.ts` with an alias to a hand-written `obsidian` mock in `src/__mocks__/obsidian.ts`
+    - Add one passing smoke test; add `fast-check`
+    - _Requirements: 1.11, 1.12_
+
+- [ ] 2. A1: Shared types
+  - [ ] 2.1 Create the `src/types/` module layout (A1-01)
+    - Add `frontmatter.ts`, `folderMetadata.ts`, `result.ts`, `clipboard.ts`, `nav.ts`, `obsidianShims.ts` and an index
+    - _Requirements: 2.1_
+
+  - [ ] 2.2 Type the `processFrontMatter` callbacks (A1-02)
+    - Type every callback parameter as `Frontmatter`; add `toStringList(unknown)`
+    - _Requirements: 2.2, 2.9_
+
+  - [ ] 2.3 Type folder metadata and JSON parsing (A1-03)
+    - Implement `parseFolderMetadata(unknown)` and `serializeFolderMetadata`; use the exact key names found in `fileEditor.ts`
+    - Preserve unknown keys on rewrite
+    - _Requirements: 2.1, 2.3, 2.9_
+
+  - [ ] 2.4 Introduce the `Result<T>` envelope (A1-04)
+    - Add `ok` and `fail` helpers; replace `{ success, error?: any }` returns in mutations
+    - _Requirements: 2.4, 2.9_
+
+  - [ ] 2.5 Type `serializeTree` (A1-05)
+    - Add a `SerializedTree` type and apply it to the output
+    - _Requirements: 2.5_
+
+  - [ ] 2.6 Add typed private-API shims (A1-06)
+    - Implement typed accessors in `obsidianShims.ts`; route all private-API access through them
+    - _Requirements: 2.6, 2.10_
+
+  - [ ] 2.7 Type the Svelte declaration and `setState` (A1-07)
+    - Replace the untyped module declaration; type `setState` parameters
+    - _Requirements: 2.7_
+
+  - [ ] 2.8 Type clipboard payloads (A1-08)
+    - Add `ClipboardPayload` and the guard `isClipboardPayload`; use them at the read and write sites
+    - Record any suppression comments in the A1 overview
+    - _Requirements: 2.8, 2.10, 2.11, 2.12_
+
+  - [ ]* 2.9 Write unit tests for the type guards and parsers
+    - Cover `parseFolderMetadata`, `toStringList` and `isClipboardPayload` with valid, malformed and unknown-key inputs
+    - _Requirements: 2.3, 2.8_
+
+- [ ] 3. A2: Mechanical fixes
+  - [ ] 3.1 Remove unused imports and variables (A2-01)
+    - Leave the lock variables in move, duplicate, recreate and remove-folder in place and list them as known warnings (D-17)
+    - Record the lock intent in `docs/lock-design.md` if D-17 is answered
+    - _Requirements: 3.1, 3.2, 3.3_
+
+  - [ ] 3.2 Fix lint rule findings (A2-02)
+    - Fix `no-useless-escape`, `no-useless-assignment`, `no-empty`, `no-prototype-builtins`, `await-thenable` and `require` findings
+    - _Requirements: 3.4_
+
+  - [ ] 3.3 Substitute Obsidian APIs (A2-03)
+    - Use `activeDocument`, `activeWindow` timers, `instanceof`, `createEl` and `app.vault.configDir`
+    - Change the command name to "Launch tag file explorer" and the view name to "Tag explorer"; keep the IDs unchanged
+    - _Requirements: 3.5, 3.6, 3.7, 19.2, 19.8_
+
+  - [ ] 3.4 Remove dead code and duplicates (A2-04)
+    - Delete `writeToRollbackRegister`, the four `*Test` event handlers and commented-out code
+    - Add a no-op `Journal` hook; write `docs/rollback-design.md`
+    - Keep one hash helper, one vault-path helper and one file-name sanitiser; use `import type` where needed
+    - _Requirements: 3.8, 3.9, 3.10, 3.12_
+
+  - [ ] 3.5 Add the `logger` utility and remove `console` calls (A2-05)
+    - Create `src/utils/logger.ts`; replace all direct `console` calls and debug logging
+    - _Requirements: 3.11_
+
+- [ ] 4. A3: Promise correctness and user feedback
+  - [ ] 4.1 Await the sync handlers (A3-01)
+    - Make the synchronizer complete the tree update before the broadcast on rename and modify
+    - _Requirements: 4.1, 4.2_
+
+  - [ ] 4.2 Order Svelte unmount and mount (A3-02)
+    - Await the previous unmount before mounting
+    - _Requirements: 4.3_
+
+  - [ ] 4.3 Handle errors in commands and `activateTagExplorerView` (A3-03)
+    - _Requirements: 4.1, 4.4_
+
+  - [ ] 4.4 Make modals accept async callbacks (A3-04)
+    - Await callbacks in all modals; fix `no-misused-promises` findings
+    - _Requirements: 4.1, 4.5_
+
+  - [ ] 4.5 Add the user feedback policy (A3-05)
+    - Create `src/utils/notify.ts`; show a `Notice` on failure
+    - Define and apply the modal stay-open or close policy
+    - _Requirements: 4.6, 4.7_
+
+- [ ] 5. Checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 6. A7: Characterization tests
+  - [ ] 6.1 Write tree build tests (A7-01)
+    - Fake vault; cover `TreeRoot.create`, `recomputeTree` and `getSortedTree`
+    - _Requirements: 5.1_
+
+  - [ ] 6.2 Write sync diff tests (A7-02)
+    - Cover create, rename, modify and delete
+    - _Requirements: 5.2_
+
+  - [ ] 6.3 Write table-driven attribute logic tests (A7-03)
+    - Cover legend cycle order, pinned and bookmark toggles, and the 🔒 block on cycling
+    - Do not change the table later (Req 13.2)
+    - _Requirements: 5.3_
+
+  - [ ] 6.4 Write path, hash and parsing tests with golden files (A7-04)
+    - Cover `hashTagPath`, `checkIfTagIsValid`, `sanitizeFileName`, `toHashtagSafe`, tag normalization and `getTags`
+    - Add golden files in `src/__tests__/golden/` for `serializeTree` and a sample vault
+    - Record current quirks, including the inverted Ctrl plus empty-parent drag-and-drop branch (D-34)
+    - _Requirements: 5.4, 5.5, 5.8_
+
+  - [ ] 6.5 Write the manual test checklist (A7-05)
+    - Create `docs/manual-test-checklist.md` covering drag and drop, modals, view state restore, popout windows, clipboard and storage restore
+    - _Requirements: 5.7, 5.8_
+
+  - [ ]* 6.6 Write property test for the `FolderMetadata` round trip
+    - **Property 3: FolderMetadata round-trip**
+    - **Validates: Requirements 5.6, 1.11**
+
+  - [ ]* 6.7 Write property test for the hash helper against SHA-256
+    - **Property 9: Hash helper matches the legacy digest**
+    - **Validates: Requirements 7.2, 7.13**
+
+- [ ] 7. A4: Behavior-affecting fixes
+  - [ ] 7.1 Use `fileManager.trashFile` for note deletion (A4-01)
+    - Behavior change D-19: follows the user's deletion setting; covered by a mock test and a checklist item
+    - _Requirements: 6.1, 20.3_
+
+  - [ ] 7.2 Apply the fresh read strategy (A4-02)
+    - `noteEditor` reads through `vault.read` plus `parseYaml`; writes only through `processFrontMatter`
+    - Initial build uses the cache when an entry exists, otherwise a direct read
+    - Treat notes with only inline `#tags` as untagged
+    - _Requirements: 6.2, 6.3, 6.4, 6.16_
+
+  - [ ] 7.3 Gate startup on metadata cache readiness (A4-03)
+    - Delay the initial tree build until the cache is ready; views show a not-ready state
+    - _Requirements: 6.5, 17.14_
+
+  - [ ] 7.4 Debounce modify events and handle `metadataCache` `changed` (A4-04)
+    - One sync per note per burst; sync after the re-parse
+    - _Requirements: 6.6, 6.7_
+
+  - [ ] 7.5 Validate clipboard payloads on paste (A4-05)
+    - Show a `Notice` and leave the tree unchanged on an invalid payload
+    - _Requirements: 6.8_
+
+  - [ ] 7.6 Register listeners on the hosting window (A4-06)
+    - Cover popout windows; remove on unload
+    - _Requirements: 6.9, 9.5_
+
+  - [ ] 7.7 Focus the existing leaf (A4-07)
+    - _Requirements: 6.10_
+
+  - [ ] 7.8 Trim exclusion lines and recompute on settings change (A4-08)
+    - _Requirements: 6.11, 6.12, 8.12_
+
+  - [ ] 7.9 Remove body-tag functions (A4-09)
+    - Run a usage check, then delete the six body-tag functions
+    - Keep `pull-tags-into-frontmatter` and reimplement it with offsets from content read inside `vault.process` (D-30); keep the D-34 drag-and-drop behavior
+    - _Requirements: 6.13, 6.14, 6.15, 6.17_
+
+  - [ ]* 7.10 Write property test for tag reading independent of cache state
+    - **Property 4: Initial tree build reads tags correctly regardless of cache state**
+    - **Validates: Requirements 6.3**
+
+  - [ ]* 7.11 Write property test for one sync per burst
+    - **Property 5: One sync per burst**
+    - **Validates: Requirements 6.7**
+
+  - [ ]* 7.12 Write property test for invalid clipboard payloads
+    - **Property 6: Invalid clipboard payload leaves the tree unchanged**
+    - **Validates: Requirements 6.8**
+
+  - [ ]* 7.13 Write property test for exclusion whitespace
+    - **Property 7: Exclusion matching ignores incidental whitespace**
+    - **Validates: Requirements 6.11**
+
+  - [ ]* 7.14 Write property test for frontmatter-only tags
+    - **Property 8: Only frontmatter tags are counted**
+    - **Validates: Requirements 6.16**
+
+- [ ] 8. A5: Storage via the vault adapter
+  - [ ] 8.1 Implement `FolderMetaStore` (A5-01)
+    - Use `vault.adapter` with `normalizePath`, Web Crypto SHA-256 file names and an in-memory map with synchronous reads and write-through
+    - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6_
+
+  - [ ] 8.2 Replace `fs` usage per file (A5-02)
+    - Remove all imports of `fs`, `path` and `crypto`
+    - _Requirements: 7.1, 7.10_
+
+  - [ ] 8.3 Move deleted metadata to the trash through the adapter (A5-03)
+    - Move to `.trash/TagNodeMetadata/`, overwriting an existing file with the same name (D-31)
+    - _Requirements: 7.7, 7.8, 7.9_
+
+  - [ ] 8.4 Load metadata at startup through the adapter (A5-04)
+    - Load all files into the map before the tree build; no data migration
+    - _Requirements: 7.4, 7.11, 7.12_
+
+  - [ ] 8.5 Handle the async ripple and verify (A5-05)
+    - Fix callers made async; confirm the hash names match the old `createHash` output against golden files
+    - _Requirements: 7.2, 7.11, 7.13_
+
+  - [ ]* 8.6 Write property test for the Web Crypto hash helper
+    - **Property 9: Hash helper matches the legacy digest** (rerun against the new helper)
+    - **Validates: Requirements 7.2, 7.13**
+
+  - [ ]* 8.7 Write property test for the trash overwrite
+    - **Property 10: Trashed metadata overwrite is safe while D-31 is open**
+    - **Validates: Requirements 7.9**
+
+- [ ] 9. A6: Release readiness
+  - [ ] 9.1 Sync manifest, versions and package (A6-01)
+    - Same version in `manifest.json`, `package.json` and `versions.json`; keep the current version while D-32 is open
+    - Set the author to `semisenioritis`; remove an empty `fundingUrl`
+    - _Requirements: 8.1, 8.2, 8.3, 8.5, 19.3_
+
+  - [ ] 9.2 Add the license (A6-02)
+    - MIT text, year 2026, holder `semisenioritis`; `package.json` license `MIT`
+    - _Requirements: 8.3, 8.4_
+
+  - [ ] 9.3 Write the README (A6-03)
+    - Cover the topics in Requirement 8.6 and list the deliberate behavior changes
+    - _Requirements: 8.6, 20.4_
+
+  - [ ] 9.4 Add the release workflow with attestations (A6-04)
+    - Tag equals the manifest version without `v`; attest `main.js` and `styles.css`
+    - _Requirements: 8.7, 8.8, 8.11_
+
+  - [ ] 9.5 Review the settings tab (A6-05)
+    - Keep `display()` while D-33 is open; add defaults and validation for each setting
+    - _Requirements: 8.9, 8.12_
+
+  - [ ] 9.6 Write the design docs (A6-06)
+    - `docs/rollback-design.md`, `docs/lock-design.md`; link the Manual_Checklist
+    - _Requirements: 8.10_
+
+- [ ] 10. Checkpoint - Phase A complete
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 11. B1: Composition root, queue, context and synchronizer
+  - [ ] 11.1 Create the composition root and `PluginContext` (B1-01)
+    - Add `src/services.ts` with `createServices()`; reduce `main.ts` to lifecycle code of about 120 lines
+    - No nullable public `treeRoot`, `controller` or `model`; use `register*` helpers
+    - _Requirements: 9.1, 9.2, 9.3, 9.5, 9.6, 9.7_
+
+  - [ ] 11.2 Implement `OperationLock` (B1-02)
+    - Serial queue, release in `finally`, busy-state subscription, `whenIdle()`; nested calls run inside the parent turn
+    - Replace the inconsistency flag and `owner` parameter
+    - _Requirements: 10.1, 10.2, 10.3, 10.5, 20.1_
+
+  - [ ] 11.3 Implement `OperationContext`, `Journal` and `Orchestrator.run` (B1-03)
+    - New `batchId` per top-level operation; nested calls inherit it; convert thrown errors to a failed `Result`
+    - No `svelte/store` or Plugin imports in the backend; mirror lock state in `ui/lockStatus.ts`
+    - _Requirements: 10.4, 10.6, 10.7, 10.8, 10.10, 10.11, 10.12_
+
+  - [ ] 11.4 Implement `TreeSynchronizer` (B1-04)
+    - Idempotent diff; hold events while busy and replay after drain; rename `eventlistener.ts` to `eventListener.ts`
+    - _Requirements: 11.1, 11.2, 11.3, 11.5, 11.6, 20.2_
+
+  - [ ] 11.5 Add the cycle check and CI guard (B1-05)
+    - `madge --circular` or `import/no-cycle`; run in `npm run check` and CI
+    - _Requirements: 9.4_
+
+  - [ ]* 11.6 Write property test for well-formed Results
+    - **Property 1: Mutations always return a well-formed Result**
+    - **Validates: Requirements 2.4, 10.12**
+
+  - [ ]* 11.7 Write property test for the operation queue
+    - **Property 11: Operation queue runs serially and recovers from failure**
+    - **Validates: Requirements 10.1, 10.2**
+
+  - [ ]* 11.8 Write property test for nested batch ids
+    - **Property 12: Nested operations share their root batch**
+    - **Validates: Requirements 10.6, 10.7**
+
+  - [ ]* 11.9 Write property test for idempotent replay
+    - **Property 13: Replayed sync is idempotent**
+    - **Validates: Requirements 11.1, 11.4**
+
+  - [ ]* 11.10 Write property test for events during a busy queue
+    - **Property 14: No external event is lost while the queue is busy**
+    - **Validates: Requirements 11.2, 11.3**
+
+  - [ ]* 11.11 Write property test for sync before broadcast
+    - **Property 2: Sync completes before broadcast**
+    - **Validates: Requirements 4.2**
+
+- [ ] 12. B2: Queries and change events
+  - [ ] 12.1 Implement `TreeQueries` (B2-01)
+    - Lock-free methods for left tree, main view, right panel and row details with camelCase names; never return the whole `TreeRoot`
+    - _Requirements: 12.1, 12.3, 12.4, 10.9_
+
+  - [ ] 12.2 Return batched status data (B2-02)
+    - Main-view rows carry legend, pinned and bookmark status; `FileLeaf` keeps an attribute snapshot
+    - _Requirements: 12.2_
+
+  - [ ] 12.3 Implement `ChangeBus` and scopes (B2-03)
+    - Scopes `tree`, `node:<path>`, `file:<path>`; remove `refreshKey` counters
+    - _Requirements: 12.5, 12.6, 12.8_
+
+  - [ ] 12.4 Migrate read call sites (B2-04)
+    - Remove `ModelInterface` and controller `read*` methods
+    - _Requirements: 12.7_
+
+  - [ ]* 12.5 Write property test for synchronous status rows
+    - **Property 15: Main view rows always carry status data synchronously**
+    - **Validates: Requirements 12.2**
+
+  - [ ]* 12.6 Write property test for unrecognized queries
+    - **Property 16: Unrecognized queries never leak the whole tree**
+    - **Validates: Requirements 12.4**
+
+  - [ ]* 12.7 Write property test for change scope
+    - **Property 17: Change scope reaches only the sections that show the changed file**
+    - **Validates: Requirements 12.6**
+
+- [ ] 13. B3: Generic attribute engine
+  - [ ] 13.1 Inventory the methods and write descriptors (B3-01)
+    - `operations/attributeDescriptors.ts` for legend, pinned and bookmark
+    - _Requirements: 13.1_
+
+  - [ ] 13.2 Implement the engine (B3-02)
+    - `attributeService.ts`: add, remove, cycle, lock, unlock, read; build 🏠 and 🔒 strings in one place; physical edit before virtual edit
+    - _Requirements: 13.1, 13.3, 13.5, 13.8_
+
+  - [ ] 13.3 Implement file attributes (B3-03)
+    - `attributeFile.ts`
+    - _Requirements: 13.1, 13.7, 13.8_
+
+  - [ ] 13.4 Implement folder attributes (B3-04)
+    - `attributeFolder.ts`; overwrite `SelfLegend` on lock and unlock as today and document it in `docs/lock-design.md`
+    - _Requirements: 13.1, 13.4, 13.7_
+
+  - [ ] 13.5 Migrate callers and delete old methods (B3-05)
+    - The A7-03 table passes unchanged; engine files total at most about 600 lines
+    - _Requirements: 13.2, 13.6, 13.7_
+
+  - [ ]* 13.6 Write property test for locked attributes
+    - **Property 18: A locked attribute never changes under cycle**
+    - **Validates: Requirements 13.3**
+
+- [ ] 14. B4: Structural operations
+  - [ ] 14.1 Set up the operation module layout (B4-01)
+    - Create `operations/` with `tagTreeOps`; enforce no lock and no `Modal` imports there
+    - _Requirements: 14.4, 14.5_
+
+  - [ ] 14.2 Move file operations to `fileOps` (B4-02)
+    - create, rename, removeFromFolder, hardDelete, move, copy, updateDescription
+    - _Requirements: 14.1, 14.10, 14.11_
+
+  - [ ] 14.3 Move folder operations to `folderOps` (B4-03)
+    - Split into `folderCopyOps` if over about 300 lines; keep lock checks unenforced (D-17)
+    - _Requirements: 14.2, 14.10, 14.11, 14.12_
+
+  - [ ] 14.4 Move clipboard operations to `clipboardOps` (B4-04)
+    - Validate the payload with `isClipboardPayload`
+    - _Requirements: 14.3, 6.8_
+
+  - [ ] 14.5 Move modal prompts to `ui/modals` (B4-05)
+    - Prompts call `UiApi`; keep one `sanitizeFileName` and one `toHashtagSafe` in `utils/fileNames.ts`
+    - _Requirements: 14.5, 14.6, 14.8_
+
+  - [ ] 14.6 Move workspace helpers to `ui/workspaceHelpers.ts` (B4-06)
+    - Inject `app`; remove `window.app`
+    - _Requirements: 14.7_
+
+  - [ ] 14.7 Dismantle the old orchestrator (B4-07)
+    - Delete `src/orchestrator.ts`; `app/orchestrator.ts` at most about 200 lines
+    - _Requirements: 14.9_
+
+  - [ ]* 14.8 Write property test for failed physical edits
+    - **Property 19: A failed physical edit leaves the tree unchanged**
+    - **Validates: Requirements 13.8, 14.10**
+
+- [ ] 15. B5: UI API
+  - [ ] 15.1 Implement `UiApi` (B5-01)
+    - Groups `files`, `folders`, `attributes`, `clipboard`; `attributes.cycle(kind, target, ...)`; typed `Result<T>`; fix the `updateFolderRaindropioLink` typo; document the surface in `app/uiApi.ts`
+    - _Requirements: 15.1, 15.2, 15.3, 15.6, 15.7_
+
+  - [ ] 15.2 Migrate Svelte call sites (B5-02)
+    - Components import only `UiApi`, `TreeQueries` types, view-model types and `TreeState`
+    - _Requirements: 15.4_
+
+  - [ ] 15.3 Remove the controller and model interface (B5-03)
+    - Delete `controllerInterface.ts` and `modelInterface.ts`
+    - _Requirements: 15.5_
+
+- [ ] 16. B6: `io/` split and pure domain model
+  - [ ] 16.1 Create `io/noteEditor` (B6-01)
+    - All note YAML edits; delete `fileEditor.ts` after `knip` confirms no unused exports remain
+    - _Requirements: 16.1, 16.5, 16.9_
+
+  - [ ] 16.2 Move `folderMetaStore` and clipboard into `io/` (B6-02)
+    - `io/clipboard.ts` is the only user of `navigator.clipboard`
+    - _Requirements: 16.1, 16.4_
+
+  - [ ] 16.3 Make the domain classes pure (B6-03)
+    - `FileLeaf` takes a `TFile`-like value object and a tag reader interface; add a lint rule that blocks forbidden imports in `domain/`
+    - _Requirements: 16.2, 16.3_
+
+  - [ ] 16.4 Consolidate types (B6-04)
+    - Delete `interfaces.ts`; keep an interface only with two implementations or a test double
+    - _Requirements: 16.5, 16.6_
+
+  - [ ] 16.5 Add `ensureNode` and the single-pass build (B6-05)
+    - Replace the four insertion loops; walk `vault.getMarkdownFiles()` once
+    - _Requirements: 16.7, 16.8_
+
+  - [ ]* 16.6 Write property test for insertion order
+    - **Property 20: Tree insertion order does not affect the resulting structure**
+    - **Validates: Requirements 16.7**
+
+- [ ] 17. B7: Svelte layer
+  - [ ] 17.1 Implement `TreeState` (B7-01)
+    - Runes `$state` object updated through `ChangeBus`; remove `bind:this` calls and exported-function APIs; never assign a derived value
+    - _Requirements: 17.1, 17.2, 17.10_
+
+  - [ ] 17.2 Add the `Icon` component (B7-02)
+    - Replace pasted inline SVG
+    - _Requirements: 17.3_
+
+  - [ ] 17.3 Split `MainView` (B7-03)
+    - Components at most about 400 lines; busy state in the status bar; not-ready message
+    - _Requirements: 17.4, 17.13, 17.14_
+
+  - [ ] 17.4 Split `TagExplorer`, `TagTreeView` and `MetadataView` (B7-04)
+    - Remove debug logging and commented-out blocks
+    - _Requirements: 17.4, 17.12_
+
+  - [ ] 17.5 Apply theming and CSS (B7-05)
+    - Obsidian CSS variables, prefixed class names, classes instead of inline `style=`; check light and dark themes
+    - _Requirements: 17.5, 17.6, 17.7_
+
+  - [ ] 17.6 Improve accessibility (B7-06)
+    - Keyboard operation, roles, labels, visible focus
+    - _Requirements: 17.8_
+
+  - [ ] 17.7 Remove `experimental.async` (B7-07)
+    - From `esbuild.config.mjs` and `svelte.config.js`
+    - _Requirements: 17.9_
+
+  - [ ] 17.8 Extract `TagExplorerView` into `ui/TagExplorerView.ts` (B7-08)
+    - Await unmount before re-mount; window-scoped listeners
+    - _Requirements: 17.11, 6.9_
+
+- [ ] 18. B8: Naming, formatting and docs
+  - [ ] 18.1 Rename files (B8-01)
+    - camelCase for TypeScript except `FileLeaf`, `TagNode`, `TreeRoot`; PascalCase for Svelte; two-step `git mv` for `eventlistener.ts`
+    - _Requirements: 18.1, 18.2, 18.3_
+
+  - [ ] 18.2 Format with tabs (B8-02)
+    - Run Prettier on surviving and new files
+    - _Requirements: 18.4_
+
+  - [ ] 18.3 Write the architecture docs (B8-03)
+    - As-is and to-be diagrams matching the final code
+    - _Requirements: 18.5_
+
+  - [ ] 18.4 Run the final checks (B8-04)
+    - Confirm the final `src/` layout, file sizes, `main.ts` scope, zero scanner findings except documented exceptions; record results against `architecture_and_roadmap.md` section 6
+    - _Requirements: 18.6, 18.7, 18.8, 18.9, 19.1, 19.5, 19.6, 19.7, 19.9_
+
+- [ ] 19. Final checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+## Notes
+
+- Tasks marked with `*` are optional and can be skipped for a faster MVP.
+- Each task references specific requirements for traceability.
+- Property tests validate the universal correctness properties; unit tests validate examples and edge cases.
+- Requirement 5.9 asks for one execution of the Manual_Checklist in a test vault after task 6.5. That step needs a person and is not a coding task, so it has no task here.
+- Checkpoint 5 must pass before Phase A behavior changes start (Requirement 5.10).
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1.1"] },
+    { "id": 1, "tasks": ["1.2"] },
+    { "id": 2, "tasks": ["1.3", "1.4"] },
+    { "id": 3, "tasks": ["1.5"] },
+    { "id": 4, "tasks": ["2.1"] },
+    { "id": 5, "tasks": ["2.2"] },
+    { "id": 6, "tasks": ["2.3"] },
+    { "id": 7, "tasks": ["2.4"] },
+    { "id": 8, "tasks": ["2.5", "2.7"] },
+    { "id": 9, "tasks": ["2.6"] },
+    { "id": 10, "tasks": ["2.8"] },
+    { "id": 11, "tasks": ["2.9"] },
+    { "id": 12, "tasks": ["3.1"] },
+    { "id": 13, "tasks": ["3.2"] },
+    { "id": 14, "tasks": ["3.3"] },
+    { "id": 15, "tasks": ["3.4"] },
+    { "id": 16, "tasks": ["3.5"] },
+    { "id": 17, "tasks": ["4.1"] },
+    { "id": 18, "tasks": ["4.2", "4.3"] },
+    { "id": 19, "tasks": ["4.4"] },
+    { "id": 20, "tasks": ["4.5"] },
+    { "id": 21, "tasks": ["6.1", "6.2", "6.3", "6.4", "6.5"] },
+    { "id": 22, "tasks": ["6.6", "6.7"] },
+    { "id": 23, "tasks": ["7.1"] },
+    { "id": 24, "tasks": ["7.2"] },
+    { "id": 25, "tasks": ["7.3"] },
+    { "id": 26, "tasks": ["7.4"] },
+    { "id": 27, "tasks": ["7.5"] },
+    { "id": 28, "tasks": ["7.6"] },
+    { "id": 29, "tasks": ["7.7"] },
+    { "id": 30, "tasks": ["7.8"] },
+    { "id": 31, "tasks": ["7.9"] },
+    { "id": 32, "tasks": ["7.10", "7.11", "7.12", "7.13", "7.14"] },
+    { "id": 33, "tasks": ["8.1"] },
+    { "id": 34, "tasks": ["8.2"] },
+    { "id": 35, "tasks": ["8.3"] },
+    { "id": 36, "tasks": ["8.4"] },
+    { "id": 37, "tasks": ["8.5"] },
+    { "id": 38, "tasks": ["8.6", "8.7"] },
+    { "id": 39, "tasks": ["9.1"] },
+    { "id": 40, "tasks": ["9.2", "9.4", "9.5", "9.6"] },
+    { "id": 41, "tasks": ["9.3"] },
+    { "id": 42, "tasks": ["11.2", "11.3"] },
+    { "id": 43, "tasks": ["11.1", "11.6", "11.7", "11.8"] },
+    { "id": 44, "tasks": ["11.4"] },
+    { "id": 45, "tasks": ["11.5", "11.9", "11.10", "11.11"] },
+    { "id": 46, "tasks": ["12.1", "12.3"] },
+    { "id": 47, "tasks": ["12.2"] },
+    { "id": 48, "tasks": ["12.4", "12.5", "12.6", "12.7"] },
+    { "id": 49, "tasks": ["13.1"] },
+    { "id": 50, "tasks": ["13.2"] },
+    { "id": 51, "tasks": ["13.3", "13.4"] },
+    { "id": 52, "tasks": ["13.5"] },
+    { "id": 53, "tasks": ["13.6"] },
+    { "id": 54, "tasks": ["14.1"] },
+    { "id": 55, "tasks": ["14.2"] },
+    { "id": 56, "tasks": ["14.3"] },
+    { "id": 57, "tasks": ["14.4"] },
+    { "id": 58, "tasks": ["14.5", "14.6"] },
+    { "id": 59, "tasks": ["14.7"] },
+    { "id": 60, "tasks": ["14.8"] },
+    { "id": 61, "tasks": ["15.1"] },
+    { "id": 62, "tasks": ["15.2"] },
+    { "id": 63, "tasks": ["15.3"] },
+    { "id": 64, "tasks": ["16.1", "16.2"] },
+    { "id": 65, "tasks": ["16.3"] },
+    { "id": 66, "tasks": ["16.4"] },
+    { "id": 67, "tasks": ["16.5"] },
+    { "id": 68, "tasks": ["16.6"] },
+    { "id": 69, "tasks": ["17.1", "17.7"] },
+    { "id": 70, "tasks": ["17.2", "17.8"] },
+    { "id": 71, "tasks": ["17.3"] },
+    { "id": 72, "tasks": ["17.4"] },
+    { "id": 73, "tasks": ["17.5"] },
+    { "id": 74, "tasks": ["17.6"] },
+    { "id": 75, "tasks": ["18.1"] },
+    { "id": 76, "tasks": ["18.2"] },
+    { "id": 77, "tasks": ["18.3"] },
+    { "id": 78, "tasks": ["18.4"] }
+  ]
+}
+```

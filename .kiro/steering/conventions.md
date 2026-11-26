@@ -1,0 +1,13 @@
+﻿# Conventions
+
+- Indent with tabs.
+- TypeScript file names are camelCase, except `FileLeaf`, `TagNode` and `TreeRoot`. Svelte component files are PascalCase.
+- Rename files with a two-step `git mv` (case-only renames on Windows).
+- Mutations return `Result<T>`. Do not return `{ success, error }` or use `error?: any`.
+- No `any`. Prefer type guards or `unknown` narrowing over `as`. Any suppression comment needs a description.
+- Route logging through `utils/logger`. No direct `console` calls.
+- User-facing strings use sentence case. Show a `Notice` when an operation fails.
+- Await or explicitly handle every promise.
+- Define an interface in `types/` only when there are two implementations or a test double.
+- Use Obsidian CSS variables, prefix global CSS classes, and make interactive elements keyboard accessible.
+- Keep `src/orchestrator.ts` unformatted until it is deleted (D-29).

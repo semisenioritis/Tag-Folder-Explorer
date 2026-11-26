@@ -1,0 +1,612 @@
+# Design Document
+
+## Overview
+
+This design turns the plan in `codebase_plan/` into a concrete target for the Tag Folder Explorer plugin. The work has two phases.
+
+- **Phase A (A0 to A7)** fixes review-scanner warnings and correctness issues in place. Order: A0, A1, A2, A3, A7, A4, A5, A6. Characterization tests (A7) run before the behavior-changing groups A4 and A5.
+- **Phase B (B1 to B8)** restructures the code into layers with one-way dependencies: `main.ts` and `services.ts` on top, then `ui/`, `app/`, `operations/`, `domain/` and `io/`, with `types/` and `utils/` shared.
+
+Today a 7305-line `Orchestrator`, a 966-line `ControllerInterface`, a 1706-line `fileEditor.ts` and three import cycles hold the code together. After Phase B:
+
+- `main.ts` holds lifecycle code only and calls `createServices()` once.
+- The `Orchestrator` stays the single entry point for mutations (D-09). It owns a serial queue, an `OperationContext`, a `Journal` hook and change emission. The work lives in `operations/`.
+- Reads go through one lock-free `TreeQueries`. Writes go through one slim `UiApi`.
+- `domain/` is pure. All physical edits live in `io/` (`noteEditor`, `folderMetaStore`).
+- About 35 duplicate legend, pinned and bookmark methods become one `AttributeService` driven by descriptors.
+
+### Design decisions and rationale
+
+| Decision | Rationale | Source |
+|---|---|---|
+| Fix warnings first, refactor after | Measurable lint counts per task; smaller diffs | D-01 |
+| Characterization tests (A7) before A4 and A5 | A4 and A5 change behavior and storage access; tests pin today's behavior first | D-28, Req 5.10 |
+| Serial queue replaces the inconsistency flag | Missed releases and rejected second actions disappear; release happens in `finally` | D-09, D-22 |
+| Replay external events after the queue drains | Dropped events leave the tree stale. The diff is idempotent, so replay is safe | D-23 |
+| `OperationContext { batchId, parent }` replaces the `owner` flag | Same grouping idea, explicit, ready for undo | D-16 |
+| `vault.adapter` plus Web Crypto, in-memory cache | Removes `fs`, `path`, `crypto`; file names and layout stay identical, so no migration | D-04, Req 7 |
+| Fresh `vault.read` plus `parseYaml` after writes | The metadata cache lags behind writes | D-21 |
+| `fileManager.trashFile` | Follows the user's deletion setting | D-19 |
+| Backend never imports `svelte/store` | UI adapter mirrors lock state | D-11 |
+| Interfaces only where two implementations or a test double exist | Removes the 805-line mirror `interfaces.ts` | Req 16.6 |
+| Desktop only stays | Owner's storage design | D-05 |
+
+### Research summary
+
+- Obsidian API: `Vault.adapter` (`read`, `write`, `exists`, `list`, `rename`, `remove`, `mkdir`), `normalizePath`, `FileManager.processFrontMatter`, `FileManager.trashFile`, `Vault.process`, `parseYaml`, `MetadataCache` events `changed` and `resolved`, `app.vault.configDir`, `activeDocument` and `activeWindow` for popout support. See [docs.obsidian.md](https://docs.obsidian.md). Obsidian's plugin guidelines forbid `console` noise, require `register*` helpers for cleanup, and ask for sentence case. These shape Requirements 3, 9 and 19.
+- Web Crypto: `crypto.subtle.digest('SHA-256', bytes)` in Electron returns the same bytes as Node `createHash('sha256')` for the same UTF-8 input, so the hashed file names stay identical.
+- Test tooling: Vitest with a hand-written `obsidian` module mock (alias in `vitest.config.ts`) and `fast-check` for property tests. Cycle check: `madge --circular` or ESLint `import/no-cycle`. Dead export check: `knip`. Layer rule: ESLint `no-restricted-imports` per directory.
+- Svelte 5 runes: a `$state` object in a `.svelte.ts` module is shared reactive state. `$derived` values must not be assigned. `bind:this` plus exported functions are replaced by props and state.
+
+## Architecture
+
+### Layers and dependency rules
+
+```mermaid
+flowchart TB
+  MAIN["main.ts: lifecycle only"] --> SVC["services.ts: createServices()"]
+  SVC --> UI["ui/: view, TreeState, components, modals, lockStatus, workspaceHelpers"]
+  SVC --> APP["app/: Orchestrator, UiApi, TreeQueries, OperationLock, ChangeBus, TreeSynchronizer, Journal"]
+  UI --> APP
+  APP --> OPS["operations/: fileOps, folderOps, clipboardOps, tagTreeOps, attribute*"]
+  OPS --> DOM["domain/: TreeRoot, TagNode, FileLeaf"]
+  OPS --> IO["io/: noteEditor, folderMetaStore, clipboard"]
+  APP --> IO
+  APP --> DOM
+  IO --> OBS["Obsidian API"]
+  UI --> OBS
+  TYPES["types/ and utils/: shared, no upward imports"]
+```
+
+Rules, each enforced by a check in CI:
+
+1. Dependencies point downward. A cycle check fails the build (Req 9.4).
+2. `domain/` imports nothing from `obsidian`, `io/`, `app/`, `ui/` or Svelte (Req 16.2).
+3. `operations/` does not acquire the lock, does not import `Modal`, and does not import `app/uiApi` (Req 14.5, deadlock rule).
+4. The backend does not import `svelte/store` or the Plugin class (Req 10.10). Services see the plugin only through `PluginContext`.
+5. Svelte components import only `UiApi`, `TreeQueries` types, view-model types and `TreeState` (Req 15.4).
+6. No source file imports `fs`, `path` or `crypto` (Req 7.10).
+
+### Write flow
+
+```mermaid
+sequenceDiagram
+  participant C as Svelte component
+  participant A as UiApi
+  participant O as Orchestrator
+  participant L as OperationLock
+  participant X as operation module
+  participant I as io (noteEditor, folderMetaStore)
+  participant T as domain tree
+  participant B as ChangeBus
+  C->>A: command
+  A->>O: run(label, fn)
+  O->>L: enqueue, new OperationContext(batchId)
+  L-->>O: turn granted, busy published
+  O->>X: execute(ctx)
+  X->>I: physical edit
+  I-->>X: ok or error
+  X->>T: virtual edit (only after physical success)
+  X-->>O: Result
+  O->>B: emit scope
+  O->>L: release in finally
+  O-->>C: Result (Notice on failure)
+```
+
+### Sync flow
+
+```mermaid
+flowchart LR
+  EV["vault create, rename, modify, delete; metadataCache changed"] --> Q{"lock busy?"}
+  Q -->|yes| HOLD["hold event"] --> DRAIN["queue drained"] --> DIFF
+  Q -->|no| DIFF["debounce per note, fresh read, idempotent diff"]
+  DIFF --> TREE["apply to tree"] --> EMIT["emit scoped event on ChangeBus"]
+```
+
+### Phase A strategy
+
+Phase A keeps the current structure. Each sub-phase records the lint count before and after in its overview (Req 19.12). Every task ends with `npm run lint`, `check`, `test` and `build` passing (Req 19.10).
+
+| Group | Design approach |
+|---|---|
+| A0 | ESLint 10 flat config with `eslint-plugin-obsidianmd` and type-aware rules; Prettier with tabs; Vitest with `obsidian` alias mock; remove `.eslintrc`, `.eslintignore`, `builtin-modules`, unused packages; stop tracking `dist/` copies and `mainold.ts.txt`; keep rollback samples under `docs/` |
+| A1 | Create `src/types/` (`frontmatter.ts`, `folderMetadata.ts`, `result.ts`, `clipboard.ts`, `nav.ts`, `obsidianShims.ts`, view models). Type `processFrontMatter` callbacks, parse JSON through `parseFolderMetadata(unknown): FolderMetadata`, return `Result<T>` everywhere. Prefer guards and `unknown` narrowing to `as` |
+| A2 | Mechanical edits: unused imports and variables (lock variables stay while D-17 is open), escapes, `activeDocument`, `activeWindow`, `createEl`, `app.vault.configDir`, sentence-case labels with unchanged IDs, delete rollback and test handlers, one copy of hash, path and sanitiser helpers, `logger` utility, `import type` |
+| A3 | Await or handle every promise; synchronizer completes tree update before broadcast; await unmount before mount; modals take async callbacks; `Notice` on failure; modal stay-open or close policy from task A3-05 |
+| A7 | Vitest suites for tree build, sync, table-driven attribute logic, helpers, golden files in `src/__tests__/golden/`, `FolderMetadata` round-trip, and `docs/manual-test-checklist.md` executed once |
+| A4 | `trashFile`; `noteEditor` read via `vault.read` plus `parseYaml`; cache-first initial build; readiness gate on metadata cache; per-note burst coalescing; payload guard; window-scoped listeners; focus existing leaf; trimmed exclusion lines; settings recompute; delete body-tag functions; D-30 and D-34 defaults |
+| A5 | `folderMetaStore` over `vault.adapter` with `normalizePath`, Web Crypto hash, cache loaded before tree build, write-through, move to `.trash/TagNodeMetadata/` on delete |
+| A6 | Version sync across manifest, `package.json`, `versions.json`; author `semisenioritis`; MIT `LICENSE`; README; GitHub Actions release with attestations; docs files |
+
+## Components and Interfaces
+
+### PluginContext and composition root (`services.ts`)
+
+```ts
+export interface PluginContext {
+	readonly app: App;
+	readonly manifest: PluginManifest;
+	readonly settings: TagFolderSettings;
+}
+
+export interface Services {
+	lock: OperationLock;
+	bus: ChangeBus;
+	journal: Journal;
+	noteEditor: NoteEditor;
+	folderMetaStore: FolderMetaStore;
+	tree: TreeHolder;           // holds TreeRoot after initial build
+	orchestrator: Orchestrator;
+	queries: TreeQueries;
+	uiApi: UiApi;
+	synchronizer: TreeSynchronizer;
+}
+
+export function createServices(ctx: PluginContext): Services;
+```
+
+`main.ts` (about 120 lines) loads settings, calls `createServices`, registers the view, commands and ribbon, wires `eventListener.ts` through `registerEvent`, and defers the initial tree build until the metadata cache is ready. Nothing public on the plugin is nullable (Req 9.7): the tree sits behind `TreeHolder`, and consumers receive services after construction.
+
+### OperationLock
+
+```ts
+export interface LockState { busy: boolean; label: string | null; queued: number }
+export interface OperationLock {
+	run<T>(label: string, ctx: OperationContext | null, fn: (ctx: OperationContext) => Promise<T>): Promise<T>;
+	readonly busy: boolean;
+	subscribe(listener: (s: LockState) => void): () => void;
+	whenIdle(): Promise<void>;
+}
+```
+
+- A promise chain runs one top-level operation at a time. A thrown error rejects only that call; the chain continues.
+- If `ctx` is supplied, the call is nested: it runs immediately inside the parent's turn and shares the `batchId`.
+- A listener that throws does not break the lock.
+- An operation over about 30 seconds logs a warning and is not abandoned.
+
+### OperationContext and Journal
+
+```ts
+export interface OperationContext {
+	readonly batchId: string;
+	readonly parent: OperationContext | null;
+	readonly label: string;
+	readonly startedAt: number;
+}
+export interface JournalEntry { batchId: string; seq: number; label: string; kind: JournalKind; target: string; before?: unknown; after?: unknown }
+export interface Journal {
+	record(ctx: OperationContext, e: Omit<JournalEntry, 'batchId' | 'seq'>): void;
+	endBatch(ctx: OperationContext, outcome: 'ok' | 'error'): void;
+}
+export const noopJournal: Journal;
+```
+
+### Orchestrator
+
+```ts
+export interface Orchestrator {
+	run<T>(label: string, fn: (ctx: OperationContext) => Promise<Result<T>>): Promise<Result<T>>;
+}
+```
+
+`run` takes a lock turn, creates the context, executes `fn`, converts thrown errors to `fail(message)` plus a logged error (Req 10.12), calls `journal.endBatch`, emits the change scope and releases in `finally`. It stays at about 200 lines or less (Req 14.9). All methods of `operations/*` take `ctx` first.
+
+### ChangeBus and TreeQueries
+
+```ts
+export type ChangeScope =
+	| { kind: 'tree' }
+	| { kind: 'node'; path: string }
+	| { kind: 'file'; path: string };
+export interface ChangeBus {
+	emit(scope: ChangeScope): void;
+	subscribe(l: (s: ChangeScope) => void): () => void;
+}
+
+export interface TreeQueries {
+	leftTree(): LeftTreeVM;
+	mainView(tagPath: string): MainViewVM;   // rows include legend, pinned, bookmark statuses
+	rightPanel(tagPath: string): RightPanelVM;
+	rowDetails(tagPath: string, filePath: string): RowDetailsVM;
+}
+```
+
+- Queries are synchronous, read-only and take no lock. An unknown request returns an empty or not-found view model, never the whole `TreeRoot` (Req 12.4).
+- `FileLeaf` keeps an attribute snapshot refreshed by writes and sync, so `mainView` needs no per-row async call (Req 12.2).
+- Scope refresh: a `file:<path>` event refreshes only the sections that show that file; `node:<path>` refreshes the node's views; `tree` refreshes the left tree and the current view. `refreshKey` counters disappear.
+
+### TreeSynchronizer
+
+```ts
+export interface TreeSynchronizer {
+	onCreate(f: TAbstractFile): void;
+	onRename(f: TAbstractFile, oldPath: string): void;
+	onModify(f: TAbstractFile): void;
+	onDelete(f: TAbstractFile): void;
+	onMetadataChanged(f: TFile): void;
+}
+```
+
+Behavior: per-note debounce coalesces a burst into one sync (Req 6.7). If the lock is busy, the event is queued and replayed after `whenIdle()` (Req 11.2, 11.3). A sync reads tags fresh, diffs them against the tree and applies only differences, so applying the same event twice gives the same tree (Req 11.4). After applying, it emits a scoped event. It awaits the tree update before the broadcast (Req 4.2).
+
+### AttributeService
+
+```ts
+type Kind = 'legend' | 'pinned' | 'bookmark';
+type Target =
+	| { type: 'file'; filePath: string; tagPath: string }
+	| { type: 'folder'; tagPath: string };
+
+export interface AttributeDescriptor {
+	kind: Kind;
+	fileKey: string;               // frontmatter key
+	folderKey: string;             // JSON key
+	valueList?: readonly string[]; // legend colors
+	cyclable: boolean;
+	lockable: boolean;
+	notFound: string;
+}
+
+export interface AttributeService {
+	add(ctx, d, target, arg?): Promise<Result<void>>;
+	remove(ctx, d, target, arg?): Promise<Result<void>>;
+	cycle(ctx, d, target): Promise<Result<{ value?: string }>>;
+	lock(ctx, d, target, arg?): Promise<Result<void>>;
+	unlock(ctx, d, target, arg?): Promise<Result<void>>;
+	read(d, target): AttributeStatus;
+}
+```
+
+Files: `attributeService.ts` (dispatch, guards), `attributeFile.ts` (string-list logic with `🏠/<tagPath>` and `🔒/ <tagPath>`), `attributeFolder.ts` (JSON logic), `attributeDescriptors.ts` (data). Total at most about 600 lines, each at most about 300 (Req 13.7). The 🏠 and 🔒 strings are built in one function (Req 13.5).
+
+Shared flow: resolve target, read state inside the same `processFrontMatter` callback that writes (file) or from the store cache (folder), apply the op to a copy, write, record to the journal, update snapshot, emit. The physical edit precedes the virtual edit (Req 13.8). A 🔒 entry blocks cycling for legend and pinned (D-27). Lock and unlock overwrite `SelfLegend` without reading the old value, as today (D-35); `docs/lock-design.md` records this.
+
+### Operation modules
+
+| Module | Functions |
+|---|---|
+| `fileOps` | create, rename, removeFromFolder, hardDelete (`fileManager.trashFile`), move, copy, updateDescription |
+| `folderOps` (and `folderCopyOps` if over about 300 lines) | create, rename, remove, move, duplicate, recreate, updateDescription, updateRaindropLink |
+| `clipboardOps` | copy, cut, paste; paste validates with `isClipboardPayload` |
+| `tagTreeOps` | shared tree helpers |
+
+If a physical edit fails, the function returns `fail(...)` and leaves the tree unchanged (Req 14.10). Lock checks in move, duplicate and recreate stay unenforced while D-17 is open.
+
+### UiApi
+
+```ts
+export interface UiApi {
+	files: { create; rename; removeFromFolder; hardDelete; move; copy; updateDescription };
+	folders: { create; rename; remove; move; duplicate; recreate; updateDescription; updateRaindropLink };
+	attributes: { add; remove; cycle; lock; unlock };   // attributes.cycle(kind, target, ...)
+	clipboard: { copy; cut; paste };
+}
+```
+
+Each method wraps `orchestrator.run`. Every method returns `Result<T>` with a precise `T`. The surface is documented in `app/uiApi.ts` only. Modals in `ui/modals` collect input and then call `UiApi`.
+
+### io layer
+
+```ts
+export interface NoteEditor {
+	readTags(file: TFile): Promise<string[]>;                 // vault.read + parseYaml
+	writeFrontmatter(file: TFile, fn: (fm: Frontmatter) => void): Promise<void>; // processFrontMatter
+	trash(file: TFile): Promise<void>;                        // fileManager.trashFile
+}
+
+export interface FolderMetaStore {
+	load(): Promise<void>;                          // all files into the map before tree build
+	get(tagPath: string): FolderMetadata | undefined; // sync from map
+	update(tagPath: string, patch: Partial<FolderMetadata>, mode: 'replace' | 'add'): Promise<void>;
+	rename(oldPath: string, newPath: string): Promise<void>;
+	remove(tagPath: string): Promise<void>;         // move to .trash/TagNodeMetadata/
+}
+export function hashTagPath(tagPath: string): Promise<string>; // 64 lowercase hex
+```
+
+- All paths pass through `normalizePath`. The metadata folder is `.TagNodeMeta`. File name is `<hash>.json`.
+- `update` changes the map first, then writes through the adapter.
+- `remove` overwrites an existing trashed file of the same name while D-31 is open.
+- `io/clipboard.ts` is the only user of `navigator.clipboard`.
+- Notes with only inline `#tags` count as untagged (D-02).
+
+### Domain
+
+`TreeRoot`, `TagNode`, `FileLeaf` keep their names. `FileLeaf` takes a `TFile`-like value object `{ path, basename, extension, stat }` and a `TagReader` interface instead of `App`. `TreeRoot.ensureNode(path)` replaces the four duplicated insertion loops. The initial build walks `vault.getMarkdownFiles()` once and uses the metadata cache when an entry exists, otherwise a direct read (Req 6.3).
+
+### UI layer
+
+- `ui/TagExplorerView.ts`: `ItemView` that mounts Svelte and awaits unmount before re-mount. It registers drag, timer and body-class listeners on the window hosting the view, popouts included, and removes them on unload.
+- `TreeState` (`ui/treeState.svelte.ts`): a `$state` object with tree, current path and navigation state. It subscribes to `ChangeBus` and applies scoped refresh.
+- `ui/lockStatus.ts`: Svelte `readable` created from `OperationLock.subscribe`. It feeds the status bar.
+- Components: `MainView`, `TagExplorer`, `TagTreeView`, `MetadataView` each split to at most about 400 lines; one `Icon` component; Obsidian CSS variables; prefixed class names; classes instead of inline `style=`; roles, labels and focus states; not-ready message while the cache is not ready.
+- `ui/workspaceHelpers.ts`: `revealFileInNavigation`, `openFileInNewTab`, `openTagExplorerInNewTab`, `openRaindropInSidebar`, all with `app` injected.
+
+### Target layout
+
+```
+src/
+  main.ts  settings.ts  constants.ts  services.ts
+  types/  domain/  io/  app/  operations/  ui/  utils/
+```
+
+TypeScript files use camelCase except `FileLeaf`, `TagNode`, `TreeRoot`. Svelte files stay PascalCase. `eventlistener.ts` becomes `eventListener.ts` in two `git mv` steps.
+
+## Data Models
+
+### Result
+
+```ts
+export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string };
+export const ok: <T>(value: T) => Result<T>;
+export const fail: (error: string) => Result<never>;
+```
+
+### Frontmatter
+
+```ts
+export type Frontmatter = Record<string, unknown>;
+```
+
+Tag and attribute readers use `toStringList(unknown): string[]`.
+
+### FolderMetadata (one JSON file per tag folder)
+
+```ts
+export interface SelfLegend { legend: string; locked: boolean }
+export interface PinnedState { pinned: boolean; locked: boolean }
+export interface FolderMetadata {
+	description?: string;
+	SelfLegend?: SelfLegend;
+	Pinned?: PinnedState;
+	Bookmarked?: boolean;
+	raindropLink?: string;
+	modified?: string;   // ISO 8601
+	[extra: string]: unknown; // unknown keys are preserved on rewrite
+}
+export function parseFolderMetadata(raw: unknown): FolderMetadata;
+export function serializeFolderMetadata(m: FolderMetadata): string;
+```
+
+Existing files keep the same key names, so no migration is needed (Req 7.11). The exact property names are taken from the current `fileEditor.ts` during A1 and pinned by golden files in A7.
+
+### FileMetadata
+
+```ts
+export interface FileMetadata {
+	legend: string;      // color or ""
+	pinned: boolean;
+	bookmarked: boolean;
+	pinnedLocked: boolean;
+	legendLocked: boolean;
+}
+```
+
+This is the per-file attribute snapshot kept on `FileLeaf`.
+
+### ClipboardPayload
+
+```ts
+export interface ClipboardPayload {
+	version: 1;
+	mode: 'copy' | 'cut';
+	items: Array<{ type: 'file'; filePath: string; tagPath: string } | { type: 'folder'; tagPath: string }>;
+}
+export function isClipboardPayload(v: unknown): v is ClipboardPayload;
+```
+
+### NavState and view models
+
+```ts
+export interface NavState { currentPath: string; history: string[]; historyIndex: number }
+export interface RowVM { path: string; name: string; kind: 'file' | 'folder'; status: FileMetadata }
+export interface MainViewVM { path: string; rows: RowVM[]; ready: boolean }
+export interface LeftTreeVM { nodes: TreeNodeVM[]; ready: boolean }
+```
+
+`RightPanelVM`, `RowDetailsVM` and `TreeNodeVM` follow the same pattern. `serializeTree` returns a typed `SerializedTree`.
+
+### Settings
+
+```ts
+export interface TagFolderSettings { exclusionPatterns: string; /* other existing keys */ }
+export const DEFAULT_SETTINGS: TagFolderSettings;
+```
+
+Each setting has a default and validation. Exclusion lines are trimmed before matching (Req 6.11). A change to a tree-affecting setting recomputes the tree (Req 6.12).
+
+### Obsidian private-API shims
+
+`types/obsidianShims.ts` declares the few private or untyped members the plugin touches, each behind a typed accessor function. No other file casts to reach them.
+
+## Correctness Properties
+
+*A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
+
+### Redundancy review
+
+Before finalizing, the prework candidates were reviewed for redundancy:
+
+- The lock-queue ordering property (10.1) and the "lock releases in finally" property (10.2) are combined into one property: for any sequence of operations including throwing ones, the queue runs them one at a time in order and always returns to idle. A failing operation does not change this.
+- The "events held while busy, replayed after" property (11.2/11.3) and the idempotent-diff property (11.1/11.4) are kept separate: one is about not losing events, the other is about the diff being safe to re-apply. Combining them would hide which guarantee failed.
+- The physical-before-virtual property for attributes (13.8) and the equivalent property for structural operations (14.10) are combined into one property parameterized by operation kind, since both assert the same invariant: a failed physical edit leaves the tree unchanged.
+- The batchId propagation property (10.6/10.7) stays separate from the lock-queue property: one is about identity threading through nested calls, the other is about scheduling.
+- The "only frontmatter tags count" property (6.16) subsumes a narrower check that body-only `#tags` are ignored, so only one property is written.
+
+### Property 1: Mutations always return a well-formed Result
+
+*For any* mutation call on `UiApi`, `Orchestrator`, or an `operations/*` function, and for any outcome (success or thrown error), the returned value is either `{ ok: true, value }` or `{ ok: false, error: string }`, never a value with an `error` field of type `any` or a missing `ok` discriminant.
+
+**Validates: Requirements 2.4, 10.12**
+
+### Property 2: Sync completes before broadcast
+
+*For any* external vault rename or modify event, when `TreeSynchronizer` finishes handling it, the in-memory tree already reflects the change at the moment the corresponding change event is emitted on the `ChangeBus`.
+
+**Validates: Requirements 4.2**
+
+### Property 3: FolderMetadata round-trip
+
+*For all* valid `FolderMetadata` values, serializing then parsing then serializing again produces a value equivalent to serializing once (`serialize(parse(serialize(m))) == serialize(m)`).
+
+**Validates: Requirements 5.6, 1.11**
+
+### Property 4: Initial tree build reads tags correctly regardless of cache state
+
+*For any* set of markdown files, each either present or absent in the metadata cache, the tag set that `TreeRoot` assigns to each file during the initial build equals that file's authoritative frontmatter tag set, independent of whether the cache or a direct read supplied the data.
+
+**Validates: Requirements 6.3**
+
+### Property 5: One sync per burst
+
+*For any* sequence of N modify events fired for the same note within one debounce window, `TreeSynchronizer` performs exactly one sync pass for that note.
+
+**Validates: Requirements 6.7**
+
+### Property 6: Invalid clipboard payload leaves the tree unchanged
+
+*For any* value that fails `isClipboardPayload`, calling paste with that value leaves the Tree exactly as it was and shows a `Notice`.
+
+**Validates: Requirements 6.8**
+
+### Property 7: Exclusion matching ignores incidental whitespace
+
+*For any* exclusion-pattern string and any variant of it with extra leading or trailing whitespace added to one or more lines, matching a given path produces the same result for both variants.
+
+**Validates: Requirements 6.11**
+
+### Property 8: Only frontmatter tags are counted
+
+*For any* note with an arbitrary body (including inline `#tags`) and an arbitrary YAML frontmatter tag list, the tag set the Plugin assigns to that note equals exactly the frontmatter tag list, and a note with no frontmatter tags is treated as untagged regardless of its body content.
+
+**Validates: Requirements 6.16**
+
+### Property 9: Hash helper matches the legacy digest
+
+*For all* tag paths (including empty string, unicode, and long strings), the Web Crypto–based hash helper returns a 64-character lowercase hexadecimal string equal to the SHA-256 digest of the UTF-8 encoding of the tag path, matching the output of the previous `createHash('sha256')` implementation.
+
+**Validates: Requirements 7.2, 7.13**
+
+### Property 10: Trashed metadata overwrite is safe while D-31 is open
+
+*For any* tag path that is deleted, recreated, and deleted again, the second move to `.trash/TagNodeMetadata/` completes without error and leaves one file at that name, with no exception propagated to the caller.
+
+**Validates: Requirements 7.9**
+
+### Property 11: Operation queue runs serially and recovers from failure
+
+*For any* sequence of top-level operations submitted concurrently, including some that throw, `OperationLock` runs them one at a time in submission order, releases the lock in `finally` for every one of them, and returns to an idle, non-busy state once the sequence completes.
+
+**Validates: Requirements 10.1, 10.2**
+
+### Property 12: Nested operations share their root batch
+
+*For any* tree of nested operation calls started from one top-level user action, every `OperationContext` created during that action carries the same `batchId`, and each nested context's `parent` reference resolves back to its direct caller's context.
+
+**Validates: Requirements 10.6, 10.7**
+
+### Property 13: Replayed sync is idempotent
+
+*For any* starting tree and any valid external change event, applying that event to the tree once and applying the same event twice produce an identical resulting tree.
+
+**Validates: Requirements 11.1, 11.4**
+
+### Property 14: No external event is lost while the queue is busy
+
+*For any* sequence of external vault or metadata-cache events arriving while `OperationLock` is busy, every one of them is applied to the tree after the queue drains, with none dropped.
+
+**Validates: Requirements 11.2, 11.3**
+
+### Property 15: Main view rows always carry status data synchronously
+
+*For any* tag path and backing tree, `TreeQueries.mainView` returns rows that each include legend, pinned and bookmark status values directly (no row requires an additional asynchronous call to obtain its status).
+
+**Validates: Requirements 12.2**
+
+### Property 16: Unrecognized queries never leak the whole tree
+
+*For any* malformed or unrecognized query request passed to `TreeQueries`, the returned view model is a typed empty or not-found result, and it never contains a reference to or copy of the complete `TreeRoot`.
+
+**Validates: Requirements 12.4**
+
+### Property 17: Change scope reaches only the sections that show the changed file
+
+*For any* tree and any single-file change event, exactly the UI sections whose current view includes that file path receive a refresh signal, and no section that does not reference that file is refreshed.
+
+**Validates: Requirements 12.6**
+
+### Property 18: A locked attribute never changes under cycle
+
+*For any* file or folder carrying a locked legend or pinned entry, calling cycle on that attribute any number of times never changes its stored value.
+
+**Validates: Requirements 13.3**
+
+### Property 19: A failed physical edit leaves the tree unchanged
+
+*For any* attribute operation or structural operation (file or folder create, rename, move, copy, remove, or attribute add/remove/cycle/lock/unlock) where the underlying physical edit (note write or metadata-store write) fails, the in-memory tree after the call is structurally identical to the tree before the call.
+
+**Validates: Requirements 13.8, 14.10**
+
+### Property 20: Tree insertion order does not affect the resulting structure
+
+*For any* set of tag paths inserted through `TreeRoot.ensureNode` in any order, the resulting tree structure is identical to the structure produced by inserting the same set of tag paths in sorted order.
+
+**Validates: Requirements 16.7**
+
+## Error Handling
+
+- **Mutation errors**: every `operations/*` function and `AttributeService` method returns `Result<T>`. The `Orchestrator.run` wrapper catches any thrown error, logs it through `logger`, and converts it to `fail(message)` so no exception reaches the UI layer uncaught (Req 10.12).
+- **User feedback**: `UiApi` callers show a `Notice` with a short message whenever a `Result` comes back failed (Req 4.6). Modals that start an operation follow the stay-open or close policy defined in task A3-05, and only close on success unless that policy says otherwise.
+- **Physical-before-virtual ordering**: every operation performs the physical edit (note write, adapter write) first. If it throws or returns an error, the function returns `fail(...)` before touching the domain tree, so a failed write never desyncs the tree from disk (Property 19).
+- **Clipboard validation**: `clipboardOps.paste` calls `isClipboardPayload` before doing anything else. A payload that fails validation produces `fail('Invalid clipboard content')`, shows a `Notice`, and leaves the tree untouched (Property 6).
+- **Sync replay safety**: `TreeSynchronizer` never throws out of its event handlers. A read or diff failure for one note is logged and skipped; it does not stop the processing of other queued events.
+- **Startup readiness**: until the metadata cache signals ready, `TreeQueries` returns `ready: false` view models and the UI shows a not-ready message instead of an empty or wrong tree (Req 6.5, 17.14).
+- **Lock timeouts**: an operation that runs past the configured limit (about 30 seconds) is logged as a warning. It is not forcibly aborted, since aborting mid-write risks leaving a note or metadata file half-written.
+- **Journal failures**: `Journal.record` and `endBatch` must not throw; the `noopJournal` implementation is a no-op by construction, and any future real implementation is expected to swallow its own internal errors rather than fail the operation it is recording.
+- **Cycle and layering violations**: caught at build time by the CI cycle check and the `no-restricted-imports` lint rule, not at runtime, so a layering mistake fails the pipeline before it reaches a user.
+
+## Testing Strategy
+
+### Dual approach
+
+- **Unit tests** (Vitest) cover specific examples, edge cases and integration points: tree building from a fake vault, external sync for each event type, the legend/pinned/bookmark table from A7, helper functions, golden-file comparison for the serializer and a sample vault, and mock-based checks for `trashFile`, `processFrontMatter` call shape, and listener registration/cleanup.
+- **Property tests** (`fast-check`, minimum 100 runs each) cover the universal properties above. Each test is tagged with a comment in the form `Feature: tag-folder-explorer-architecture-refinement, Property {n}: {property text}` and references the design property it implements.
+- Phase A behavior is pinned first by the A7 characterization suite (tree build, sync, attribute table, helpers, golden files, round-trip) before A4 and A5 change behavior, per the dependency order in Requirement 5.10 and D-28.
+
+### Property test mapping
+
+| Property | Test technique |
+|---|---|
+| 1 | `fast-check` generator over mutation call sites with injected throw/success outcomes; assert `Result` shape |
+| 2 | Fake vault event, await sync, inspect tree before reading the emitted `ChangeBus` payload |
+| 3 | `fast-check` arbitrary for `FolderMetadata`, round-trip serialize/parse |
+| 4 | Fake vault with a generator mixing cached and uncached files |
+| 5 | Fake timers, generator of event counts and timing within the debounce window |
+| 6 | `fast-check` arbitrary producing malformed payload shapes |
+| 7 | Generator of base pattern plus injected whitespace variants |
+| 8 | Generator of note bodies with random inline tags and random frontmatter tag lists |
+| 9 | Generator of tag path strings, compare against a reference SHA-256 implementation |
+| 10 | Generator of tag paths, simulate delete-recreate-delete with a fake adapter |
+| 11 | Generator of operation sequences with random success/throw outcomes and random durations |
+| 12 | Generator of random nesting depths and branching of nested operation calls |
+| 13 | Generator of trees and events, apply once vs. twice, compare |
+| 14 | Generator of event sequences arriving during a simulated busy window |
+| 15 | Generator of trees, assert every row's status fields are present without awaiting |
+| 16 | Generator of malformed/unknown query requests |
+| 17 | Generator of trees and a model of which UI section references which path |
+| 18 | Generator of locked attribute states, assert cycle is a no-op |
+| 19 | Generator of operations with injected physical-layer failures, compare tree before/after |
+| 20 | Generator of tag-path sets and random insertion orders, compare resulting structures |
+
+### Unit test balance
+
+Unit tests stay focused on concrete examples (a specific drag-and-drop outcome, a specific modal flow, a specific `trashFile` call) and on integration points between layers (`io/` talking to a mocked `obsidian` module, `ui/` talking to a mocked `UiApi`). Property tests carry the burden of exploring the input space, so the unit suite is not expanded to cover cases the properties already generate.
+
+### Tooling
+
+- Vitest with a hand-written `obsidian` module mock (path alias in `vitest.config.ts`).
+- `fast-check` for property-based tests, minimum 100 iterations per property, seeded for reproducibility on failure.
+- `madge --circular` (or an ESLint `import/no-cycle` rule) in CI to enforce the no-cycle rule (Req 9.4).
+- `knip` to find unused exports (Req 16.9) as part of `npm run check` or a dedicated script.
+- Golden files under `src/__tests__/golden/` for serializer and sample-vault comparisons (Req 5.5).
+- The Manual_Checklist (`docs/manual-test-checklist.md`) covers what automated tests cannot: drag and drop, modal UX, view-state restore across reloads, popout windows, clipboard interaction with the OS, and storage restore from `.trash`. It is executed once in a real test vault at the end of A7 and the result is recorded (Req 5.9).

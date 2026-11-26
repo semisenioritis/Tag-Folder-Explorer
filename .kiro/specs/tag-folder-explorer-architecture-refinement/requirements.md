@@ -1,0 +1,380 @@
+# Requirements Document
+
+## Introduction
+
+Tag Folder Explorer is a desktop-only Obsidian community plugin (TypeScript, Svelte 5, esbuild) that builds virtual folders from nested YAML frontmatter tags. Folder metadata (description, legend, pinned, bookmark, Raindrop link) is stored as one JSON file per tag folder in the hidden vault folder `.TagNodeMeta`.
+
+This feature delivers the plan in `codebase_plan/`. Phase A fixes review warnings and correctness issues in place (A0 to A7). Phase B restructures the code base into layers with one-way dependencies (B1 to B8). The requirements honor the owner decisions in `codebase_plan/00_context_and_decisions/02_decisions_log.md` and the rules in `AGENTS.md`.
+
+Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-17, D-30, D-31, D-32, D-33, D-34) have a stated default behavior below.
+
+## Glossary
+
+- **Plugin**: The Tag Folder Explorer Obsidian plugin.
+- **Tree**: The in-memory virtual folder tree made of TreeRoot, TagNode and FileLeaf objects.
+- **TreeRoot**, **TagNode**, **FileLeaf**: The domain classes for the tree root, a virtual tag folder, and a note in a folder.
+- **Orchestrator**: The single entry point for all mutations of notes, folders and folder metadata.
+- **OperationLock**: The serial queue that runs one mutation at a time and publishes a busy state.
+- **OperationContext**: An object with `batchId` and `parent` that groups nested operations of one user action.
+- **Journal**: A hook interface that receives operations grouped by `batchId`, for future undo and redo. It is a no-op in this feature.
+- **ChangeBus**: The publisher of scoped change events (`tree`, `node:<path>`, `file:<path>`).
+- **TreeSynchronizer**: The component that applies external vault and metadata changes to the Tree.
+- **TreeQueries**: The read-only, lock-free query service that returns view models per UI section.
+- **UiApi**: The slim facade through which the UI invokes mutations.
+- **TreeState**: The reactive Svelte state object that holds the tree, the current path and navigation state.
+- **noteEditor**: The `io/` module that edits note YAML frontmatter.
+- **FolderMetaStore** (`folderMetaStore`): The `io/` module that reads and writes folder metadata JSON through `vault.adapter` with an in-memory cache.
+- **Attribute_Engine**: The single generic service for legend, pinned and bookmark operations (kinds) on files and folders.
+- **Metadata_Folder**: The hidden vault folder `.TagNodeMeta`.
+- **Review_Scanner**: The Obsidian community plugin review bot, reproduced locally by ESLint with `eslint-plugin-obsidianmd`.
+- **Lint_Pipeline**: The npm scripts `lint`, `check`, `test` and `build`.
+- **Composition_Root**: The `createServices()` function that builds and wires all services once.
+- **PluginContext**: A narrow interface exposing `app`, `manifest` and `settings` to services, so no service imports the Plugin class.
+- **Release_Workflow**: The GitHub Actions workflow that builds and publishes a tagged release with attestations.
+- **Manual_Checklist**: `docs/manual-test-checklist.md`.
+
+## Requirements
+
+### Requirement 1: Lint, type-check, format and test harness (A0)
+
+**User Story:** As a maintainer, I want a working lint, type-check, format and test pipeline, so that every later task can show measurable results.
+
+#### Acceptance Criteria
+
+1. THE Lint_Pipeline SHALL provide the npm scripts `lint`, `check`, `test` and `build`.
+2. THE Lint_Pipeline SHALL run ESLint 10 with `eslint-plugin-obsidianmd`, configured to reproduce the Review_Scanner findings.
+3. THE Lint_Pipeline SHALL run `svelte-check` as part of `check`.
+4. THE Lint_Pipeline SHALL format files with Prettier configured for tab indentation.
+5. THE Plugin repository SHALL enable `strict` and `noUnusedLocals` in `tsconfig.json`.
+6. THE Plugin repository SHALL remove the unused `.eslintrc` and `.eslintignore` files.
+7. THE Plugin repository SHALL remove unused packages from `package.json` and pin the `obsidian` dependency to an explicit version.
+8. THE Plugin repository SHALL replace the `builtin-modules` dependency.
+9. THE Plugin repository SHALL stop tracking `dist/manifest.json`, `dist/styles.css`, `mainold.ts.txt` and other build artifacts or junk files.
+10. THE Plugin repository SHALL preserve the rollback register sample files under `docs/`.
+11. THE Lint_Pipeline SHALL run Vitest with a mock of the `obsidian` module and at least one passing test.
+12. WHEN the Lint_Pipeline completes the A0 tasks, THE Plugin SHALL show the same observable behavior as before the tasks.
+
+### Requirement 2: Shared type definitions (A1)
+
+**User Story:** As a maintainer, I want named types in place of untyped values, so that the compiler and type-aware lint rules can detect errors.
+
+#### Acceptance Criteria
+
+1. THE Plugin SHALL provide a `src/types/` module containing `Frontmatter`, `FolderMetadata`, `FileMetadata`, `SelfLegend`, `PinnedState`, `Result<T>`, `ClipboardPayload`, `NavState` and the Obsidian private-API shims.
+2. THE Plugin SHALL type every `processFrontMatter` callback parameter with `Frontmatter`.
+3. THE Plugin SHALL parse folder metadata JSON through a typed helper that returns `FolderMetadata`.
+4. THE Plugin SHALL return `Result<T>` from every mutation, in place of untyped `{ success, error }` objects with `error?: any`.
+5. THE Plugin SHALL type the output of `serializeTree`.
+6. THE Plugin SHALL access Obsidian private APIs only through typed shims in `obsidianShims.ts`.
+7. THE Plugin SHALL type the Svelte module declaration and `setState` parameters.
+8. THE Plugin SHALL type clipboard payloads through `ClipboardPayload` and the guard `isClipboardPayload`.
+9. THE Plugin SHALL use type guards or `unknown` narrowing instead of `as` casts to resolve type warnings.
+10. WHEN a suppression comment is unavoidable, THE Plugin SHALL include a description in the comment and list the suppression in the A1 overview.
+11. WHEN A1 is complete, THE Review_Scanner SHALL report zero `no-unsafe-*`, `no-explicit-any` and `no-redundant-type-constituents` findings, except documented exceptions.
+12. WHEN A1 is complete, THE Plugin SHALL show the same observable behavior as before A1.
+
+### Requirement 3: Mechanical lint fixes (A2)
+
+**User Story:** As a maintainer, I want unused code, dead code and simple rule violations removed, so that the scanner findings drop without design decisions.
+
+#### Acceptance Criteria
+
+1. THE Plugin SHALL contain no unused imports or unused variables, except the lock-related variables covered by criterion 2.
+2. WHILE decision D-17 is open, THE Plugin SHALL leave the unused lock variables in move, duplicate, recreate and remove-folder in place and list them as known warnings.
+3. WHEN decision D-17 is answered, THE Plugin SHALL apply the decision and record the lock intent in `docs/lock-design.md`.
+4. THE Plugin SHALL fix all `no-useless-escape`, `no-useless-assignment`, `no-empty`, `no-prototype-builtins`, `await-thenable` and `require` findings.
+5. THE Plugin SHALL use `activeDocument` in place of `document`, `activeWindow` timers in place of global timers, `instanceof` in place of type casts, and `createEl` in place of `document.createElement`.
+6. THE Plugin SHALL obtain the config folder through `app.vault.configDir`.
+7. THE Plugin SHALL use sentence case for the command name "Launch tag file explorer" and the view name "Tag explorer", and SHALL keep the command and view IDs unchanged.
+8. THE Plugin SHALL delete `writeToRollbackRegister`, the four `*Test` event handlers and commented-out code.
+9. THE Plugin SHALL keep a no-op `Journal` hook in place of the rollback register, and SHALL document the rollback idea in `docs/rollback-design.md`.
+10. THE Plugin SHALL provide one copy each of the hash helper, the vault-path helper and the file-name sanitiser.
+11. THE Plugin SHALL route diagnostic output through a `logger` utility, and SHALL contain no direct `console` calls.
+12. THE Plugin SHALL use `import type` for classes used only as types.
+13. THE Orchestrator source file SHALL remain unformatted by Prettier until it is deleted (D-29).
+
+### Requirement 4: Promise correctness and user feedback (A3)
+
+**User Story:** As a user, I want failed operations to be reported and actions to complete in order, so that the tree matches my notes and I know when something fails.
+
+#### Acceptance Criteria
+
+1. THE Plugin SHALL await or explicitly handle every promise, so that `no-floating-promises` and `no-misused-promises` report zero findings.
+2. WHEN a note is renamed or modified outside the Plugin, THE TreeSynchronizer SHALL complete the tree update before the tree broadcast.
+3. WHEN the Svelte view is re-mounted, THE Plugin SHALL await the previous unmount before mounting.
+4. THE Plugin SHALL handle errors in commands and in `activateTagExplorerView`.
+5. THE Plugin modals SHALL accept async callbacks and await them.
+6. IF an operation fails, THEN THE Plugin SHALL show a `Notice` with a short message describing the failure.
+7. IF an operation started from a modal fails, THEN THE modal SHALL follow the stay-open or close policy defined in task A3-05.
+
+### Requirement 5: Characterization tests (A7)
+
+**User Story:** As a maintainer, I want tests that pin today's behavior before behavior changes, so that later changes are deliberate.
+
+#### Acceptance Criteria
+
+1. THE Plugin test suite SHALL cover tree building from a fake vault, including `TreeRoot.create`, `recomputeTree` and `getSortedTree` output.
+2. THE Plugin test suite SHALL cover external sync for create, rename, modify and delete.
+3. THE Plugin test suite SHALL cover legend cycle order, pinned and bookmark toggles, and the lock rule that a 🔒 entry blocks cycling, using one table-driven test set.
+4. THE Plugin test suite SHALL cover `hashTagPath`, `checkIfTagIsValid`, `sanitizeFileName`, `toHashtagSafe`, tag normalization and `getTags`.
+5. THE Plugin test suite SHALL compare serializer output and a sample vault against golden files in `src/__tests__/golden/`.
+6. FOR ALL valid `FolderMetadata` values, serializing then parsing then serializing SHALL produce an equivalent value (round-trip property).
+7. THE Plugin SHALL provide the Manual_Checklist, covering drag and drop, modals, view state restore, popout windows, clipboard and storage restore.
+8. THE Plugin SHALL record current quirks, including the inverted Ctrl plus empty-parent drag-and-drop branch (D-34), as tests or checklist entries marked as current behavior.
+9. WHEN A7 is complete, THE Manual_Checklist SHALL have been executed once in a test vault and the result recorded.
+10. THE A7 tests SHALL run before the A4 and A5 tasks begin.
+
+### Requirement 6: Behavior-affecting fixes (A4)
+
+**User Story:** As a user, I want deletion, reading, startup and settings to behave correctly, so that my vault data stays consistent.
+
+#### Acceptance Criteria
+
+1. WHEN the Plugin deletes a note, THE Plugin SHALL call `fileManager.trashFile`, so that deletion follows the user's deletion setting (D-19).
+2. WHEN the Plugin reads tags after a write, THE noteEditor SHALL read the note through `vault.read` and `parseYaml`, without `processFrontMatter` (D-21).
+3. WHEN the Plugin builds the initial Tree, THE Plugin SHALL use the metadata cache for notes that have a cache entry and a direct read for notes without one.
+4. THE Plugin SHALL write tags and properties through `processFrontMatter` only.
+5. WHEN the metadata cache is not ready at startup, THE Plugin SHALL delay the initial Tree build until the cache reports readiness, and the views SHALL display a not-ready state.
+6. WHEN the metadata cache emits `changed` for a note, THE TreeSynchronizer SHALL sync that note after the re-parse.
+7. WHEN multiple modify events arrive for the same note within one burst, THE TreeSynchronizer SHALL run one sync for that note.
+8. IF the clipboard payload fails `isClipboardPayload`, THEN THE Plugin SHALL show a `Notice` and SHALL leave the Tree unchanged.
+9. THE Plugin SHALL register drag, timer and body-class listeners on the window that hosts the view, including popout windows, and SHALL remove them on unload.
+10. WHEN the user runs the command "Launch tag file explorer" and a Tag explorer leaf exists, THE Plugin SHALL focus the existing leaf.
+11. THE Plugin SHALL trim whitespace of each line of the exclusion setting before matching.
+12. WHEN the user changes a setting that affects the Tree, THE Plugin SHALL recompute the Tree.
+13. THE Plugin SHALL delete the body-tag functions `removeTagFromFileBody`, `removeTagFromFile`, `replaceTagInFileBody`, `replaceTagInFile`, `convertBodyTagsToYaml` and `extractAllTagsFromFileBody`, after a usage check (D-02).
+14. WHILE decision D-30 is open, THE Plugin SHALL keep the command "Pull all tags from body into metadata" (id `pull-tags-into-frontmatter`) and SHALL reimplement it with offsets computed from content read inside `vault.process`.
+15. IF decision D-30 selects removal, THEN THE Plugin SHALL remove the command and `shiftTagsFromBodyToMetadata`.
+16. THE Plugin SHALL read and write tags in YAML frontmatter only, and SHALL treat notes with only inline `#tags` as untagged.
+17. WHILE decision D-34 is open, THE Plugin SHALL keep the current drag-and-drop behavior for Ctrl plus empty source parent.
+
+### Requirement 7: Folder metadata storage through the vault adapter (A5)
+
+**User Story:** As a user, I want folder metadata stored in the hidden folder without Node filesystem access, so that the plugin passes review and my existing metadata keeps working.
+
+#### Acceptance Criteria
+
+1. THE FolderMetaStore SHALL read, write, list, rename and remove files through `vault.adapter` with `normalizePath`.
+2. THE FolderMetaStore SHALL name each metadata file with the lowercase hexadecimal SHA-256 of the tag path, computed with Web Crypto, producing the same names as the current `createHash('sha256')` implementation.
+3. THE FolderMetaStore SHALL store one JSON file per tag folder in the Metadata_Folder.
+4. WHEN the Plugin starts, THE FolderMetaStore SHALL load all metadata files into an in-memory map before the Tree is built.
+5. WHILE the cache is loaded, THE FolderMetaStore SHALL serve reads synchronously from the map.
+6. WHEN the Plugin writes folder metadata, THE FolderMetaStore SHALL update the map and then write through the adapter.
+7. WHEN the Plugin deletes a tag folder, THE FolderMetaStore SHALL move its JSON file to `<vault>/.trash/TagNodeMetadata/`.
+8. WHEN the user restores the file into the Metadata_Folder and the Plugin reloads, THE FolderMetaStore SHALL load the restored metadata.
+9. WHILE decision D-31 is open, THE FolderMetaStore SHALL overwrite an existing trashed file with the same name.
+10. THE Plugin source SHALL contain no import of `fs`, `path` or `crypto`.
+11. WHEN a vault with existing Metadata_Folder files is opened, THE Plugin SHALL load all existing folder metadata without data migration.
+12. THE Plugin SHALL keep `isDesktopOnly` set to `true` (D-05).
+13. FOR ALL tag paths, THE hash helper SHALL return a 64-character lowercase hexadecimal string equal to the SHA-256 of the UTF-8 tag path.
+
+### Requirement 8: Release readiness (A6)
+
+**User Story:** As the owner, I want a consistent manifest, license, README and release process, so that the plugin can be published to the community directory.
+
+#### Acceptance Criteria
+
+1. THE Plugin SHALL use the same version in `manifest.json`, `package.json` and `versions.json`, and `versions.json` SHALL map each released version to its `minAppVersion`.
+2. WHILE decision D-32 is open, THE Plugin SHALL keep the current manifest version until the owner selects the next version and the lowest `minAppVersion` the code needs.
+3. THE Plugin SHALL use `semisenioritis` as the author in `manifest.json`, `package.json` and `LICENSE` (D-08).
+4. THE Plugin SHALL provide a `LICENSE` file with the standard MIT text, year 2026 and holder `semisenioritis` (D-07), and the `package.json` license field SHALL read MIT.
+5. THE Plugin SHALL NOT include an empty `fundingUrl` in `manifest.json`.
+6. THE Plugin README SHALL describe installation, usage, settings, YAML-only tag scope, desktop-only status, the Metadata_Folder and how to restore from `.trash`, clipboard use, the Raindrop link, network use and known limits.
+7. THE Release_Workflow SHALL build `main.js`, `manifest.json` and `styles.css` from a tag that equals the `manifest.json` version without a leading `v`.
+8. THE Release_Workflow SHALL attach GitHub artifact attestations for `main.js` and `styles.css`.
+9. WHILE decision D-33 is open, THE Plugin settings tab SHALL keep the `display()` method.
+10. THE Plugin SHALL provide `docs/rollback-design.md`, `docs/lock-design.md` and the Manual_Checklist.
+11. WHEN the Release_Workflow completes, THE release assets SHALL equal the output of `npm run build`.
+12. THE Plugin SHALL provide sensible defaults and validation for every setting.
+
+### Requirement 9: Composition root and plugin context (B1-01)
+
+**User Story:** As a maintainer, I want services built once in one place, so that no import cycles or nullable service fields exist.
+
+#### Acceptance Criteria
+
+1. THE Composition_Root SHALL construct the Orchestrator, TreeQueries, UiApi, TreeSynchronizer, noteEditor, FolderMetaStore, OperationLock and ChangeBus once.
+2. THE Plugin class SHALL contain only lifecycle code, command registration, ribbon registration and view registration, in at most about 120 lines.
+3. THE Plugin services SHALL access the Plugin only through PluginContext.
+4. THE Plugin SHALL contain no import cycle, and a CI check SHALL fail the build when a cycle exists.
+5. THE Plugin SHALL register every event, DOM and interval listener through the `register*` helpers.
+6. WHEN the Plugin unloads, THE Plugin SHALL release all listeners without leaks.
+7. THE Plugin SHALL NOT expose nullable public `treeRoot`, `controller` or `model` fields.
+
+### Requirement 10: Operation queue and operation context (B1-02, B1-03)
+
+**User Story:** As a user, I want actions to wait their turn, so that concurrent actions cannot corrupt my notes or metadata.
+
+#### Acceptance Criteria
+
+1. WHEN a mutation is requested while another mutation runs, THE OperationLock SHALL queue the request and run it after the previous one completes.
+2. THE OperationLock SHALL release its turn in a `finally` block, including when the operation throws.
+3. WHEN the queue state changes, THE OperationLock SHALL publish the busy state to subscribers.
+4. THE Orchestrator SHALL be the only entry point that mutates notes, folders and folder metadata (D-09).
+5. THE Plugin SHALL NOT contain a manual `setInconsistencyFlag` call or an `owner` parameter.
+6. WHEN a top-level operation starts, THE Orchestrator SHALL open an OperationContext with a new `batchId`.
+7. WHEN an operation calls another operation, THE nested operation SHALL inherit the `batchId` of its parent context.
+8. THE Orchestrator SHALL send each completed operation to the Journal, grouped by `batchId`.
+9. THE reads served by TreeQueries SHALL run without taking the OperationLock.
+10. THE backend SHALL NOT import `svelte/store` or the Plugin class (D-11).
+11. THE UI layer SHALL mirror the OperationLock busy state into a Svelte readable through a `lockStatus` adapter.
+12. THE Orchestrator SHALL convert thrown errors to a failed `Result`.
+
+### Requirement 11: Tree synchronizer (B1-04)
+
+**User Story:** As a user, I want edits made outside the plugin to appear in the tree, so that the tree always matches my vault.
+
+#### Acceptance Criteria
+
+1. WHEN a vault create, rename, modify or delete event or a metadata `changed` event occurs, THE TreeSynchronizer SHALL apply an idempotent diff between the note tags and the Tree.
+2. WHILE the OperationLock is busy, THE TreeSynchronizer SHALL hold incoming events and replay them after the queue drains (D-23).
+3. THE TreeSynchronizer SHALL NOT drop an event received during a plugin operation.
+4. WHEN the same event is applied twice, THE TreeSynchronizer SHALL produce the same Tree as applying it once.
+5. WHEN the TreeSynchronizer applies a change, THE TreeSynchronizer SHALL emit a scoped change event on the ChangeBus.
+6. THE `eventlistener.ts` file SHALL be renamed `eventListener.ts` and SHALL register the vault listeners that feed the TreeSynchronizer.
+
+### Requirement 12: Queries and change events (B2)
+
+**User Story:** As a UI developer, I want one read path and scoped refresh, so that one change refreshes only the affected sections.
+
+#### Acceptance Criteria
+
+1. THE TreeQueries SHALL provide read-only methods per UI section: left tree, main view, right panel and row details.
+2. THE TreeQueries SHALL return the status data (legend, pinned, bookmark) of all rows in the main-view result, so that the main view makes no per-row async call.
+3. THE TreeQueries methods SHALL use consistent camelCase names, with no `getleftSidebarTree`, `getrightSidebarData` or `getmainViewData`.
+4. THE TreeQueries SHALL NOT return the whole TreeRoot for an unrecognized request.
+5. THE ChangeBus SHALL publish events with the scope `tree`, `node:<path>` or `file:<path>`.
+6. WHEN a single file changes, THE ChangeBus SHALL refresh the sections that show that file and no other section.
+7. THE Plugin SHALL NOT contain `ModelInterface` or controller `read*` methods after the read call sites are migrated.
+8. THE Plugin SHALL NOT use `refreshKey` counters to force UI refresh.
+
+### Requirement 13: Generic attribute engine (B3)
+
+**User Story:** As a maintainer, I want one engine for legend, pinned and bookmark operations, so that about 35 duplicate methods disappear.
+
+#### Acceptance Criteria
+
+1. THE Attribute_Engine SHALL support the kinds legend, pinned and bookmark, the targets file and folder, and the operations add, remove, cycle, lock and unlock, driven by descriptors.
+2. THE Attribute_Engine SHALL pass the A7 table-driven tests without changes to the table.
+3. WHILE a 🔒 entry exists for a legend or pinned attribute, THE Attribute_Engine SHALL block cycling of that attribute (D-27).
+4. THE Attribute_Engine SHALL overwrite `SelfLegend` on lock and unlock without reading the old value, as today, and SHALL document this quirk in `docs/lock-design.md` (D-35).
+5. THE Attribute_Engine SHALL construct the 🏠 and 🔒 strings in one place.
+6. THE Plugin SHALL delete the old legend, pinned and bookmark methods from `orchestrator.ts`.
+7. THE Attribute_Engine and descriptors SHALL total at most about 600 lines, in files of at most about 300 lines each.
+8. WHEN an attribute operation succeeds, THE Attribute_Engine SHALL write the physical edit before the virtual Tree edit.
+
+### Requirement 14: Structural operations (B4)
+
+**User Story:** As a maintainer, I want file, folder and clipboard operations in focused modules, so that the Orchestrator is no longer a god object.
+
+#### Acceptance Criteria
+
+1. THE Plugin SHALL provide `operations/fileOps` with create, rename, removeFromFolder, hardDelete, move, copy and updateDescription.
+2. THE Plugin SHALL provide `operations/folderOps` with create, rename, remove, move, duplicate, recreate, updateDescription and updateRaindropLink.
+3. THE Plugin SHALL provide `operations/clipboardOps` with copy, cut and paste that validate the payload.
+4. THE Plugin SHALL provide shared tree helpers in `operations/tagTreeOps`.
+5. THE operation modules SHALL NOT acquire the OperationLock and SHALL NOT import `Modal` or open UI.
+6. THE input, confirm and select modals and the rename, new, delete, copy and move prompts SHALL live in `ui/modals` and SHALL call the UiApi.
+7. THE `revealFileInNavigation`, `openFileInNewTab`, `openTagExplorerInNewTab` and `openRaindropInSidebar` helpers SHALL live in `ui/workspaceHelpers.ts` with the `app` injected, with no use of `window.app`.
+8. THE Plugin SHALL keep one `sanitizeFileName` and one `toHashtagSafe` in `utils/fileNames.ts`.
+9. THE file `src/orchestrator.ts` SHALL NOT exist, and `app/orchestrator.ts` SHALL be at most about 200 lines.
+10. WHEN a physical edit fails, THE operation SHALL return a failed `Result` and SHALL leave the Tree unchanged.
+11. THE operation modules SHALL be at most about 300 lines each, and `folderOps` MAY split into `folderOps` and `folderCopyOps`.
+12. WHILE decision D-17 is open, THE lock checks in move, duplicate and recreate SHALL remain not enforced.
+
+### Requirement 15: UI facade (B5)
+
+**User Story:** As a UI developer, I want one slim API shaped by UI needs, so that the 60-method controller wrapper is gone.
+
+#### Acceptance Criteria
+
+1. THE UiApi SHALL group its methods as files, folders, attributes and clipboard.
+2. THE UiApi SHALL expose attribute operations through calls of the form `attributes.cycle(kind, target, ...)`.
+3. THE UiApi SHALL return `Result<T>` with a correct type for every method.
+4. THE Svelte components SHALL import only UiApi, TreeQueries types, view-model types and TreeState.
+5. THE files `controllerInterface.ts` and `modelInterface.ts` SHALL NOT exist.
+6. THE UiApi surface SHALL be documented in one file.
+7. THE UiApi SHALL use consistent method names, with no `updateFolderRaindropioLink` typo.
+
+### Requirement 16: `io/` split and pure domain model (B6)
+
+**User Story:** As a maintainer, I want all physical edits in `io/` and pure domain classes, so that the model is testable without Obsidian.
+
+#### Acceptance Criteria
+
+1. THE noteEditor SHALL contain all note YAML edits, and THE FolderMetaStore SHALL contain all Metadata_Folder access, both in `io/`.
+2. THE `domain/` modules (`TreeRoot`, `TagNode`, `FileLeaf`) SHALL NOT import `obsidian`, `io/`, `app/`, `ui/` or Svelte, and a lint rule SHALL enforce this.
+3. THE FileLeaf SHALL take a `TFile`-like value object and a tag reader interface, not `App`.
+4. THE Plugin SHALL provide `io/clipboard.ts` as the only module that uses `navigator.clipboard`.
+5. THE files `fileEditor.ts` and `interfaces.ts` SHALL NOT exist.
+6. THE Plugin SHALL define an interface in `types/` only where two implementations or a test double exist.
+7. THE TreeRoot SHALL provide one `ensureNode` insertion routine in place of the four duplicated loops.
+8. WHEN building the initial Tree, THE TreeRoot SHALL walk `vault.getMarkdownFiles()` once.
+9. THE Plugin SHALL remove unused `fileEditor` exports confirmed by `knip`.
+
+### Requirement 17: Svelte layer (B7)
+
+**User Story:** As a user, I want a themed, accessible and responsive UI, so that the plugin looks native and works with keyboard and screen readers.
+
+#### Acceptance Criteria
+
+1. THE TreeState SHALL hold the tree, current path and navigation state as a reactive runes object, updated through ChangeBus events.
+2. THE Svelte components SHALL NOT use `bind:this` to call child methods, and SHALL NOT use exported functions as an API.
+3. THE Plugin SHALL provide an `Icon` component and SHALL contain no pasted inline SVG markup in other components.
+4. THE Plugin SHALL split `MainView`, `TagExplorer`, `TagTreeView` and `MetadataView` into components of at most about 400 lines each.
+5. THE Plugin SHALL use Obsidian CSS variables in place of hard-coded colors, and SHALL prefix all global CSS class names.
+6. THE Plugin SHALL replace inline `style=` attributes with CSS classes, except for dynamic values.
+7. THE Plugin SHALL display correctly in light and dark themes.
+8. THE interactive elements SHALL be operable by keyboard, SHALL expose roles and labels, and SHALL show a visible focus state.
+9. THE Plugin SHALL remove the `experimental.async` option from `esbuild.config.mjs` and `svelte.config.js`.
+10. THE Plugin SHALL NOT assign to a derived value.
+11. THE `TagExplorerView` SHALL live in `ui/TagExplorerView.ts` and SHALL await unmount before re-mounting.
+12. THE Plugin SHALL contain no debug logging and no commented-out blocks in components.
+13. WHEN the OperationLock is busy, THE status bar SHALL display the busy state.
+14. WHILE the metadata cache is not ready, THE Svelte views SHALL display a not-ready message.
+
+### Requirement 18: Naming, formatting and documentation (B8)
+
+**User Story:** As the owner, I want consistent names, tab formatting and documentation, so that the code base follows my conventions.
+
+#### Acceptance Criteria
+
+1. THE Plugin SHALL name every TypeScript file in camelCase, except `FileLeaf`, `TagNode` and `TreeRoot` (D-13).
+2. THE Plugin SHALL keep Svelte component file names in PascalCase (D-20).
+3. THE Plugin SHALL rename `eventlistener.ts` to `eventListener.ts` with a two-step `git mv`.
+4. THE Plugin SHALL format surviving and new files with tab indentation (D-14).
+5. THE Plugin SHALL provide architecture documentation matching the final code, with the as-is and to-be diagrams.
+6. THE Plugin source SHALL have no file above about 300 lines, except documented exceptions.
+7. THE Plugin SHALL provide the final layout under `src/`: `main.ts`, `settings.ts`, `constants.ts`, `services.ts`, `types/`, `domain/`, `io/`, `app/`, `operations/`, `ui/` and `utils/`.
+8. THE Plugin SHALL keep `main.ts` limited to lifecycle code.
+9. WHEN B8 completes, THE Plugin SHALL meet all success criteria in `architecture_and_roadmap.md` section 6, and the results SHALL be recorded.
+
+### Requirement 19: Review scanner and project rule compliance (cross-cutting)
+
+**User Story:** As the owner, I want the plugin to meet Obsidian policies, so that the community directory accepts it.
+
+#### Acceptance Criteria
+
+1. WHEN Phase A and Phase B are complete, THE Review_Scanner SHALL report zero findings, except documented exceptions.
+2. THE Plugin SHALL keep `id` unchanged and SHALL keep all existing command IDs unchanged.
+3. THE Plugin SHALL keep the `minAppVersion` equal to the lowest version whose APIs the code uses.
+4. THE Plugin SHALL NOT commit `node_modules/`, `main.js` or other generated files.
+5. THE Plugin SHALL NOT make network requests, except to open a user-supplied Raindrop link.
+6. THE Plugin SHALL read and write only inside the vault.
+7. THE Plugin SHALL NOT include telemetry.
+8. THE Plugin SHALL use sentence case in all user-facing UI strings.
+9. THE Plugin SHALL NOT add features beyond those in the plan, except where this document states a deliberate behavior change.
+10. WHEN a task completes, THE Lint_Pipeline SHALL pass `npm run lint`, `npm run check`, `npm test` and `npm run build`.
+11. WHEN a task changes behavior, THE task record SHALL state the behavior change and name the covering test or Manual_Checklist item.
+12. THE Plugin SHALL record the lint finding count before and after each sub-phase in the sub-phase overview.
+
+### Requirement 20: Documented deliberate behavior changes
+
+**User Story:** As a user, I want to know which behaviors change, so that I am not surprised.
+
+#### Acceptance Criteria
+
+1. WHEN a second action starts while one runs, THE Plugin SHALL queue it, in place of rejecting it with "Inconsistency flag is true" (D-22).
+2. WHEN an external file change arrives during a plugin operation, THE Plugin SHALL replay it afterwards, in place of dropping it.
+3. WHEN the Plugin deletes a note, THE Plugin SHALL follow the user's deletion setting, in place of always using the system trash (D-19).
+4. THE README SHALL list each deliberate behavior change in this requirement.
