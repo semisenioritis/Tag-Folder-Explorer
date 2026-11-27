@@ -19,6 +19,8 @@ export default defineConfig([
 		".lint",
 		"**/*.test.*",
 		"**/__tests__/**",
+		"**/__mocks__/**",
+		"vitest.config.ts",
 	]),
 	...obsidianmd.configs.recommended,
 	{
