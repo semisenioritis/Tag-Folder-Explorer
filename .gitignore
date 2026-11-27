@@ -25,3 +25,6 @@ data.json
 
 # lint reports
 .lint/
+
+# built version of code
+dist
