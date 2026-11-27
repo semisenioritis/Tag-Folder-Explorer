@@ -13,7 +13,7 @@ export default defineConfig([
 		"main.js",
 		"esbuild.config.mjs",
 		"version-bump.mjs",
-		"svelte.config.js",
+		"svelte.config.mjs",
 		// Harness file. The scanner ignores config files, so it must not count.
 		"eslint.config.mjs",
 		".lint",
