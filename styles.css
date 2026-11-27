@@ -1,26 +1,6 @@
-/*
-
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
-
-If your plugin does not need CSS, delete this file.
-
-*/
-
 body.tag-folder-hide-metadata .metadata-property[data-property-key^="🏷-"] {
 	display: none;
 }
-
-/* div {
-  border: 1px solid white;
-  padding: 1px;
-  margin: 1px;
-  box-sizing: border-box;
-} */
-
-/* div {
-  border: 1px solid white;
-} */
 
 .modal-input {
 	margin-bottom: 6px;
