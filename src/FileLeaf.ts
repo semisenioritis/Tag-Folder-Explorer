@@ -1,5 +1,6 @@
 import { TFile, App } from "obsidian";
 import type { IFileLeaf } from "./interfaces";
+import { getTags, type Frontmatter } from "./types/frontmatter";
 
 /**
  * FileLeaf class - Represents individual files as leaf nodes in the tag tree
@@ -127,19 +128,8 @@ export class FileLeaf implements IFileLeaf {
 
 			const allTags: string[] = [];
 
-			await this.app.fileManager.processFrontMatter(this.file, (frontmatter) => {
-				if (!frontmatter) {
-					return;
-				}
-
-				const cleanTag = (tag: string) => tag.replace(/^#/, "");
-				if (frontmatter.tags) {
-					if (Array.isArray(frontmatter.tags)) {
-						allTags.push(...frontmatter.tags.map(cleanTag));
-					} else if (typeof frontmatter.tags === "string") {
-						allTags.push(cleanTag(frontmatter.tags));
-					}
-				}
+			await this.app.fileManager.processFrontMatter(this.file, (frontmatter: Frontmatter) => {
+				allTags.push(...getTags(frontmatter));
 			});
 
 			return allTags;
@@ -162,7 +152,7 @@ export class FileLeaf implements IFileLeaf {
 	public async fileMetadata(): Promise<Record<string, any>> {
 		try {
 			let metadataData: Record<string, any> = {};
-			await this.app.fileManager.processFrontMatter(this.file, (frontmatter) => {
+			await this.app.fileManager.processFrontMatter(this.file, (frontmatter: Frontmatter) => {
 				if (frontmatter) {
 					// Make a deep copy to ensure we don't accidentally hold references to Obsidian's internal object
 					metadataData = JSON.parse(JSON.stringify(frontmatter));
