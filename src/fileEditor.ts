@@ -1,7 +1,6 @@
 import { App, TFile, normalizePath } from "obsidian";
-import * as path from 'path';
-import * as fs from 'fs';
-
+import * as path from "path";
+import * as fs from "fs";
 
 /**
  * Create a new file at the specified path with automatic name conflict resolution
@@ -13,24 +12,23 @@ import * as fs from 'fs';
 export async function createNewFile(
 	app: App,
 	path: string,
-	fileName: string = "Untitled"
+	fileName: string = "Untitled",
 ): Promise<{ success: boolean; file: TFile | null }> {
-
 	try {
-		const extension = ".md"
+		const extension = ".md";
 		// Build the full path
 		const folderPath = path ? `${path}/` : "";
-		fileName = fileName.replace(/[\[\]#^|\\\/:\?]/g, '').trim();
-		
+		fileName = fileName.replace(/[\[\]#^|\\\/:\?]/g, "").trim();
+
 		// Find a unique file name
 		let finalName = fileName + extension;
 		let counter = 1;
-		
+
 		while (await app.vault.adapter.exists(normalizePath(`${folderPath}${finalName}`), false)) {
 			finalName = `${fileName} ${counter}${extension}`;
 			counter++;
 		}
-		
+
 		const fullPath = `${folderPath}${finalName}`;
 		const file = await app.vault.create(fullPath, "");
 		return { success: true, file };
@@ -48,18 +46,18 @@ export async function createNewFile(
  */
 export async function createTagsFrontMatter(
 	app: App,
-	file: TFile
+	file: TFile,
 ): Promise<{ success: boolean; file: TFile }> {
 	try {
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
 			// Initialize tags array if it doesn't exist
 			if (!frontmatter.tags) {
-				console.log('Creating frontmatter for file.')
+				console.log("Creating frontmatter for file.");
 				frontmatter.tags = [];
-			}else{
-				console.log('Frontmatter tags already exists. No changes made.');
+			} else {
+				console.log("Frontmatter tags already exists. No changes made.");
 			}
-		})
+		});
 		return { success: true, file };
 	} catch (error) {
 		console.error("Error creating frontmatter:", error);
@@ -75,7 +73,7 @@ export async function createTagsFrontMatter(
  */
 export async function hasFrontMatter(
 	app: App,
-	file: TFile
+	file: TFile,
 ): Promise<{ hasFrontmatter: boolean; file: TFile }> {
 	try {
 		let hasFrontmatter = false;
@@ -100,36 +98,32 @@ export async function hasFrontMatter(
 export async function renameFile(
 	app: App,
 	file: TFile,
-	newName: string
+	newName: string,
 ): Promise<{ success: boolean; file: TFile }> {
 	try {
 		const extension = file.extension;
 		const folderPath = file.parent ? `${file.parent.path}` : "";
-		newName = newName.replace(/[\[\]#^|\\\/:\?]/g, '').trim();
+		newName = newName.replace(/[\[\]#^|\\\/:\?]/g, "").trim();
 
-		
 		// Find a unique file name
 		let finalName = `${newName}.${extension}`;
 		let counter = 1;
-		
 
-		let normalizedPath = `${folderPath}${finalName}`.replace(/^\/+/, '');
+		let normalizedPath = `${folderPath}${finalName}`.replace(/^\/+/, "");
 
 		while (true) {
-
-
 			const existingFile = app.vault.getAbstractFileByPath(normalizedPath);
 			if (!existingFile || existingFile === file) {
 				break;
 			}
 			finalName = `${newName} ${counter}.${extension}`;
 			counter++;
-			normalizedPath = `${folderPath}${finalName}`.replace(/^\/+/, '');
+			normalizedPath = `${folderPath}${finalName}`.replace(/^\/+/, "");
 		}
-		
+
 		const newPath = `${folderPath}${finalName}`;
 		await app.fileManager.renameFile(file, newPath);
-		
+
 		return { success: true, file };
 	} catch (error) {
 		console.error("Error renaming file:", error);
@@ -143,10 +137,7 @@ export async function renameFile(
  * @param file - TFile object to read from
  * @returns Object containing the frontmatter data
  */
-export async function readAllFileYaml(
-	app: App,
-	file: TFile
-): Promise<Record<string, any>> {
+export async function readAllFileYaml(app: App, file: TFile): Promise<Record<string, any>> {
 	try {
 		let frontmatterData: Record<string, any> = {};
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
@@ -169,11 +160,7 @@ export async function readAllFileYaml(
  * @param key - The key to read from frontmatter
  * @returns The value of the specified key, or undefined if not found
  */
-export async function readSpecificYamlSection(
-	app: App,
-	file: TFile,
-	key: string
-): Promise<any> {
+export async function readSpecificYamlSection(app: App, file: TFile, key: string): Promise<any> {
 	try {
 		let value: any = undefined;
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
@@ -181,7 +168,7 @@ export async function readSpecificYamlSection(
 				value = frontmatter[key];
 			}
 		});
-		
+
 		return value;
 	} catch (error) {
 		console.error("Error reading specific frontmatter key:", error);
@@ -195,27 +182,24 @@ export async function readSpecificYamlSection(
  * @param file - TFile object to extract tags from
  * @returns Array of tag strings from frontmatter
  */
-export async function extractAllTagsFromYaml(
-	app: App,
-	file: TFile
-): Promise<string[]> {
+export async function extractAllTagsFromYaml(app: App, file: TFile): Promise<string[]> {
 	try {
 		const tags: string[] = [];
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
 			if (!frontmatter) return;
-			
+
 			// Check for 'tags' property (can be array or string)
 			if (frontmatter.tags) {
 				if (Array.isArray(frontmatter.tags)) {
 					tags.push(...frontmatter.tags);
-				} else if (typeof frontmatter.tags === 'string') {
+				} else if (typeof frontmatter.tags === "string") {
 					tags.push(frontmatter.tags);
 				}
 			}
 		});
-		
+
 		// Remove '#' prefix from all tags
-		return tags.map(tag => tag.startsWith('#') ? tag.slice(1) : tag);
+		return tags.map((tag) => (tag.startsWith("#") ? tag.slice(1) : tag));
 	} catch (error) {
 		console.error("Error extracting tags from frontmatter:", error);
 		return [];
@@ -228,29 +212,25 @@ export async function extractAllTagsFromYaml(
  * @param file - TFile object to extract tags from
  * @returns Array of tag strings from file body
  */
-// 🔴🔴 DEPRECATED 
-// reading tags from the body is not a bad idea, but just that im reading from the cache. 
-// which means this could be stale at any point. 
-// we have shifted away from this because functions end up using this function to read the state the write to physical. 
+// 🔴🔴 DEPRECATED
+// reading tags from the body is not a bad idea, but just that im reading from the cache.
+// which means this could be stale at any point.
+// we have shifted away from this because functions end up using this function to read the state the write to physical.
 // if done frequently enough it will corrupt the cache, since the file changes mid read.
-export async function extractAllTagsFromFileBody(
-	app: App,
-	file: TFile
-): Promise<string[]> {
+export async function extractAllTagsFromFileBody(app: App, file: TFile): Promise<string[]> {
 	try {
-
-		// 
+		//
 		const cache = app.metadataCache.getFileCache(file);
 		if (!cache?.tags) {
 			return [];
 		}
-		
+
 		// Get tags from the cache (these are inline tags with positions)
-		const bodyTags = cache.tags.map(tagCache => {
+		const bodyTags = cache.tags.map((tagCache) => {
 			// Remove '#' prefix from tag
-			return tagCache.tag.startsWith('#') ? tagCache.tag.slice(1) : tagCache.tag;
+			return tagCache.tag.startsWith("#") ? tagCache.tag.slice(1) : tagCache.tag;
 		});
-		
+
 		return bodyTags;
 	} catch (error) {
 		console.error("Error extracting tags from file body:", error);
@@ -264,20 +244,17 @@ export async function extractAllTagsFromFileBody(
  * @param file - TFile object to extract tags from
  * @returns Array of all tag strings from the file
  */
-export async function readAllTagsFromFile(
-	app: App,
-	file: TFile
-): Promise<string[]> {
+export async function readAllTagsFromFile(app: App, file: TFile): Promise<string[]> {
 	try {
 		const yamlTags = await extractAllTagsFromYaml(app, file);
 		const bodyTags = await extractAllTagsFromFileBody(app, file);
-		
+
 		// Combine and deduplicate tags
 		const allTags = [...new Set([...yamlTags, ...bodyTags])];
 
 		// Filter out invalid tags
-		const validTags = allTags.filter(tag => checkIfTagIsValid(tag));
-		
+		const validTags = allTags.filter((tag) => checkIfTagIsValid(tag));
+
 		return validTags;
 	} catch (error) {
 		console.error("Error reading all tags from file:", error);
@@ -292,24 +269,19 @@ export async function readAllTagsFromFile(
  * @param tag - Tag to search for (with or without '#' prefix)
  * @returns Boolean indicating if the tag exists
  */
-export async function hasTag(
-	app: App,
-	file: TFile,
-	tag: string
-): Promise<boolean> {
+export async function hasTag(app: App, file: TFile, tag: string): Promise<boolean> {
 	try {
-
 		// Check if the tag is valid
 		if (!checkIfTagIsValid(tag)) {
 			return false;
 		}
 
 		// Normalize the search tag (remove '#' if present)
-		const normalizedSearchTag = tag.startsWith('#') ? tag.slice(1) : tag;
+		const normalizedSearchTag = tag.startsWith("#") ? tag.slice(1) : tag;
 
 		// Get all tags from the file (already without '#')
 		const allTags = await readAllTagsFromFile(app, file);
-		
+
 		// Check if the normalized tag exists in the file
 		return allTags.includes(normalizedSearchTag);
 	} catch (error) {
@@ -330,11 +302,7 @@ export async function hasTag(
  * // If file contains "#i/a/b/c/d/e"
  * hasTagAnywhere(app, file, "#a/b/c/d") // returns false
  */
-export async function hasTagAnywhere(
-	app: App,
-	file: TFile,
-	tag: string
-): Promise<boolean> {
+export async function hasTagAnywhere(app: App, file: TFile, tag: string): Promise<boolean> {
 	try {
 		// Check if the tag is valid
 		if (!checkIfTagIsValid(tag)) {
@@ -342,16 +310,16 @@ export async function hasTagAnywhere(
 		}
 
 		// Normalize the search tag (remove '#' if present)
-		const normalizedSearchTag = tag.startsWith('#') ? tag.slice(1) : tag;
-		
+		const normalizedSearchTag = tag.startsWith("#") ? tag.slice(1) : tag;
+
 		// Get all tags from the file (already without '#')
 		const allTags = await readAllTagsFromFile(app, file);
-		
+
 		// Check if any tag starts with the normalized search tag
 		// Either exact match or starts with searchTag/
-		return allTags.some(fileTag => 
-			fileTag === normalizedSearchTag || 
-			fileTag.startsWith(normalizedSearchTag + '/')
+		return allTags.some(
+			(fileTag) =>
+				fileTag === normalizedSearchTag || fileTag.startsWith(normalizedSearchTag + "/"),
 		);
 	} catch (error) {
 		console.error("Error checking for tag anywhere:", error);
@@ -366,37 +334,33 @@ export async function hasTagAnywhere(
  * @param tag - Tag to remove (with or without '#' prefix)
  * @returns Boolean indicating if the operation was successful
  */
-export async function removeTagFromFileYaml(
-	app: App,
-	file: TFile,
-	tag: string
-): Promise<boolean> {
+export async function removeTagFromFileYaml(app: App, file: TFile, tag: string): Promise<boolean> {
 	try {
 		// Check if the tag is valid
 
-		if (tag === ""){
-			return true
+		if (tag === "") {
+			return true;
 		}
 		if (!checkIfTagIsValid(tag)) {
 			return false;
 		}
-		
+
 		// Normalize the tag (remove '#' if present)
-		const normalizedTag = tag.startsWith('#') ? tag.slice(1) : tag;
-		
+		const normalizedTag = tag.startsWith("#") ? tag.slice(1) : tag;
+
 		// Process frontmatter to update tags
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
 			if (frontmatter && frontmatter.tags) {
 				let tags = frontmatter.tags;
-				
+
 				// Ensure tags is an array
 				if (!Array.isArray(tags)) {
 					tags = [tags];
 				}
-				
+
 				// Filter out the tag to remove (normalize each tag for comparison)
 				frontmatter.tags = tags.filter((t: string) => {
-					const cleanTag = typeof t === 'string' && t.startsWith('#') ? t.slice(1) : t;
+					const cleanTag = typeof t === "string" && t.startsWith("#") ? t.slice(1) : t;
 					return cleanTag !== normalizedTag;
 				});
 
@@ -406,7 +370,7 @@ export async function removeTagFromFileYaml(
 				}
 			}
 		});
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error removing tag from frontmatter:", error);
@@ -422,14 +386,10 @@ export async function removeTagFromFileYaml(
  * @param tag - Tag to remove (with or without '#' prefix)
  * @returns Boolean indicating if the operation was successful
  */
-// 🔴🔴 DEPRECATED 
-// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated. 
-// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it. 
-export async function removeTagFromFileBody(
-	app: App,
-	file: TFile,
-	tag: string
-): Promise<boolean> {
+// 🔴🔴 DEPRECATED
+// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated.
+// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it.
+export async function removeTagFromFileBody(app: App, file: TFile, tag: string): Promise<boolean> {
 	try {
 		// Check if the tag is valid
 		if (!checkIfTagIsValid(tag)) {
@@ -437,41 +397,42 @@ export async function removeTagFromFileBody(
 		}
 
 		// Normalize the tag (ensure it has '#' prefix for matching)
-		const normalizedTag = tag.startsWith('#') ? tag : '#' + tag;
-		
+		const normalizedTag = tag.startsWith("#") ? tag : "#" + tag;
+
 		// Get tag positions from metadata cache
 		const cache = app.metadataCache.getFileCache(file);
 		if (!cache?.tags) {
 			return true; // No tags in body
 		}
-		
+
 		// Filter tags that match our target tag
 		// MetadataCache automatically excludes tags in code blocks
-		const matchingTags = cache.tags.filter(tagCache => tagCache.tag === normalizedTag);
-		
+		const matchingTags = cache.tags.filter((tagCache) => tagCache.tag === normalizedTag);
+
 		if (matchingTags.length === 0) {
 			return true; // Tag not found
 		}
-		
+
 		// Sort tags in descending order by start offset to preserve offsets during removal
 		matchingTags.sort((a, b) => b.position.start.offset - a.position.start.offset);
-		
+
 		// Use vault.process to atomically modify the file
 		await app.vault.process(file, (content) => {
 			let modifiedContent = content;
-			
+
 			// Remove each tag occurrence from end to start
 			for (const tagCache of matchingTags) {
-				const startOffset = tagCache.position.start.offset -1;
-				const endOffset = tagCache.position.end.offset ;
-				
+				const startOffset = tagCache.position.start.offset - 1;
+				const endOffset = tagCache.position.end.offset;
+
 				// Remove the tag from the content
-				modifiedContent = modifiedContent.slice(0, startOffset) + modifiedContent.slice(endOffset);
+				modifiedContent =
+					modifiedContent.slice(0, startOffset) + modifiedContent.slice(endOffset);
 			}
-			
+
 			return modifiedContent;
 		});
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error removing tag from file body:", error);
@@ -486,35 +447,27 @@ export async function removeTagFromFileBody(
  * @param tag - Tag to remove (with or without '#' prefix)
  * @returns Boolean indicating if the operation was successful
  */
-// 🔴🔴 DEPRECATED 
-// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated. 
-// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it. 
-export async function removeTagFromFile(
-	app: App,
-	file: TFile,
-	tag: string
-): Promise<boolean> {
+// 🔴🔴 DEPRECATED
+// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated.
+// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it.
+export async function removeTagFromFile(app: App, file: TFile, tag: string): Promise<boolean> {
 	try {
 		// Check if the tag is valid
 		if (!checkIfTagIsValid(tag)) {
 			return false;
 		}
 
-		// Removing from body first and then yaml, since once a single function is complete, cache isnt refreshed. so indexing gets messed up. deleting yaml first would mess up the indexing for body. 
+		// Removing from body first and then yaml, since once a single function is complete, cache isnt refreshed. so indexing gets messed up. deleting yaml first would mess up the indexing for body.
 
 		// Remove from file body
 		const bodySuccess = await removeTagFromFileBody(app, file, tag);
-		console.log("part1")
-		console.log(bodySuccess)
+		console.log("part1");
+		console.log(bodySuccess);
 
 		// Remove from YAML frontmatter
 		const yamlSuccess = await removeTagFromFileYaml(app, file, tag);
-		console.log("part2")
-		console.log(yamlSuccess)
-
-
-
-
+		console.log("part2");
+		console.log(yamlSuccess);
 
 		// Return true only if both operations succeeded
 		return yamlSuccess && bodySuccess;
@@ -531,11 +484,7 @@ export async function removeTagFromFile(
  * @param tag - Tag to add (with or without '#' prefix)
  * @returns Boolean indicating if the operation was successful
  */
-export async function addTagToFileYaml(
-	app: App,
-	file: TFile,
-	tag: string
-): Promise<boolean> {
+export async function addTagToFileYaml(app: App, file: TFile, tag: string): Promise<boolean> {
 	try {
 		// Check if the tag is valid
 		if (!checkIfTagIsValid(tag)) {
@@ -543,32 +492,32 @@ export async function addTagToFileYaml(
 		}
 
 		// Normalize the tag (remove '#' if present)
-		const normalizedTag = tag.startsWith('#') ? tag.slice(1) : tag;
-		
+		const normalizedTag = tag.startsWith("#") ? tag.slice(1) : tag;
+
 		// Process frontmatter to add the tag
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
 			// Initialize tags array if it doesn't exist
 			if (!frontmatter.tags) {
 				frontmatter.tags = [];
 			}
-			
+
 			// Ensure tags is an array
 			if (!Array.isArray(frontmatter.tags)) {
 				frontmatter.tags = [frontmatter.tags];
 			}
-			
+
 			// Check if tag already exists (normalize for comparison)
 			const tagExists = frontmatter.tags.some((t: string) => {
-				const cleanTag = t.startsWith('#') ? t.slice(1) : t;
+				const cleanTag = t.startsWith("#") ? t.slice(1) : t;
 				return cleanTag === normalizedTag;
 			});
-			
+
 			// Add tag if it doesn't exist
 			if (!tagExists) {
 				frontmatter.tags.push(normalizedTag);
 			}
 		});
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error adding tag to frontmatter:", error);
@@ -588,7 +537,7 @@ export async function replaceTagInFileYaml(
 	app: App,
 	file: TFile,
 	oldTag: string,
-	newTag: string
+	newTag: string,
 ): Promise<boolean> {
 	try {
 		// Check if the tag is valid
@@ -602,27 +551,27 @@ export async function replaceTagInFileYaml(
 		}
 
 		// Normalize both tags (remove '#' if present)
-		const normalizedOldTag = oldTag.startsWith('#') ? oldTag.slice(1) : oldTag;
-		const normalizedNewTag = newTag.startsWith('#') ? newTag.slice(1) : newTag;
-		
+		const normalizedOldTag = oldTag.startsWith("#") ? oldTag.slice(1) : oldTag;
+		const normalizedNewTag = newTag.startsWith("#") ? newTag.slice(1) : newTag;
+
 		// Process frontmatter to replace the tag
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
 			if (!frontmatter.tags) {
 				return;
 			}
-			
+
 			// Ensure tags is an array
 			if (!Array.isArray(frontmatter.tags)) {
 				frontmatter.tags = [frontmatter.tags];
 			}
-			
+
 			// Find and replace the old tag with the new tag
 			frontmatter.tags = frontmatter.tags.map((t: string) => {
-				const cleanTag = t.startsWith('#') ? t.slice(1) : t;
+				const cleanTag = t.startsWith("#") ? t.slice(1) : t;
 				return cleanTag === normalizedOldTag ? normalizedNewTag : t;
 			});
 		});
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error replacing tag in frontmatter:", error);
@@ -639,14 +588,14 @@ export async function replaceTagInFileYaml(
  * @param newTag - New tag to replace with (with or without '#' prefix)
  * @returns Boolean indicating if the operation was successful
  */
-// 🔴🔴 DEPRECATED 
-// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated. 
-// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it. 
+// 🔴🔴 DEPRECATED
+// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated.
+// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it.
 export async function replaceTagInFileBody(
 	app: App,
 	file: TFile,
 	oldTag: string,
-	newTag: string
+	newTag: string,
 ): Promise<boolean> {
 	try {
 		// Check if the tag is valid
@@ -659,44 +608,45 @@ export async function replaceTagInFileBody(
 			return false;
 		}
 		// Normalize the tags (ensure they have '#' prefix for matching)
-		const normalizedOldTag = oldTag.startsWith('#') ? oldTag : '#' + oldTag;
-		const normalizedNewTag = newTag.startsWith('#') ? newTag : '#' + newTag;
-		
+		const normalizedOldTag = oldTag.startsWith("#") ? oldTag : "#" + oldTag;
+		const normalizedNewTag = newTag.startsWith("#") ? newTag : "#" + newTag;
+
 		// Get tag positions from metadata cache
 		const cache = app.metadataCache.getFileCache(file);
 		if (!cache?.tags) {
 			return true; // No tags in body
 		}
-		
+
 		// Filter tags that match our old tag
 		// MetadataCache automatically excludes tags in code blocks
-		const matchingTags = cache.tags.filter(tagCache => tagCache.tag === normalizedOldTag);
-		
+		const matchingTags = cache.tags.filter((tagCache) => tagCache.tag === normalizedOldTag);
+
 		if (matchingTags.length === 0) {
 			return true; // Old tag not found
 		}
-		
+
 		// Sort tags in descending order by start offset to preserve offsets during replacement
 		matchingTags.sort((a, b) => b.position.start.offset - a.position.start.offset);
-		
+
 		// Use vault.process to atomically modify the file
 		await app.vault.process(file, (content) => {
 			let modifiedContent = content;
-			
+
 			// Replace each tag occurrence from end to start
 			for (const tagCache of matchingTags) {
 				const startOffset = tagCache.position.start.offset;
 				const endOffset = tagCache.position.end.offset;
-				
+
 				// Replace the old tag with the new tag
-				modifiedContent = modifiedContent.slice(0, startOffset) + 
-				                  normalizedNewTag + 
-				                  modifiedContent.slice(endOffset);
+				modifiedContent =
+					modifiedContent.slice(0, startOffset) +
+					normalizedNewTag +
+					modifiedContent.slice(endOffset);
 			}
-			
+
 			return modifiedContent;
 		});
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error replacing tag in file body:", error);
@@ -712,14 +662,14 @@ export async function replaceTagInFileBody(
  * @param newTag - New tag to replace with (with or without '#' prefix)
  * @returns Boolean indicating if the operation was successful
  */
-// 🔴🔴 DEPRECATED 
-// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated. 
-// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it. 
+// 🔴🔴 DEPRECATED
+// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated.
+// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it.
 export async function replaceTagInFile(
 	app: App,
 	file: TFile,
 	oldTag: string,
-	newTag: string
+	newTag: string,
 ): Promise<boolean> {
 	try {
 		// Check if the tag is valid
@@ -733,10 +683,9 @@ export async function replaceTagInFile(
 		}
 		// Replace in file body
 		const bodySuccess = await replaceTagInFileBody(app, file, oldTag, newTag);
-		
+
 		// Replace in YAML frontmatter
 		const yamlSuccess = await replaceTagInFileYaml(app, file, oldTag, newTag);
-		
 
 		// Return true only if both operations succeeded
 		return yamlSuccess && bodySuccess;
@@ -753,22 +702,19 @@ export async function replaceTagInFile(
  * @param file - TFile object to modify
  * @returns Boolean indicating if the operation was successful
  */
-export async function shiftTagsFromBodyToMetadata(
-	app: App,
-	file: TFile
-): Promise<boolean> {
+export async function shiftTagsFromBodyToMetadata(app: App, file: TFile): Promise<boolean> {
 	try {
 		// Get all tags from the file body
 		let bodyTags = await extractAllTagsFromFileBody(app, file);
-		
+
 		if (bodyTags.length === 0) {
 			return true; // No tags to shift
 		}
-		
+
 		const normalizedTags: string[] = [];
 
 		for (const rawTag of bodyTags) {
-			const tag = rawTag.startsWith('#') ? rawTag.slice(1) : rawTag;
+			const tag = rawTag.startsWith("#") ? rawTag.slice(1) : rawTag;
 
 			if (!checkIfTagIsValid(tag)) {
 				return false;
@@ -777,7 +723,7 @@ export async function shiftTagsFromBodyToMetadata(
 			normalizedTags.push(tag);
 		}
 
-		bodyTags = normalizedTags
+		bodyTags = normalizedTags;
 
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
 			if (!frontmatter.tags) {
@@ -789,7 +735,7 @@ export async function shiftTagsFromBodyToMetadata(
 			}
 
 			const existingTags = frontmatter.tags.map((t: string) =>
-				t.startsWith('#') ? t.slice(1) : t
+				t.startsWith("#") ? t.slice(1) : t,
 			);
 
 			const combined = [...existingTags, ...normalizedTags];
@@ -798,8 +744,6 @@ export async function shiftTagsFromBodyToMetadata(
 			frontmatter.tags = uniqueTags;
 		});
 
-
-		
 		return true;
 	} catch (error) {
 		console.error("Error shifting tags from body to metadata:", error);
@@ -814,21 +758,18 @@ export async function shiftTagsFromBodyToMetadata(
  * @param file - TFile object to modify
  * @returns Boolean indicating if the operation was successful
  */
-// 🔴🔴 DEPRECATED 
-// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated. 
-// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it. 
-export async function convertBodyTagsToYaml(
-	app: App,
-	file: TFile
-): Promise<boolean> {
+// 🔴🔴 DEPRECATED
+// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated.
+// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it.
+export async function convertBodyTagsToYaml(app: App, file: TFile): Promise<boolean> {
 	try {
 		// Get all tags from the file body first (before removal)
 		const bodyTags = await extractAllTagsFromFileBody(app, file);
-		
+
 		if (bodyTags.length === 0) {
 			return true; // No tags to convert
 		}
-		
+
 		// Add each tag to frontmatter (addTagToFileYaml handles duplicates)
 		for (const tag of bodyTags) {
 			const success = await addTagToFileYaml(app, file, tag);
@@ -836,7 +777,7 @@ export async function convertBodyTagsToYaml(
 				return false;
 			}
 		}
-		
+
 		// Remove each tag from the body
 		for (const tag of bodyTags) {
 			const success = await removeTagFromFileBody(app, file, tag);
@@ -844,7 +785,7 @@ export async function convertBodyTagsToYaml(
 				return false;
 			}
 		}
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error converting body tags to YAML:", error);
@@ -858,10 +799,7 @@ export async function convertBodyTagsToYaml(
  * @param file - TFile object to modify
  * @returns Boolean indicating if the operation was successful
  */
-export async function deleteAllYaml(
-	app: App,
-	file: TFile
-): Promise<boolean> {
+export async function deleteAllYaml(app: App, file: TFile): Promise<boolean> {
 	try {
 		// Process frontmatter to delete all keys
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
@@ -873,7 +811,7 @@ export async function deleteAllYaml(
 				}
 			}
 		});
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error deleting all YAML:", error);
@@ -888,11 +826,7 @@ export async function deleteAllYaml(
  * @param key - The key to delete from frontmatter
  * @returns Boolean indicating if the operation was successful
  */
-export async function deleteSpecificYaml(
-	app: App,
-	file: TFile,
-	key: string
-): Promise<boolean> {
+export async function deleteSpecificYaml(app: App, file: TFile, key: string): Promise<boolean> {
 	try {
 		// Process frontmatter to delete the specific key
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
@@ -900,7 +834,7 @@ export async function deleteSpecificYaml(
 				delete frontmatter[key];
 			}
 		});
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error deleting specific YAML key:", error);
@@ -918,7 +852,7 @@ export async function deleteSpecificYaml(
 export async function addNewMetadataSection(
 	app: App,
 	file: TFile,
-	content: Record<string, any>
+	content: Record<string, any>,
 ): Promise<boolean> {
 	try {
 		// Process frontmatter to add new keys
@@ -930,30 +864,30 @@ export async function addNewMetadataSection(
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
 			// Iterate through each key in the content object
 			for (const key in content) {
-				console.log(content)
-				console.log(key)
+				console.log(content);
+				console.log(key);
 				// Only add if the key doesn't already exist
 				if (!(key in frontmatter)) {
 					// check if the field already exists in the types.json
-					if (key in properties){
+					if (key in properties) {
 						// if it does then check if the type matches
 						// calculate key type
-						let keyType = getObsidianMetadataType(key)
+						let keyType = getObsidianMetadataType(key);
 						// calculate my content type
 						// if key exists then extract widget else return null
 						let actualType = properties[key].widget ? properties[key].widget : "text";
 
 						// check if they match
-						// if they do match 
-						if (areMetadataTypesCompatible(actualType,keyType)){
-							frontmatter[key] = content[key];	
-						}else{
-							return false
+						// if they do match
+						if (areMetadataTypesCompatible(actualType, keyType)) {
+							frontmatter[key] = content[key];
+						} else {
+							return false;
 						}
-					}else{
-						// if it doesnt exist just create it. 
+					} else {
+						// if it doesnt exist just create it.
 						frontmatter[key] = content[key];
-					}					
+					}
 				}
 			}
 		});
@@ -975,15 +909,13 @@ export async function addNewMetadataSection(
 export async function replaceMetadataSection(
 	app: App,
 	file: TFile,
-	content: Record<string, any>
+	content: Record<string, any>,
 ): Promise<boolean> {
 	try {
 		// Process frontmatter to update/add keys
- 
+
 		// @ts-ignore
 		const properties = app.metadataTypeManager?.properties;
-
-		
 
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
 			// Iterate through each key in the content object
@@ -992,13 +924,13 @@ export async function replaceMetadataSection(
 				// console.log(properties[lowCaseKey])
 				// console.log(properties[lowCaseKey].widget)
 				// console.log(properties[key].widget)
-				
+
 				// only check if the key already exists. only if exists get its widget. else if it is new then just create it
 				// Update if exists, create if doesn't exist
 				frontmatter[key] = content[key];
 			}
 		});
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error replacing metadata section:", error);
@@ -1017,7 +949,7 @@ export async function replaceMetadataSection(
 export async function appendMetadataSection(
 	app: App,
 	file: TFile,
-	content: Record<string, any>
+	content: Record<string, any>,
 ): Promise<boolean> {
 	try {
 		// Process frontmatter to append/add keys
@@ -1028,7 +960,7 @@ export async function appendMetadataSection(
 					// Key exists - append to it
 					const existingValue = frontmatter[key];
 					const newValue = content[key];
-					
+
 					if (Array.isArray(existingValue)) {
 						// If existing is array, append new value(s)
 						if (Array.isArray(newValue)) {
@@ -1050,7 +982,7 @@ export async function appendMetadataSection(
 				}
 			}
 		});
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error appending metadata section:", error);
@@ -1065,32 +997,33 @@ export async function appendMetadataSection(
  * @param file - TFile object to modify
  * @returns Boolean indicating if the operation was successful
  */
-export async function normalizeFrontmatter(
-	app: App,
-	file: TFile
-): Promise<boolean> {
+export async function normalizeFrontmatter(app: App, file: TFile): Promise<boolean> {
 	try {
 		// Update frontmatter with normalized tags
 		await app.fileManager.processFrontMatter(file, (frontmatter) => {
 			if (!frontmatter || !frontmatter.tags) {
 				return; // No tags to normalize
 			}
-			
+
 			// Extract and deduplicate tags
 			let tags = frontmatter.tags;
 			if (!Array.isArray(tags)) {
 				tags = [tags];
 			}
-			
+
 			// Convert to set and back to array to remove duplicates
 			// Also normalize by removing '#' prefix if present
-			const normalizedTags: string[] = Array.from(new Set(tags.map((tag: string) => {
-				return typeof tag === 'string' && tag.startsWith('#') ? tag.slice(1) : tag;
-			})));
-			
+			const normalizedTags: string[] = Array.from(
+				new Set(
+					tags.map((tag: string) => {
+						return typeof tag === "string" && tag.startsWith("#") ? tag.slice(1) : tag;
+					}),
+				),
+			);
+
 			frontmatter.tags = normalizedTags;
 		});
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error normalizing frontmatter:", error);
@@ -1107,38 +1040,38 @@ export async function normalizeFrontmatter(
 export function checkIfTagIsValid(tag: string): boolean {
 	try {
 		// Remove '#' prefix if present
-		const normalizedTag = tag.startsWith('#') ? tag.slice(1) : tag;
-		
+		const normalizedTag = tag.startsWith("#") ? tag.slice(1) : tag;
+
 		// Check if tag is empty
-		if (!normalizedTag || normalizedTag.trim() === '') {
+		if (!normalizedTag || normalizedTag.trim() === "") {
 			return false;
 		}
-		
+
 		// Check for invalid characters (spaces, special characters except / - _)
 		// Valid characters: letters, numbers, underscore, hyphen, forward slash
 		const validPattern = /^[a-zA-Z0-9_\-\/]+$/;
 		if (!validPattern.test(normalizedTag)) {
 			return false;
 		}
-		
+
 		// Check for consecutive slashes
-		if (normalizedTag.includes('//')) {
+		if (normalizedTag.includes("//")) {
 			return false;
 		}
-		
+
 		// Check if starts or ends with slash
-		if (normalizedTag.startsWith('/') || normalizedTag.endsWith('/')) {
+		if (normalizedTag.startsWith("/") || normalizedTag.endsWith("/")) {
 			return false;
 		}
-		
+
 		// Check if any segment is empty (e.g., "a//b" would have empty segment)
-		const segments = normalizedTag.split('/');
+		const segments = normalizedTag.split("/");
 		for (const segment of segments) {
-			if (segment.trim() === '') {
+			if (segment.trim() === "") {
 				return false;
 			}
 		}
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error validating tag:", error);
@@ -1154,43 +1087,43 @@ export function checkIfTagIsValid(tag: string): boolean {
 function getObsidianMetadataType(value: any): string {
 	// Check for multitext (array of strings)
 	if (Array.isArray(value)) {
-		if (value.every(item => typeof item === 'string')) {
-			return 'multitext';
+		if (value.every((item) => typeof item === "string")) {
+			return "multitext";
 		}
 	}
-	
+
 	// Check for checkbox (boolean)
-	if (typeof value === 'boolean') {
-		return 'checkbox';
+	if (typeof value === "boolean") {
+		return "checkbox";
 	}
-	
+
 	// Check for number
-	if (typeof value === 'number') {
-		return 'number';
+	if (typeof value === "number") {
+		return "number";
 	}
-	
+
 	// Check for string-based types (date, datetime, text)
-	if (typeof value === 'string') {
+	if (typeof value === "string") {
 		// Check for datetime format: YYYY-MM-DDTHH:mm (more specific, check first)
 		// Examples: 2026-02-04T18:05, 2024-12-31T23:59
 		const datetimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 		if (datetimePattern.test(value)) {
-			return 'datetime';
+			return "datetime";
 		}
-		
+
 		// Check for date format: YYYY-MM-DD
 		// Examples: 2026-02-04, 2024-12-31
 		const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 		if (datePattern.test(value)) {
-			return 'date';
+			return "date";
 		}
-		
+
 		// Default to text for any other string
-		return 'text';
+		return "text";
 	}
-	
+
 	// Default fallback for any other type
-	return 'text';
+	return "text";
 }
 
 /**
@@ -1204,40 +1137,40 @@ function areMetadataTypesCompatible(sourceType: string, targetType: string): boo
 	if (targetType === sourceType) {
 		return true;
 	}
-	
+
 	// Type-specific compatibility rules
 	switch (sourceType) {
-		case 'multitext':
+		case "multitext":
 			// multitext only accepts multitext
-			return targetType === 'multitext';
-			
-		case 'date':
+			return targetType === "multitext";
+
+		case "date":
 			// date accepts date or datetime
-			return targetType === 'date' || targetType === 'datetime';
-			
-		case 'datetime':
+			return targetType === "date" || targetType === "datetime";
+
+		case "datetime":
 			// datetime accepts date or datetime
-			return targetType === 'date' || targetType === 'datetime';
-			
-		case 'number':
+			return targetType === "date" || targetType === "datetime";
+
+		case "number":
 			// number only accepts number
-			return targetType === 'number';
-			
-		case 'checkbox':
+			return targetType === "number";
+
+		case "checkbox":
 			// checkbox only accepts checkbox
-			return targetType === 'checkbox';
-			
-		case 'text':
+			return targetType === "checkbox";
+
+		case "text":
 			// text accepts anything (most permissive)
 			return true;
 
-		case 'tags':
+		case "tags":
 			// tags only accepts multitext
-			return targetType === 'multitext';
+			return targetType === "multitext";
 
-		case 'aliases':
+		case "aliases":
 			// aliases only accepts multitext
-			return targetType === 'multitext';
+			return targetType === "multitext";
 
 		default:
 			// Unknown target type, default to false
@@ -1248,40 +1181,34 @@ function areMetadataTypesCompatible(sourceType: string, targetType: string): boo
 // ==================== JSON METADATA FILE FUNCTIONS ====================
 // These functions work with JSON metadata files outside the vault using fs
 
-
-
-
 /**
  * Compute the metadata filename for a nested tag path using base64 encoding
  * @param tagPath - The nested tag path (e.g., "folder/subfolder/tag")
  * @returns The base64-encoded filename string or false if the tagpath is invalid
  */
-export function metadataRecomputeName( app: App, tagPath: string): string {
-	
+export function metadataRecomputeName(app: App, tagPath: string): string {
 	// Validate the tag path
 	if (!checkIfTagIsValid(tagPath)) {
-		console.error('Invalid tag path:', tagPath);
-		return '';
+		console.error("Invalid tag path:", tagPath);
+		return "";
 	}
 
 	// Get the vault's base path from the app
-	const vaultPath = (app.vault.adapter as any).basePath || '';
+	const vaultPath = (app.vault.adapter as any).basePath || "";
 
 	// Normalize the tag path by removing leading '#' if present
-	const normalizedPath = tagPath.startsWith('#') ? tagPath.slice(1) : tagPath;
-	
+	const normalizedPath = tagPath.startsWith("#") ? tagPath.slice(1) : tagPath;
 
-	const crypto = require('crypto');
+	const crypto = require("crypto");
 
-	function hashPath(path:string) {
-	return crypto.createHash('sha256').update(path).digest('hex');
+	function hashPath(path: string) {
+		return crypto.createHash("sha256").update(path).digest("hex");
 	}
 
 	const filename = `${hashPath(normalizedPath)}.json`;
 
-
 	// Return absolute path
-	return path.join(vaultPath, '.TagNodeMeta', filename);
+	return path.join(vaultPath, ".TagNodeMeta", filename);
 }
 
 /**
@@ -1290,17 +1217,14 @@ export function metadataRecomputeName( app: App, tagPath: string): string {
  * @param tagPath - The nested tag path (used to compute the actual filename)
  * @returns Boolean indicating if the metadata file exists
  */
-export function checkIfMetadataFileExists(
-	app: App,
-	tagPath: string
-): boolean {
+export function checkIfMetadataFileExists(app: App, tagPath: string): boolean {
 	try {
 		// Validate the tag path
 		if (!checkIfTagIsValid(tagPath)) return false;
 
 		// Compute the actual filename from the tag path
 		const computedFilename = metadataRecomputeName(app, tagPath);
-		
+
 		// Use file system to check if the file exists (for hidden folders)
 		return fs.existsSync(computedFilename);
 	} catch (error) {
@@ -1327,21 +1251,21 @@ export function checkIfMetadataFileExists(
 
 // 		// Compute the actual filename from the tag path
 // 		const computedFilename = metadataRecomputeName(app, tagPath);
-		
+
 // 		let jsonData: any = {};
-		
+
 // 		// Check if file exists and read it
 // 		if (fs.existsSync(computedFilename)) {
 // 			const fileContent = fs.readFileSync(computedFilename, 'utf-8');
 // 			jsonData = JSON.parse(fileContent);
 // 		}
-		
+
 // 		// Create empty field with the frontmatter name
 // 		jsonData[frontmatterName] = null;
-		
+
 // 		// Write back to the file
 // 		fs.writeFileSync(computedFilename, JSON.stringify(jsonData, null, 2), 'utf-8');
-		
+
 // 		return true;
 // 	} catch (error) {
 // 		console.error("Error creating empty frontmatter:", error);
@@ -1382,11 +1306,7 @@ export function checkIfMetadataFileExists(
  * @param newTagPath - The new nested tag path (used to compute the new filename)
  * @returns Boolean indicating if the operation was successful
  */
-export function metadataRenameFile(
-	app: App,
-	tagPath: string,
-	newTagPath: string
-): boolean {
+export function metadataRenameFile(app: App, tagPath: string, newTagPath: string): boolean {
 	try {
 		// Validate both tag paths
 		if (!checkIfTagIsValid(tagPath) || !checkIfTagIsValid(newTagPath)) return false;
@@ -1394,22 +1314,22 @@ export function metadataRenameFile(
 		// Compute the actual filenames from the tag paths
 		const oldFilename = metadataRecomputeName(app, tagPath);
 		const newFilename = metadataRecomputeName(app, newTagPath);
-		
+
 		// Check if the old file exists
 		if (!fs.existsSync(oldFilename)) {
 			console.error("Old metadata file does not exist:", oldFilename);
 			return false;
 		}
-		
+
 		// Check if the new filename already exists
 		if (fs.existsSync(newFilename)) {
 			console.error("New metadata file already exists:", newFilename);
 			return false;
 		}
-		
+
 		// Rename the file using filesystem
 		fs.renameSync(oldFilename, newFilename);
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error renaming metadata file:", error);
@@ -1423,26 +1343,23 @@ export function metadataRenameFile(
  * @param tagPath - The nested tag path (used to compute the actual filename)
  * @returns JSON object containing all metadata, or null if file doesn't exist or error occurs
  */
-export function metadataReadAllFrontmatter(
-	app: App,
-	tagPath: string
-):any | null{
+export function metadataReadAllFrontmatter(app: App, tagPath: string): any | null {
 	try {
 		// Validate the tag path
 		if (!checkIfTagIsValid(tagPath)) return null;
 
 		// Compute the actual filename from the tag path
 		const computedFilename = metadataRecomputeName(app, tagPath);
-		
+
 		// Check if file exists
 		if (!fs.existsSync(computedFilename)) {
 			console.warn("Metadata file does not exist:", computedFilename);
 			return null;
 		}
-		
+
 		// Read the file content
-		const fileContent = fs.readFileSync(computedFilename, 'utf-8');
-		
+		const fileContent = fs.readFileSync(computedFilename, "utf-8");
+
 		// Parse and return the JSON object
 		const jsonData = JSON.parse(fileContent);
 		return jsonData;
@@ -1462,7 +1379,7 @@ export function metadataReadAllFrontmatter(
 export function metadataReadSpecificProperty(
 	app: App,
 	tagPath: string,
-	frontmatterName: string
+	frontmatterName: string,
 ): any | undefined {
 	try {
 		// Validate the tag path
@@ -1470,12 +1387,12 @@ export function metadataReadSpecificProperty(
 
 		// Read all frontmatter from the file
 		const allMetadata = metadataReadAllFrontmatter(app, tagPath);
-		
+
 		// Return undefined if file doesn't exist or is empty
 		if (!allMetadata) {
 			return undefined;
 		}
-		
+
 		// Extract and return the specific property
 		return allMetadata[frontmatterName];
 	} catch (error) {
@@ -1490,26 +1407,23 @@ export function metadataReadSpecificProperty(
  * @param tagPath - The nested tag path (used to compute the actual filename)
  * @returns Boolean indicating if the operation was successful
  */
-export function metadataRemoveAllMetadata(
-	app: App,
-	tagPath: string
-): boolean {
+export function metadataRemoveAllMetadata(app: App, tagPath: string): boolean {
 	try {
 		// Validate the tag path
 		if (!checkIfTagIsValid(tagPath)) return false;
 
 		// Compute the actual filename from the tag path
 		const computedFilename = metadataRecomputeName(app, tagPath);
-		
+
 		// Check if file exists
 		if (!fs.existsSync(computedFilename)) {
 			console.warn("Metadata file does not exist:", computedFilename);
 			return true; // File doesn't exist, consider it a success
 		}
-		
+
 		// Delete the file
 		fs.unlinkSync(computedFilename);
-		
+
 		return true;
 	} catch (error) {
 		console.error("Error removing metadata file:", error);
@@ -1527,7 +1441,7 @@ export function metadataRemoveAllMetadata(
 export function metadataRemoveSpecificProperty(
 	app: App,
 	tagPath: string,
-	frontmatterName: string
+	frontmatterName: string,
 ): boolean {
 	try {
 		// Validate the tag path
@@ -1535,20 +1449,20 @@ export function metadataRemoveSpecificProperty(
 
 		// Read all metadata from the file
 		const jsonData = metadataReadAllFrontmatter(app, tagPath);
-		
+
 		// If file doesn't exist or is empty, nothing to remove
 		if (!jsonData) {
 			console.warn("Metadata file does not exist or is empty");
 			return true;
 		}
-		
+
 		// Delete the specific property
 		delete jsonData[frontmatterName];
-		
+
 		// Compute the filename and write back to file
 		const computedFilename = metadataRecomputeName(app, tagPath);
-		fs.writeFileSync(computedFilename, JSON.stringify(jsonData, null, 2), 'utf-8');
-		
+		fs.writeFileSync(computedFilename, JSON.stringify(jsonData, null, 2), "utf-8");
+
 		return true;
 	} catch (error) {
 		console.error("Error removing specific metadata property:", error);
@@ -1566,7 +1480,7 @@ export function metadataRemoveSpecificProperty(
 export function metadataAddNewProperty(
 	app: App,
 	tagPath: string,
-	jsonObject: Record<string, any>
+	jsonObject: Record<string, any>,
 ): boolean {
 	try {
 		// Validate the tag path
@@ -1574,12 +1488,12 @@ export function metadataAddNewProperty(
 
 		// Read existing metadata from the file
 		let existingData = metadataReadAllFrontmatter(app, tagPath);
-		
+
 		// If file doesn't exist, start with empty object
 		if (!existingData) {
 			existingData = {};
 		}
-		
+
 		// Add only new keys that don't already exist
 		const updatedData = { ...existingData };
 		for (const key in jsonObject) {
@@ -1587,11 +1501,11 @@ export function metadataAddNewProperty(
 				updatedData[key] = jsonObject[key];
 			}
 		}
-		
+
 		// Compute the filename and write back to file
 		const computedFilename = metadataRecomputeName(app, tagPath);
-		fs.writeFileSync(computedFilename, JSON.stringify(updatedData, null, 2), 'utf-8');
-		
+		fs.writeFileSync(computedFilename, JSON.stringify(updatedData, null, 2), "utf-8");
+
 		return true;
 	} catch (error) {
 		console.error("Error adding new metadata properties:", error);
@@ -1609,7 +1523,7 @@ export function metadataAddNewProperty(
 export function metadataReplaceExistingProperty(
 	app: App,
 	tagPath: string,
-	jsonObject: Record<string, any>
+	jsonObject: Record<string, any>,
 ): boolean {
 	try {
 		// Validate the tag path
@@ -1617,25 +1531,23 @@ export function metadataReplaceExistingProperty(
 
 		// Read existing metadata from the file
 		const existingData = metadataReadAllFrontmatter(app, tagPath);
-		
+
 		// If file doesn't exist, nothing to replace
 		if (!existingData) {
 			console.warn("Metadata file does not exist, nothing to replace");
 			return true;
 		}
-		
+
 		// Replace only keys that already exist
 		const updatedData = { ...existingData };
 		for (const key in jsonObject) {
-			
 			updatedData[key] = jsonObject[key];
-			
 		}
-		
+
 		// Compute the filename and write back to file
 		const computedFilename = metadataRecomputeName(app, tagPath);
-		fs.writeFileSync(computedFilename, JSON.stringify(updatedData, null, 2), 'utf-8');
-		
+		fs.writeFileSync(computedFilename, JSON.stringify(updatedData, null, 2), "utf-8");
+
 		return true;
 	} catch (error) {
 		console.error("Error replacing existing metadata properties:", error);
@@ -1654,7 +1566,7 @@ export function metadataReplaceExistingProperty(
 export function metadataAppendToProperty(
 	app: App,
 	tagPath: string,
-	jsonObject: Record<string, any>
+	jsonObject: Record<string, any>,
 ): boolean {
 	try {
 		// Validate the tag path
@@ -1662,12 +1574,12 @@ export function metadataAppendToProperty(
 
 		// Read existing metadata from the file
 		let existingData = metadataReadAllFrontmatter(app, tagPath);
-		
+
 		// If file doesn't exist, start with empty object
 		if (!existingData) {
 			existingData = {};
 		}
-		
+
 		// Process each key in the jsonObject
 		const updatedData = { ...existingData };
 		for (const key in jsonObject) {
@@ -1693,11 +1605,11 @@ export function metadataAppendToProperty(
 				updatedData[key] = jsonObject[key];
 			}
 		}
-		
+
 		// Compute the filename and write back to file
 		const computedFilename = metadataRecomputeName(app, tagPath);
-		fs.writeFileSync(computedFilename, JSON.stringify(updatedData, null, 2), 'utf-8');
-		
+		fs.writeFileSync(computedFilename, JSON.stringify(updatedData, null, 2), "utf-8");
+
 		return true;
 	} catch (error) {
 		console.error("Error appending to metadata properties:", error);

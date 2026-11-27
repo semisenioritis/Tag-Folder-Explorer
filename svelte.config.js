@@ -1,11 +1,11 @@
 // svelte.config.js
-import sveltePreprocess from 'svelte-preprocess';
+import sveltePreprocess from "svelte-preprocess";
 
 export default {
-  compilerOptions: {
-    experimental: {
-      async: true
-    }
-  },
-  preprocess: sveltePreprocess()
+	compilerOptions: {
+		experimental: {
+			async: true,
+		},
+	},
+	preprocess: sveltePreprocess(),
 };

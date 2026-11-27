@@ -1,18 +1,17 @@
-import {App, PluginSettingTab, Setting} from "obsidian";
+import { App, PluginSettingTab, Setting } from "obsidian";
 import TagFolderPlugin from "./main";
 
 export interface TagFolderPluginSettings {
 	folderPathsToSkip: string;
 	showObsMetaData: boolean;
 	fieldsToSkip: string;
-
 }
 
 export const DEFAULT_SETTINGS: TagFolderPluginSettings = {
-	folderPathsToSkip: '',
+	folderPathsToSkip: "",
 	showObsMetaData: false,
-	fieldsToSkip: ''
-}
+	fieldsToSkip: "",
+};
 
 export class TagFolderSettingTab extends PluginSettingTab {
 	plugin: TagFolderPlugin;
@@ -23,27 +22,29 @@ export class TagFolderSettingTab extends PluginSettingTab {
 	}
 
 	display(): void {
-		const {containerEl} = this;
+		const { containerEl } = this;
 
 		containerEl.empty();
 
 		const setting = new Setting(containerEl)
-			.setName('Folders to skip in tree')
-			.addTextArea(text => text
-				.setPlaceholder('Folder Paths')
-				.then(t => {
-				const control = t.inputEl.closest('.setting-item-control');
-				if (control instanceof HTMLElement) {
-					control.addClass('setting-item-control-wide');
-				}
-				t.inputEl.addClass('setting-item-data-contents');
-				})
-				.setValue(this.plugin.settings.folderPathsToSkip)
-				.onChange(async (value) => {
-					this.plugin.settings.folderPathsToSkip = value;
-					await this.plugin.saveSettings();
-				}));
-		
+			.setName("Folders to skip in tree")
+			.addTextArea((text) =>
+				text
+					.setPlaceholder("Folder Paths")
+					.then((t) => {
+						const control = t.inputEl.closest(".setting-item-control");
+						if (control instanceof HTMLElement) {
+							control.addClass("setting-item-control-wide");
+						}
+						t.inputEl.addClass("setting-item-data-contents");
+					})
+					.setValue(this.plugin.settings.folderPathsToSkip)
+					.onChange(async (value) => {
+						this.plugin.settings.folderPathsToSkip = value;
+						await this.plugin.saveSettings();
+					}),
+			);
+
 		// setting.descEl.innerHTML = 'These are physical folders in your vault that you dont want to be indexed and included in the Tag-tree.<br><br>Enter each folder path on a new line<br><br> For eg:<br>Subject/Maths<br>Personal/Journal';
 
 		setting.descEl.empty();
@@ -55,10 +56,10 @@ export class TagFolderSettingTab extends PluginSettingTab {
 			"",
 			"For e.g:",
 			"Subject/Maths",
-			"Personal/Journal"
+			"Personal/Journal",
 		];
 
-		skip_folder_lines.forEach(line => {
+		skip_folder_lines.forEach((line) => {
 			if (line === "") {
 				setting.descEl.createEl("br");
 			} else {
@@ -66,41 +67,40 @@ export class TagFolderSettingTab extends PluginSettingTab {
 			}
 		});
 
-
-		const showObsMetaData  = new Setting(containerEl)
-			.setName('Show the Metadata Created by Obsidian ')
-			.setDesc('Toggle to show or hide Obsidian-created metadata')
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showObsMetaData)
-				.onChange(async (value) => {
+		const showObsMetaData = new Setting(containerEl)
+			.setName("Show the Metadata Created by Obsidian ")
+			.setDesc("Toggle to show or hide Obsidian-created metadata")
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.showObsMetaData).onChange(async (value) => {
 					this.plugin.settings.showObsMetaData = value;
 					await this.plugin.saveSettings();
-				}));
+				}),
+			);
 
 		const fieldsToSkip = new Setting(containerEl)
-			.setName('Metadata fields to skip while rendering sidebar')
-			.addTextArea(text => text
-				.setPlaceholder('Metadata fields')
-				.then(t => {
-				const control = t.inputEl.closest('.setting-item-control');
-				if (control instanceof HTMLElement) {
-					control.addClass('setting-item-control-wide');
-				}
-				t.inputEl.addClass('setting-item-data-contents');
-				})
-				.setValue(this.plugin.settings.fieldsToSkip)
-				.onChange(async (value) => {
-					this.plugin.settings.fieldsToSkip = value;
-					await this.plugin.saveSettings();
-				}));
-		
-		// fieldsToSkip.descEl.innerHTML = 'These are metadata fields in your files that you dont want to render in the Metadata Sidebar.<br><br>Enter each metadata field on a new line<br><br> For eg:<br>tags<br>assigned<br>category';
+			.setName("Metadata fields to skip while rendering sidebar")
+			.addTextArea((text) =>
+				text
+					.setPlaceholder("Metadata fields")
+					.then((t) => {
+						const control = t.inputEl.closest(".setting-item-control");
+						if (control instanceof HTMLElement) {
+							control.addClass("setting-item-control-wide");
+						}
+						t.inputEl.addClass("setting-item-data-contents");
+					})
+					.setValue(this.plugin.settings.fieldsToSkip)
+					.onChange(async (value) => {
+						this.plugin.settings.fieldsToSkip = value;
+						await this.plugin.saveSettings();
+					}),
+			);
 
+		// fieldsToSkip.descEl.innerHTML = 'These are metadata fields in your files that you dont want to render in the Metadata Sidebar.<br><br>Enter each metadata field on a new line<br><br> For eg:<br>tags<br>assigned<br>category';
 
 		fieldsToSkip.descEl.empty();
 
 		const field_to_skip_lines = [
-
 			"These are metadata fields in your files that you dont want to render in the Metadata Sidebar.",
 			"",
 			"Enter each metadata field on a new line",
@@ -108,17 +108,15 @@ export class TagFolderSettingTab extends PluginSettingTab {
 			"For e.g:",
 			"tags",
 			"assigned",
-			"category"
+			"category",
 		];
 
-		field_to_skip_lines.forEach(line => {
+		field_to_skip_lines.forEach((line) => {
 			if (line === "") {
 				fieldsToSkip.descEl.createEl("br");
 			} else {
 				fieldsToSkip.descEl.createDiv({ text: line });
 			}
 		});
-
-
 	}
 }
