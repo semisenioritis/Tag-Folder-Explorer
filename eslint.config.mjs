@@ -19,7 +19,6 @@ export default defineConfig([
 		".lint",
 		"**/*.test.*",
 		"**/__tests__/**",
-		"mainold.ts.txt",
 	]),
 	...obsidianmd.configs.recommended,
 	{
