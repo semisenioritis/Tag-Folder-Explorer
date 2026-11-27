@@ -3,6 +3,7 @@ import { TreeRoot } from "./TreeRoot";
 import { FileLeaf } from "./FileLeaf";
 import * as fileEditor from "./fileEditor";
 import type { ITagNode, IFileLeaf } from "./interfaces";
+import { toStringList, type Frontmatter } from "./types/frontmatter";
 
 import TagFolderPlugin from "./main";
 
@@ -3529,7 +3530,7 @@ export class Orchestrator {
 
                 let successStatus = true
                 let successStatusReason = ""       
-                await this.app.fileManager.processFrontMatter(tFile, (frontmatter) => {
+                await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
                     /*
                         im modifying the cyclelegendoffile function. here im reading the metadata directly using the processfrontmatter function.
                         inside it i want to extract the current legend value. 
@@ -3584,18 +3585,12 @@ export class Orchestrator {
                     const currkey = `🏷-Legend-${currColor}`;
                     const nextkey = `🏷-Legend-${nextColor}`;
 
-                    let nextKeyListHolder = []
+                    let nextKeyListHolder: string[] = []
                     // If legend color is ""
                     if (currColor === "") {
                         // Just add next index color
 
-                        if (frontmatter && frontmatter[nextkey]) {
-                            if (Array.isArray(frontmatter[nextkey])) {
-                                nextKeyListHolder = frontmatter[nextkey];
-                            } else if (typeof frontmatter[nextkey] === 'string') {
-                                nextKeyListHolder = [frontmatter[nextkey]];
-                            }
-                        }
+                        nextKeyListHolder = toStringList(frontmatter[nextkey]);
 
                         nextKeyListHolder.push(prefixedTagPath)
 
@@ -3607,13 +3602,7 @@ export class Orchestrator {
                             // remove tag from my key
                             let currKeyListHolder: string[]  = []
 
-                            if (frontmatter && frontmatter[currkey]) {
-                                if (Array.isArray(frontmatter[currkey])) {
-                                    currKeyListHolder = frontmatter[currkey];
-                                } else if (typeof frontmatter[currkey] === 'string') {
-                                    currKeyListHolder = [frontmatter[currkey]];
-                                }
-                            }
+                            currKeyListHolder = toStringList(frontmatter[currkey]);
 
                             currKeyListHolder = currKeyListHolder.filter(item => item !== prefixedTagPath);
 
@@ -3623,13 +3612,7 @@ export class Orchestrator {
                                 // add the return statement or the alternative here
                             } else {
 
-                                if (frontmatter && frontmatter[nextkey]) {
-                                    if (Array.isArray(frontmatter[nextkey])) {
-                                        nextKeyListHolder = frontmatter[nextkey];
-                                    } else if (typeof frontmatter[nextkey] === 'string') {
-                                        nextKeyListHolder = [frontmatter[nextkey]];
-                                    }
-                                }
+                                nextKeyListHolder = toStringList(frontmatter[nextkey]);
 
                                 nextKeyListHolder.push(prefixedTagPath)
 
@@ -3725,7 +3708,7 @@ export class Orchestrator {
 
                 let successStatus = true
                 let successStatusReason = ""       
-                await this.app.fileManager.processFrontMatter(tFile, (frontmatter) => {
+                await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
                     /*
                         im modifying the cyclelegendoffile function. here im reading the metadata directly using the processfrontmatter function.
                         inside it i want to extract the current legend value. 
@@ -3782,13 +3765,7 @@ export class Orchestrator {
                     if (currColor === "") {
                         // Just add next index color
 
-                        if (frontmatter && frontmatter[nextkey]) {
-                            if (Array.isArray(frontmatter[nextkey])) {
-                                nextKeyListHolder = frontmatter[nextkey];
-                            } else if (typeof frontmatter[nextkey] === 'string') {
-                                nextKeyListHolder = [frontmatter[nextkey]];
-                            }
-                        }
+                        nextKeyListHolder = toStringList(frontmatter[nextkey]);
 
                         nextKeyListHolder.push(prefixedTagPath)
 
@@ -3800,13 +3777,7 @@ export class Orchestrator {
                             // remove tag from my key
                             let currKeyListHolder: string[]  = []
 
-                            if (frontmatter && frontmatter[currkey]) {
-                                if (Array.isArray(frontmatter[currkey])) {
-                                    currKeyListHolder = frontmatter[currkey];
-                                } else if (typeof frontmatter[currkey] === 'string') {
-                                    currKeyListHolder = [frontmatter[currkey]];
-                                }
-                            }
+                            currKeyListHolder = toStringList(frontmatter[currkey]);
 
                             currKeyListHolder = currKeyListHolder.filter(item => item !== prefixedTagPath);
 
@@ -3816,13 +3787,7 @@ export class Orchestrator {
                                 // add the return statement or the alternative here
                             } else {
 
-                                if (frontmatter && frontmatter[nextkey]) {
-                                    if (Array.isArray(frontmatter[nextkey])) {
-                                        nextKeyListHolder = frontmatter[nextkey];
-                                    } else if (typeof frontmatter[nextkey] === 'string') {
-                                        nextKeyListHolder = [frontmatter[nextkey]];
-                                    }
-                                }
+                                nextKeyListHolder = toStringList(frontmatter[nextkey]);
 
                                 nextKeyListHolder.push(prefixedTagPath)
 
@@ -4322,15 +4287,9 @@ export class Orchestrator {
                 let successStatusReason = ""    
                 let lockStatus = false
 
-                await this.app.fileManager.processFrontMatter(tFile, (frontmatter) => {
+                await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
 
-                    if (frontmatter && frontmatter[key]) {
-                        if (Array.isArray(frontmatter[key])) {
-                            fileStatusList = frontmatter[key];
-                        } else if (typeof frontmatter[key] === 'string') {
-                            fileStatusList = [frontmatter[key]];
-                        }
-                    }
+                    fileStatusList = toStringList(frontmatter[key]);
                     
 
                     // Check if status lists have lockedtagpath
@@ -5372,15 +5331,9 @@ export class Orchestrator {
                 let successStatus = true
                 let successStatusReason = ""    
 
-                await this.app.fileManager.processFrontMatter(tFile, (frontmatter) => {
+                await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
 
-                    if (frontmatter && frontmatter[key]) {
-                        if (Array.isArray(frontmatter[key])) {
-                            fileStatusList = frontmatter[key];
-                        } else if (typeof frontmatter[key] === 'string') {
-                            fileStatusList = [frontmatter[key]];
-                        }
-                    }
+                    fileStatusList = toStringList(frontmatter[key]);
 
                     if (fileStatusList.includes(prefixedTagPath)) {
                         fileStatusList = fileStatusList.filter(item => item !== prefixedTagPath);

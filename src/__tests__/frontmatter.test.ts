@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getTags, parseJsonRecord, toStringList } from "../types/frontmatter";
+import { asList, getTags, parseJsonRecord, toStringList } from "../types/frontmatter";
 import type { FolderMetadata } from "../types/metadata";
 
 describe("getTags", () => {
@@ -40,6 +40,19 @@ describe("getTags", () => {
 	it("accepts a missing frontmatter", () => {
 		expect(getTags(null)).toEqual([]);
 		expect(getTags(undefined)).toEqual([]);
+	});
+});
+
+describe("asList", () => {
+	it("returns the very same array so callers can edit it in place", () => {
+		const list = ["a"];
+		expect(asList(list)).toBe(list);
+	});
+
+	it("wraps anything else in a one-element list, keeping the value as it is", () => {
+		expect(asList("a")).toEqual(["a"]);
+		expect(asList(5)).toEqual([5]);
+		expect(asList(null)).toEqual([null]);
 	});
 });
 

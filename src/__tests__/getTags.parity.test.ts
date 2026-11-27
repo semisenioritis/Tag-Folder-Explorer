@@ -4,9 +4,9 @@ import { FileLeaf } from "../FileLeaf";
 import { getTags } from "../types/frontmatter";
 import { createFakeVault, type FakeVault } from "./helpers/fakeVault";
 
-// getTags replaces two existing readers in A1-02. These tests run the real readers and getTags on
-// the same frontmatter, so the swap is proven neutral where the readers agree and the one
-// intended difference is recorded.
+// getTags replaced the two readers' own tag parsing in A1-02. The cases below were first run
+// against the original readers (written in A1-01) and agreed with getTags everywhere except the
+// one intended difference at the end. They now guard the readers against drifting from getTags.
 
 let vault: FakeVault | undefined;
 
@@ -45,15 +45,14 @@ describe("getTags matches the readers it replaces", () => {
 		expect(getTags(frontmatter)).toEqual(fromEditor);
 	});
 
-	it("differs only for non-string list members (intended)", async () => {
+	it("keeps the usable tags when a list has non-string members (behavior change in A1-02)", async () => {
 		const frontmatter = { tags: ["a", 5, "b"] };
 		const { fromLeaf, fromEditor } = await readWithOldReaders(frontmatter);
 
-		// Current behavior: the old readers throw on the number, catch it, and report no tags,
-		// so a note with one odd member vanishes from every tag folder.
-		expect(fromLeaf).toEqual([]);
-		expect(fromEditor).toEqual([]);
-		// getTags keeps the usable tags. Reported as a behavior change in A1-02.
+		// Before A1-02 both readers threw on the number, caught it and reported no tags, so a
+		// note with one odd member vanished from every tag folder. Both now use getTags.
+		expect(fromLeaf).toEqual(["a", "b"]);
+		expect(fromEditor).toEqual(["a", "b"]);
 		expect(getTags(frontmatter)).toEqual(["a", "b"]);
 	});
 });

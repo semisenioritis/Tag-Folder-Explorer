@@ -1,6 +1,7 @@
 import { App, TFile, normalizePath } from "obsidian";
 import * as path from "path";
 import * as fs from "fs";
+import { asList, getTags, type Frontmatter } from "./types/frontmatter";
 
 /**
  * Create a new file at the specified path with automatic name conflict resolution
@@ -49,7 +50,7 @@ export async function createTagsFrontMatter(
 	file: TFile,
 ): Promise<{ success: boolean; file: TFile }> {
 	try {
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			// Initialize tags array if it doesn't exist
 			if (!frontmatter.tags) {
 				console.log("Creating frontmatter for file.");
@@ -77,7 +78,7 @@ export async function hasFrontMatter(
 ): Promise<{ hasFrontmatter: boolean; file: TFile }> {
 	try {
 		let hasFrontmatter = false;
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			hasFrontmatter = frontmatter !== undefined;
 		});
 
@@ -140,7 +141,7 @@ export async function renameFile(
 export async function readAllFileYaml(app: App, file: TFile): Promise<Record<string, any>> {
 	try {
 		let frontmatterData: Record<string, any> = {};
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			if (frontmatter) {
 				const { ...rest } = frontmatter;
 				frontmatterData = JSON.parse(JSON.stringify(rest));
@@ -163,8 +164,8 @@ export async function readAllFileYaml(app: App, file: TFile): Promise<Record<str
 export async function readSpecificYamlSection(app: App, file: TFile, key: string): Promise<any> {
 	try {
 		let value: any = undefined;
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
-			if (frontmatter && frontmatter.hasOwnProperty(key)) {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
+			if (frontmatter && Object.hasOwn(frontmatter, key)) {
 				value = frontmatter[key];
 			}
 		});
@@ -185,21 +186,11 @@ export async function readSpecificYamlSection(app: App, file: TFile, key: string
 export async function extractAllTagsFromYaml(app: App, file: TFile): Promise<string[]> {
 	try {
 		const tags: string[] = [];
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
-			if (!frontmatter) return;
-
-			// Check for 'tags' property (can be array or string)
-			if (frontmatter.tags) {
-				if (Array.isArray(frontmatter.tags)) {
-					tags.push(...frontmatter.tags);
-				} else if (typeof frontmatter.tags === "string") {
-					tags.push(frontmatter.tags);
-				}
-			}
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
+			tags.push(...getTags(frontmatter));
 		});
 
-		// Remove '#' prefix from all tags
-		return tags.map((tag) => (tag.startsWith("#") ? tag.slice(1) : tag));
+		return tags;
 	} catch (error) {
 		console.error("Error extracting tags from frontmatter:", error);
 		return [];
@@ -349,24 +340,19 @@ export async function removeTagFromFileYaml(app: App, file: TFile, tag: string):
 		const normalizedTag = tag.startsWith("#") ? tag.slice(1) : tag;
 
 		// Process frontmatter to update tags
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			if (frontmatter && frontmatter.tags) {
-				let tags = frontmatter.tags;
-
-				// Ensure tags is an array
-				if (!Array.isArray(tags)) {
-					tags = [tags];
-				}
-
 				// Filter out the tag to remove (normalize each tag for comparison)
-				frontmatter.tags = tags.filter((t: string) => {
+				const remaining = asList(frontmatter.tags).filter((t) => {
 					const cleanTag = typeof t === "string" && t.startsWith("#") ? t.slice(1) : t;
 					return cleanTag !== normalizedTag;
 				});
 
 				// Optional cleanup if tags array is empty
-				if (frontmatter.tags.length === 0) {
+				if (remaining.length === 0) {
 					delete frontmatter.tags;
+				} else {
+					frontmatter.tags = remaining;
 				}
 			}
 		});
@@ -495,26 +481,25 @@ export async function addTagToFileYaml(app: App, file: TFile, tag: string): Prom
 		const normalizedTag = tag.startsWith("#") ? tag.slice(1) : tag;
 
 		// Process frontmatter to add the tag
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			// Initialize tags array if it doesn't exist
 			if (!frontmatter.tags) {
 				frontmatter.tags = [];
 			}
 
 			// Ensure tags is an array
-			if (!Array.isArray(frontmatter.tags)) {
-				frontmatter.tags = [frontmatter.tags];
-			}
+			const tags = asList(frontmatter.tags);
+			frontmatter.tags = tags;
 
 			// Check if tag already exists (normalize for comparison)
-			const tagExists = frontmatter.tags.some((t: string) => {
-				const cleanTag = t.startsWith("#") ? t.slice(1) : t;
+			const tagExists = tags.some((t) => {
+				const cleanTag = typeof t === "string" && t.startsWith("#") ? t.slice(1) : t;
 				return cleanTag === normalizedTag;
 			});
 
 			// Add tag if it doesn't exist
 			if (!tagExists) {
-				frontmatter.tags.push(normalizedTag);
+				tags.push(normalizedTag);
 			}
 		});
 
@@ -555,19 +540,14 @@ export async function replaceTagInFileYaml(
 		const normalizedNewTag = newTag.startsWith("#") ? newTag.slice(1) : newTag;
 
 		// Process frontmatter to replace the tag
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			if (!frontmatter.tags) {
 				return;
 			}
 
-			// Ensure tags is an array
-			if (!Array.isArray(frontmatter.tags)) {
-				frontmatter.tags = [frontmatter.tags];
-			}
-
-			// Find and replace the old tag with the new tag
-			frontmatter.tags = frontmatter.tags.map((t: string) => {
-				const cleanTag = t.startsWith("#") ? t.slice(1) : t;
+			// Find and replace the old tag with the new tag (a scalar tags value becomes a list)
+			frontmatter.tags = asList(frontmatter.tags).map((t) => {
+				const cleanTag = typeof t === "string" && t.startsWith("#") ? t.slice(1) : t;
 				return cleanTag === normalizedOldTag ? normalizedNewTag : t;
 			});
 		});
@@ -725,17 +705,13 @@ export async function shiftTagsFromBodyToMetadata(app: App, file: TFile): Promis
 
 		bodyTags = normalizedTags;
 
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			if (!frontmatter.tags) {
 				frontmatter.tags = [];
 			}
 
-			if (!Array.isArray(frontmatter.tags)) {
-				frontmatter.tags = [frontmatter.tags];
-			}
-
-			const existingTags = frontmatter.tags.map((t: string) =>
-				t.startsWith("#") ? t.slice(1) : t,
+			const existingTags = asList(frontmatter.tags).map((t) =>
+				typeof t === "string" && t.startsWith("#") ? t.slice(1) : t,
 			);
 
 			const combined = [...existingTags, ...normalizedTags];
@@ -802,7 +778,7 @@ export async function convertBodyTagsToYaml(app: App, file: TFile): Promise<bool
 export async function deleteAllYaml(app: App, file: TFile): Promise<boolean> {
 	try {
 		// Process frontmatter to delete all keys
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			if (frontmatter) {
 				// Get all keys and delete them
 				const keys = Object.keys(frontmatter);
@@ -829,7 +805,7 @@ export async function deleteAllYaml(app: App, file: TFile): Promise<boolean> {
 export async function deleteSpecificYaml(app: App, file: TFile, key: string): Promise<boolean> {
 	try {
 		// Process frontmatter to delete the specific key
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			if (frontmatter) {
 				delete frontmatter[key];
 			}
@@ -861,7 +837,7 @@ export async function addNewMetadataSection(
 		// @ts-ignore
 		const properties = app.metadataTypeManager?.properties;
 
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			// Iterate through each key in the content object
 			for (const key in content) {
 				console.log(content);
@@ -917,7 +893,7 @@ export async function replaceMetadataSection(
 		// @ts-ignore
 		const properties = app.metadataTypeManager?.properties;
 
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			// Iterate through each key in the content object
 			for (const key in content) {
 				// let lowCaseKey = key.toLowerCase()
@@ -953,7 +929,7 @@ export async function appendMetadataSection(
 ): Promise<boolean> {
 	try {
 		// Process frontmatter to append/add keys
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			// Iterate through each key in the content object
 			for (const key in content) {
 				if (key in frontmatter) {
@@ -1000,22 +976,19 @@ export async function appendMetadataSection(
 export async function normalizeFrontmatter(app: App, file: TFile): Promise<boolean> {
 	try {
 		// Update frontmatter with normalized tags
-		await app.fileManager.processFrontMatter(file, (frontmatter) => {
+		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			if (!frontmatter || !frontmatter.tags) {
 				return; // No tags to normalize
 			}
 
 			// Extract and deduplicate tags
-			let tags = frontmatter.tags;
-			if (!Array.isArray(tags)) {
-				tags = [tags];
-			}
+			const tags = asList(frontmatter.tags);
 
 			// Convert to set and back to array to remove duplicates
 			// Also normalize by removing '#' prefix if present
-			const normalizedTags: string[] = Array.from(
+			const normalizedTags: unknown[] = Array.from(
 				new Set(
-					tags.map((tag: string) => {
+					tags.map((tag) => {
 						return typeof tag === "string" && tag.startsWith("#") ? tag.slice(1) : tag;
 					}),
 				),

@@ -40,6 +40,15 @@ export function getTags(fm: Frontmatter | null | undefined): string[] {
 }
 
 /**
+ * Returns the value as a list. An array is returned as the same array (so the caller can edit
+ * it in place); anything else is wrapped in a new one-element array. Members are not checked,
+ * which keeps odd values a note already contains instead of losing them on a rewrite.
+ */
+export function asList(value: unknown): unknown[] {
+	return Array.isArray(value) ? (value as unknown[]) : [value];
+}
+
+/**
  * Reads a property that holds either one string or a list of strings (for example the
  * `🏷-Pinned` entries) as a list. Anything else, and the empty string, gives `[]`.
  */
