@@ -1,0 +1,13 @@
+﻿node_modules
+dist
+main.js
+package-lock.json
+codebase_plan
+.lint
+
+# Being dismantled in Phase B, so reformatting would only create noise (decision D-29)
+src/orchestrator.ts
+
+# Prose docs, not source (README is rewritten in A6-03)
+AGENTS.md
+README.md

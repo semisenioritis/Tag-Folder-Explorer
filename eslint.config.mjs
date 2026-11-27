@@ -1,0 +1,66 @@
+import { defineConfig, globalIgnores } from "eslint/config";
+import json from "@eslint/json";
+import obsidianmd from "eslint-plugin-obsidianmd";
+import svelte from "eslint-plugin-svelte";
+import tseslint from "typescript-eslint";
+
+// Mirrors the Obsidian community plugin scanner:
+// https://github.com/obsidianmd/eslint-plugin/blob/master/docs/configuration.md
+export default defineConfig([
+	globalIgnores([
+		"node_modules",
+		"dist",
+		"main.js",
+		"esbuild.config.mjs",
+		"version-bump.mjs",
+		"svelte.config.js",
+		// Harness file. The scanner ignores config files, so it must not count.
+		"eslint.config.mjs",
+		".lint",
+		"**/*.test.*",
+		"**/__tests__/**",
+		"mainold.ts.txt",
+	]),
+	...obsidianmd.configs.recommended,
+	{
+		languageOptions: {
+			parserOptions: {
+				projectService: true,
+			},
+		},
+	},
+	// Svelte components. Kept apart from the scanner mirror: the scanner does not lint
+	// .svelte files, so findings here do not count towards the review bot total.
+	...svelte.configs["flat/recommended"].map((config) => ({
+		...config,
+		files: config.files ?? ["**/*.svelte"],
+	})),
+	{
+		files: ["**/*.svelte"],
+		languageOptions: {
+			parserOptions: {
+				projectService: true,
+				extraFileExtensions: [".svelte"],
+				parser: tseslint.parser,
+			},
+		},
+	},
+	{
+		files: ["manifest.json"],
+		language: "json/json",
+		plugins: { json, obsidianmd },
+		rules: {
+			"no-irregular-whitespace": "off",
+			"obsidianmd/validate-manifest": "warn",
+		},
+	},
+	{
+		files: ["LICENSE", "LICENSE.md", "LICENSE.txt"],
+		language: "obsidianmd/plain-text",
+		plugins: { obsidianmd },
+		rules: {
+			"no-irregular-whitespace": "off",
+			"obsidianmd/validate-license": "warn",
+		},
+	},
+]);

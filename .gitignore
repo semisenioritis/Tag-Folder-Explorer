@@ -22,3 +22,6 @@ data.json
 .DS_Store
 
 .wakatime-project
+
+# lint reports
+.lint/
