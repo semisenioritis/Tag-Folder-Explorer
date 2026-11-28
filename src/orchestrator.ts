@@ -5,6 +5,7 @@ import * as fileEditor from "./fileEditor";
 import type { ITagNode, IFileLeaf } from "./interfaces";
 import { toStringList, type Frontmatter, type MetaRecord } from "./types/frontmatter";
 import type { Result } from "./types/result";
+import { parseClipboardPayload, type ClipboardPayload } from "./types/clipboard";
 import { isFileExplorerView } from "./utils/obsidianShims";
 
 import TagFolderPlugin from "./main";
@@ -2969,7 +2970,7 @@ export class Orchestrator {
     ): Promise<Result> {
         try {
             // Construct payload object
-            const payload = {
+            const payload: ClipboardPayload = {
                 files: listOfFilePaths,
                 folders: listOfTagPaths,
                 parent: parentTagPath,
@@ -3026,7 +3027,7 @@ export class Orchestrator {
     ): Promise<Result> {
         try {
             // Construct payload object
-            const payload = {
+            const payload: ClipboardPayload = {
                 files: listOfFilePaths,
                 folders: listOfTagPaths,
                 parent: parentTagPath,
@@ -3087,14 +3088,14 @@ export class Orchestrator {
                 // Read the clipboard
                 const clipboardItems = await navigator.clipboard.read();
                 
-                let toPaste: any = null;
+                let toPaste: ClipboardPayload | null = null;
 
                 // Find item with matching MIME type
                 for (const item of clipboardItems) {
                     if (item.types.includes('application/x-obsidian-tag-folder-explorer')) {
                         const blob = await item.getType('application/x-obsidian-tag-folder-explorer');
                         const text = await blob.text();
-                        toPaste = JSON.parse(text);
+                        toPaste = parseClipboardPayload(text);
                         break;
                     }
                 }

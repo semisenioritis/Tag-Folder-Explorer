@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { addNewMetadataSection } from "../fileEditor";
+import { addNewMetadataSection, appendMetadataSection } from "../fileEditor";
 import type { MetaRecord } from "../types/frontmatter";
 import { createFakeVault, type FakeVault } from "./helpers/fakeVault";
 
-// Characterization tests for addNewMetadataSection, which checks new note properties against the
-// property types Obsidian already knows (app.metadataTypeManager, a private API).
+// Characterization tests for the note property writers. addNewMetadataSection checks new
+// properties against the property types Obsidian already knows (app.metadataTypeManager, a private
+// API).
 
 let vault: FakeVault | undefined;
 
@@ -55,5 +56,35 @@ describe("addNewMetadataSection without a property type manager", () => {
 		const { result, fm } = await add({}, { fresh: "x" });
 		expect(result).toBe(true);
 		expect(fm.fresh).toBe("x");
+	});
+});
+
+describe("appendMetadataSection", () => {
+	async function append(frontmatter: Record<string, unknown>, content: MetaRecord) {
+		vault = createFakeVault({ "note.md": { frontmatter } });
+		const file = vault.files.get("note.md")!;
+		const result = await appendMetadataSection(vault.app, file, content);
+		return { result, fm: vault.frontmatter.get("note.md")! };
+	}
+
+	it("appends a value to an existing list", async () => {
+		const { result, fm } = await append({ list: ["a"] }, { list: "b" });
+		expect(result).toBe(true);
+		expect(fm.list).toEqual(["a", "b"]);
+	});
+
+	it("appends a list to an existing list", async () => {
+		const { fm } = await append({ list: ["a"] }, { list: ["b", "c"] });
+		expect(fm.list).toEqual(["a", "b", "c"]);
+	});
+
+	it("turns an existing scalar into a list", async () => {
+		const { fm } = await append({ x: "a" }, { x: "b" });
+		expect(fm.x).toEqual(["a", "b"]);
+	});
+
+	it("creates a key that does not exist", async () => {
+		const { fm } = await append({}, { x: "b" });
+		expect(fm.x).toBe("b");
 	});
 });
