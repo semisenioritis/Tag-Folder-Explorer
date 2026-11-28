@@ -1,6 +1,8 @@
 import { TFile } from "obsidian";
 
 import type { TagFolderPluginSettings } from "./settings";
+import type { MetaRecord } from "./types/frontmatter";
+import type { FileMetadata, FolderMetadata } from "./types/metadata";
 
 /**
  * Interface for FileLeaf objects - represents individual files as leaf nodes in the tag tree
@@ -120,7 +122,7 @@ export interface IFileLeaf {
 	 *
 	 * Used when: Displaying file properties, metadata-based operations, file analysis
 	 */
-	fileMetadata(): Promise<Record<string, any>>;
+	fileMetadata(): Promise<FileMetadata>;
 
 	/**
 	 * Reads the files created and modified timestamps created by obsidian.
@@ -129,7 +131,7 @@ export interface IFileLeaf {
 	 *
 	 * @returns object - Object with two properties called ctime and mtime.
 	 */
-	fileObsCreateModDate(): object;
+	fileObsCreateModDate(): { ctime: number; mtime: number };
 
 	/**
 	 * Reads the initial content of the file for preview
@@ -309,7 +311,7 @@ export interface ITagNode {
 	 *
 	 * Used when: Reading tag properties, loading tag settings, metadata operations
 	 */
-	readMeta(): Record<string, any>;
+	readMeta(): FolderMetadata;
 
 	// ==================== UPDATE ====================
 
@@ -353,7 +355,7 @@ export interface ITagNode {
 	 *
 	 * Used when: Updating tag properties, modifying tag settings, metadata synchronization
 	 */
-	updateMeta(payload: Record<string, any>, operation?: "add" | "replace" | "append"): boolean;
+	updateMeta(payload: MetaRecord, operation?: "add" | "replace" | "append"): boolean;
 
 	// ==================== DELETE ====================
 

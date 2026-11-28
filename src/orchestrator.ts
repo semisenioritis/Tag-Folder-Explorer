@@ -3,7 +3,7 @@ import { TreeRoot } from "./TreeRoot";
 import { FileLeaf } from "./FileLeaf";
 import * as fileEditor from "./fileEditor";
 import type { ITagNode, IFileLeaf } from "./interfaces";
-import { toStringList, type Frontmatter } from "./types/frontmatter";
+import { toStringList, type Frontmatter, type MetaRecord } from "./types/frontmatter";
 
 import TagFolderPlugin from "./main";
 
@@ -60,7 +60,7 @@ export class Orchestrator {
      * @returns Promise with success status and error if failed
      */
     async writeToRollbackRegister(
-        jsonObject: Record<string, any>
+        jsonObject: MetaRecord
     ): Promise<{ success: boolean; error?: any }> {
         try {
             const filePath = ".obsidian/plugins/Tag-Folder-Explorer/rollback-register.ndjson";
@@ -452,7 +452,7 @@ export class Orchestrator {
                     }
         // 🔴 write action step post
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
@@ -580,7 +580,7 @@ export class Orchestrator {
                         : finalFolderName;
 
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
@@ -804,7 +804,7 @@ export class Orchestrator {
                     }
 
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
@@ -818,7 +818,7 @@ export class Orchestrator {
                         }
                     }
 
-                    const jsonObjectTarget: Record<string, any> = {}
+                    const jsonObjectTarget: MetaRecord = {}
                     jsonObjectTarget["modified"] = newModifiedDate
                     jsonObjectTarget["path"] = newFolderTagPath
                     jsonObjectTarget["name"] = newTagName
@@ -1013,7 +1013,7 @@ export class Orchestrator {
                     }
 
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
@@ -1203,7 +1203,7 @@ export class Orchestrator {
                         currentLevelNodes = nextLevelNodes;
                     }
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
@@ -1320,7 +1320,7 @@ export class Orchestrator {
                     const filePathMap = this.treeRoot.getFilePathMap();
                     filePathMap.delete(filePath);
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
 
@@ -1482,7 +1482,7 @@ export class Orchestrator {
 
                 // ---(Physical File Edits)---
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
@@ -1821,7 +1821,7 @@ export class Orchestrator {
                     }
 
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
@@ -1947,7 +1947,7 @@ export class Orchestrator {
                         return { success: false, error: `Failed to add destination tag to file: ${filePath}` };
                     }
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
@@ -2005,7 +2005,7 @@ export class Orchestrator {
      */
     async updateFolderDescription(
         folderTagPath: string,
-        jsonObject: Record<string, any>,
+        jsonObject: MetaRecord,
         owner: boolean = true
     ): Promise<{ success: boolean; error?: any }> {
         try {
@@ -2064,7 +2064,7 @@ export class Orchestrator {
      */
     async updateFolderRaindropioLink(
         folderTagPath: string,
-        jsonObject: Record<string, any>,
+        jsonObject: MetaRecord,
         owner: boolean = true
     ): Promise<{ success: boolean; error?: any }> {
         try {
@@ -2127,7 +2127,7 @@ export class Orchestrator {
      */
     async updateFolderLegend(
         folderTagPath: string,
-        jsonObject: Record<string, any>,
+        jsonObject: MetaRecord,
         owner: boolean = true
     ): Promise<{ success: boolean; error?: any }> {
         try {
@@ -2190,7 +2190,7 @@ export class Orchestrator {
     async updateFileDescription(
         folderTagPath: string,
         filePath: string,
-        jsonObject: Record<string, any>,
+        jsonObject: MetaRecord,
         owner: boolean = true
     ): Promise<{ success: boolean; error?: any }> {
         try {
@@ -2479,7 +2479,7 @@ export class Orchestrator {
                         if (metadata) {
                             // Extract description and legend
                             const { description, legend, SelfLegend, Pinned, Bookmarked } = metadata;
-                            const propertiesToCopy: Record<string, any> = {};
+                            const propertiesToCopy: MetaRecord = {};
                             
                             if (description !== undefined) {
                                 propertiesToCopy.description = description;
@@ -2515,7 +2515,7 @@ export class Orchestrator {
                     currentLevelNodes = nextLevelNodes;
                 }
 
-                const jsonObject: Record<string, any> = {}
+                const jsonObject: MetaRecord = {}
                 const newModifiedDate = new Date().toISOString()
                 jsonObject["modified"] = newModifiedDate
                 
@@ -2831,7 +2831,7 @@ export class Orchestrator {
                         if (metadata) {
                             // Extract description and legend
                             const { description, legend, SelfLegend, Pinned, Bookmarked } = metadata;
-                            const propertiesToCopy: Record<string, any> = {};
+                            const propertiesToCopy: MetaRecord = {};
                             
                             if (description !== undefined) {
                                 propertiesToCopy.description = description;
@@ -2867,7 +2867,7 @@ export class Orchestrator {
                     currentLevelNodes = nextLevelNodes;
                 }
 
-                const jsonObject: Record<string, any> = {}
+                const jsonObject: MetaRecord = {}
                 const newModifiedDate = new Date().toISOString()
                 jsonObject["modified"] = newModifiedDate
                 
@@ -3284,11 +3284,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
                 // console.log("- fn addLegendToFile")
                 // console.log("fileMetadata")
@@ -3320,7 +3316,7 @@ export class Orchestrator {
                 console.log("🔴 ------------------")
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -3391,11 +3387,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
                 // console.log("- fn removeLegendFromFile")
@@ -3436,7 +3428,7 @@ export class Orchestrator {
                 
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 // console.log("- fileUpdateContent")
                 // console.log(fileUpdateContent)
@@ -3547,11 +3539,7 @@ export class Orchestrator {
 
                         // Convert to array if needed
                         let statusArray: string[] = [];
-                        if (Array.isArray(value)) {
-                            statusArray = value;
-                        } else if (typeof value === 'string') {
-                            statusArray = [value];
-                        }
+                        statusArray = toStringList(value);
 
                         // Check each element in array
                         for (const element of statusArray) {
@@ -3725,11 +3713,7 @@ export class Orchestrator {
 
                         // Convert to array if needed
                         let statusArray: string[] = [];
-                        if (Array.isArray(value)) {
-                            statusArray = value;
-                        } else if (typeof value === 'string') {
-                            statusArray = [value];
-                        }
+                        statusArray = toStringList(value);
 
                         // Check each element in array
                         for (const element of statusArray) {
@@ -3869,11 +3853,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -3903,7 +3883,7 @@ export class Orchestrator {
 
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -3976,11 +3956,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -4001,7 +3977,7 @@ export class Orchestrator {
 
 
                     // Write new status list to file
-                    const fileUpdateContent: Record<string, any> = {};
+                    const fileUpdateContent: MetaRecord = {};
                     fileUpdateContent[key] = fileStatusList;
                     
                     const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -4082,11 +4058,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -4111,7 +4083,7 @@ export class Orchestrator {
 
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -4180,11 +4152,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -4213,7 +4181,7 @@ export class Orchestrator {
                 
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -4365,11 +4333,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -4396,7 +4360,7 @@ export class Orchestrator {
                 fileStatusList.push(lockedTagPath);
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -4465,11 +4429,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -4488,7 +4448,7 @@ export class Orchestrator {
 
 
                     // Write new status list to file
-                    const fileUpdateContent: Record<string, any> = {};
+                    const fileUpdateContent: MetaRecord = {};
                     fileUpdateContent[key] = fileStatusList;
                     
                     const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -4561,7 +4521,7 @@ export class Orchestrator {
 
                 // If Pinned is not present
                 if (!pinnedValue) {
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         pinned: true,
                         locked: false
@@ -4581,7 +4541,7 @@ export class Orchestrator {
                 if (pinnedValue.pinned === true) {
                     // If Pinned.locked is not present, add it
                     if (pinnedValue.locked === undefined) {
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             locked: false
@@ -4607,7 +4567,7 @@ export class Orchestrator {
                         return { success: false, error: "Pinned is locked" };
                     } else {
                         // Add Pinned.pinned and Pinned.locked
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             pinned: true,
@@ -4676,7 +4636,7 @@ export class Orchestrator {
 
                 // If Pinned is not present
                 if (!pinnedValue) {
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         pinned: false,
                         locked: false
@@ -4701,7 +4661,7 @@ export class Orchestrator {
                         return { success: false, error: "Folder pin is locked" };
                     } else {
                         // Make Pinned.pinned false
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             pinned: false
@@ -4730,7 +4690,7 @@ export class Orchestrator {
                         return { success: false, error: "Pinned is locked" };
                     } else {
                         // Add Pinned.pinned and Pinned.locked
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             pinned: false,
@@ -4797,7 +4757,7 @@ export class Orchestrator {
 
                 // If Pinned is not present
                 if (!pinnedValue) {
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         pinned: true,
                         locked: false
@@ -4827,7 +4787,7 @@ export class Orchestrator {
                 if (pinnedValue.locked === false || pinnedValue.locked === undefined) {
                     // If Pinned.pinned is true
                     if (pinnedValue.pinned === true) {
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             pinned: false,
@@ -4848,7 +4808,7 @@ export class Orchestrator {
                     }
                     // Else if Pinned.pinned not present or if false
                     else if (pinnedValue.pinned === undefined || pinnedValue.pinned === false) {
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             pinned: true,
@@ -4919,9 +4879,8 @@ export class Orchestrator {
 
                 // If Pinned is not present 
                 if (!pinnedValue) {
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
-                        ...pinnedValue,
                         pinned: true,
                         locked: true
                     };
@@ -4944,7 +4903,7 @@ export class Orchestrator {
                 // If Pinned.locked is true
                 if (pinnedValue?.locked === true) {
                     // Make Pinned.pinned true, keep locked true
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         ...pinnedValue,
                         pinned: true,
@@ -4967,7 +4926,7 @@ export class Orchestrator {
 
                 // If Pinned.locked is false or is not present
                 if (!pinnedValue || pinnedValue.locked === false || pinnedValue.locked === undefined) {
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         ...pinnedValue,
                         pinned: true,
@@ -5038,7 +4997,7 @@ export class Orchestrator {
 
                 // If Pinned is not present
                 if (!pinnedValue) {
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         pinned: true,
                         locked: false
@@ -5059,7 +5018,7 @@ export class Orchestrator {
 
                 // If Pinned.locked is true
                 if (pinnedValue?.locked === true) {
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         ...pinnedValue,
                         pinned: true,
@@ -5141,11 +5100,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -5162,7 +5117,7 @@ export class Orchestrator {
                 fileStatusList.push(prefixedTagPath);
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -5231,11 +5186,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -5258,7 +5209,7 @@ export class Orchestrator {
 
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -5394,7 +5345,7 @@ export class Orchestrator {
                 // If Bookmarked is not present or if Bookmarked is false
                 if (currentValue == false) {
                     // Add Bookmarked as true
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = true;
 
                     const newModifiedDate = new Date().toISOString()
@@ -5411,7 +5362,7 @@ export class Orchestrator {
                     return { success: true };
                 } else if (currentValue == undefined) {
                     // Add Bookmarked as true
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = true;
 
                     const newModifiedDate = new Date().toISOString()
@@ -5474,7 +5425,7 @@ export class Orchestrator {
                 const currentValue = metadata ? metadata[key] : undefined;
 
                 // Prepare update content
-                const updateContent: Record<string, any> = {};
+                const updateContent: MetaRecord = {};
                 updateContent[key] = false;
 
                 const newModifiedDate = new Date().toISOString()
@@ -5558,7 +5509,7 @@ export class Orchestrator {
                 const currentValue = metadata ? metadata[key] : undefined;
 
                 // Prepare update content
-                const updateContent: Record<string, any> = {};
+                const updateContent: MetaRecord = {};
 
                 const newModifiedDate = new Date().toISOString()
                 updateContent["modified"] = newModifiedDate
@@ -5652,7 +5603,7 @@ export class Orchestrator {
                 if (!selfLegendValue || selfLegendValue.locked !== true) {
                     // Add SelfLegend.legend value as legendColor
                     // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         legend: legendColor,
                         locked: false
@@ -5721,7 +5672,7 @@ export class Orchestrator {
                 if (!selfLegendValue || selfLegendValue.locked !== true) {
                     // Add SelfLegend.legend value as ""
                     // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         legend: "",
                         locked: false
@@ -5815,7 +5766,7 @@ export class Orchestrator {
                 if (!selfLegendValue ) {
                     // Add SelfLegend.legend value as next index color
                     // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         legend: nextColor,
                         locked: false
@@ -5839,7 +5790,7 @@ export class Orchestrator {
 
                     // Add SelfLegend.legend value as next index color
                     // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         legend: nextColor,
                         locked: false
@@ -5933,7 +5884,7 @@ export class Orchestrator {
                 if (!selfLegendValue ) {
                     // Add SelfLegend.legend value as next index color
                     // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         legend: nextColor,
                         locked: false
@@ -5957,7 +5908,7 @@ export class Orchestrator {
 
                     // Add SelfLegend.legend value as next index color
                     // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         legend: nextColor,
                         locked: false
@@ -6030,7 +5981,7 @@ export class Orchestrator {
                 if (!selfLegendValue || selfLegendValue.locked !== true) {
                     // Add SelfLegend.legend value as legendColor
                     // Add SelfLegend.locked value as true
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         legend: legendColor,
                         locked: true
@@ -6097,7 +6048,7 @@ export class Orchestrator {
                 const key = "SelfLegend";
                 
                 // Always set SelfLegend.legend value as legendColor and SelfLegend.locked value as false
-                const updateContent: Record<string, any> = {};
+                const updateContent: MetaRecord = {};
                 updateContent[key] = {
                     legend: legendColor,
                     locked: false
@@ -6200,11 +6151,7 @@ export class Orchestrator {
 
                     // Convert to array if needed
                     let statusArray: string[] = [];
-                    if (Array.isArray(value)) {
-                        statusArray = value;
-                    } else if (typeof value === 'string') {
-                        statusArray = [value];
-                    }
+                    statusArray = toStringList(value);
 
                     // Check each element in array
                     for (const element of statusArray) {
@@ -6289,11 +6236,7 @@ export class Orchestrator {
 
                     // Convert to array if needed
                     let statusArray: string[] = [];
-                    if (Array.isArray(value)) {
-                        statusArray = value;
-                    } else if (typeof value === 'string') {
-                        statusArray = [value];
-                    }
+                    statusArray = toStringList(value);
 
                     // Check each element in array
                     for (const element of statusArray) {
@@ -6366,11 +6309,7 @@ export class Orchestrator {
                     if (fileMetadata && fileMetadata[key]) {
                         let statusList: string[] = [];
                         
-                        if (Array.isArray(fileMetadata[key])) {
-                            statusList = fileMetadata[key];
-                        } else if (typeof fileMetadata[key] === 'string') {
-                            statusList = [fileMetadata[key]];
-                        }
+                        statusList = toStringList(fileMetadata[key]);
 
                         // Check if prefixed tag path exists in the array
                         for (const element of statusList) {
@@ -6626,7 +6565,7 @@ export class Orchestrator {
                     }
 
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     

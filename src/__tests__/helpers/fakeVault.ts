@@ -83,7 +83,8 @@ export function createFakeVault(notes: Record<string, FakeNote> = {}): FakeVault
 			getMarkdownFiles: () => [...files.values()].filter((f) => f.extension === "md"),
 			cachedRead: (file: TFile) => Promise.resolve(contents.get(file.path) ?? ""),
 			read: (file: TFile) => Promise.resolve(contents.get(file.path) ?? ""),
-			adapter: { getBasePath: () => basePath },
+			// Some plugin code reads `basePath`, some calls `getBasePath()`.
+			adapter: { basePath, getBasePath: () => basePath },
 		},
 		metadataCache: {
 			getFileCache: (file: TFile) => ({ frontmatter: frontmatter.get(file.path) }),

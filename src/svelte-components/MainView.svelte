@@ -878,7 +878,7 @@
 		window.removeEventListener("mouseup", handleDetailsResizeEnd);
 	});
 
-	function formatDate(dateString: string): string {
+	function formatDate(dateString: string | number | undefined): string {
 		if (!dateString) return "N/A";
 		const date = new Date(dateString);
 		return date
@@ -2121,7 +2121,7 @@
 															class="details-data-cell details-long-text"
 															role="cell"
 														>
-															{details?.filemetadata["description"]}
+															{details?.filemetadata?.["description"]}
 														</div>
 														<div
 															class="details-data-cell details-center-align"
@@ -2133,13 +2133,17 @@
 															class="details-data-cell details-center-align details-single-line"
 															role="cell"
 														>
-															{formatDate(details?.fileobsdata.ctime)}
+															{formatDate(
+																details?.fileobsdata?.ctime,
+															)}
 														</div>
 														<div
 															class="details-data-cell details-center-align details-single-line"
 															role="cell"
 														>
-															{formatDate(details?.fileobsdata.mtime)}
+															{formatDate(
+																details?.fileobsdata?.mtime,
+															)}
 														</div>
 														<div
 															class="details-data-cell details-long-text"
@@ -2524,7 +2528,7 @@
 															class="details-data-cell details-long-text"
 															role="cell"
 														>
-															{details?.filemetadata["description"]}
+															{details?.filemetadata?.["description"]}
 														</div>
 														<div
 															class="details-data-cell details-center-align"
@@ -2536,13 +2540,17 @@
 															class="details-data-cell details-center-align details-single-line"
 															role="cell"
 														>
-															{formatDate(details?.fileobsdata.ctime)}
+															{formatDate(
+																details?.fileobsdata?.ctime,
+															)}
 														</div>
 														<div
 															class="details-data-cell details-center-align details-single-line"
 															role="cell"
 														>
-															{formatDate(details?.fileobsdata.mtime)}
+															{formatDate(
+																details?.fileobsdata?.mtime,
+															)}
 														</div>
 														<div
 															class="details-data-cell details-long-text"

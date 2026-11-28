@@ -1,6 +1,7 @@
 import { TFile, App } from "obsidian";
 import type { IFileLeaf } from "./interfaces";
-import { getTags, type Frontmatter } from "./types/frontmatter";
+import { getTags, parseJsonRecord, type Frontmatter } from "./types/frontmatter";
+import type { FileMetadata } from "./types/metadata";
 
 /**
  * FileLeaf class - Represents individual files as leaf nodes in the tag tree
@@ -149,13 +150,13 @@ export class FileLeaf implements IFileLeaf {
 	 *
 	 * Used when: Displaying file properties, metadata-based operations, file analysis
 	 */
-	public async fileMetadata(): Promise<Record<string, any>> {
+	public async fileMetadata(): Promise<FileMetadata> {
 		try {
-			let metadataData: Record<string, any> = {};
+			let metadataData: FileMetadata = {};
 			await this.app.fileManager.processFrontMatter(this.file, (frontmatter: Frontmatter) => {
 				if (frontmatter) {
 					// Make a deep copy to ensure we don't accidentally hold references to Obsidian's internal object
-					metadataData = JSON.parse(JSON.stringify(frontmatter));
+					metadataData = parseJsonRecord(JSON.stringify(frontmatter));
 				}
 			});
 			return metadataData;

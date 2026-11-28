@@ -10,6 +10,7 @@ import type {
 } from "./interfaces";
 import { TagNode } from "./TagNode";
 import { FileLeaf } from "./FileLeaf";
+import type { MetaRecord } from "./types/frontmatter";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -469,7 +470,7 @@ export class TreeRoot implements ITreeRoot {
 			readMeta: () => ({ name: "", path: "" }),
 			renameNode: (newName: string) => false,
 			editPath: (newPath: string) => false,
-			updateMeta: (payload: Record<string, any>) => false,
+			updateMeta: (payload: MetaRecord) => false,
 
 			// Removes specific tag from rootTags
 			removeChildNode: (childTagName: string): boolean => {

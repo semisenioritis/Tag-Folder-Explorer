@@ -1,6 +1,15 @@
 import type { TreeRoot } from "./TreeRoot";
 import { App, TFile } from "obsidian";
 import type { ISerializedTagNode, ITagNode } from "./interfaces";
+import type { FileMetadata, FolderMetadata } from "./types/metadata";
+
+/** What the main view's details table shows for one file. */
+export interface FileDetails {
+	filemetadata: FileMetadata | undefined;
+	fileinitial: string | undefined;
+	fileobsdata: { ctime: number; mtime: number } | undefined;
+	filepathstring: string | undefined;
+}
 
 import { metadataReadAllFrontmatter } from "./fileEditor";
 
@@ -106,7 +115,22 @@ export class ModelInterface {
 		return node !== null;
 	}
 
-	async getDetailedViewData(parentfolder: string, type: string, path: string) {
+	/** Details shown in the main view's details table. */
+	async getDetailedViewData(
+		parentfolder: string,
+		type: "folder",
+		path: string,
+	): Promise<FolderMetadata | undefined>;
+	async getDetailedViewData(
+		parentfolder: string,
+		type: "file",
+		path: string,
+	): Promise<FileDetails | undefined>;
+	async getDetailedViewData(
+		parentfolder: string,
+		type: "folder" | "file",
+		path: string,
+	): Promise<FolderMetadata | FileDetails | undefined> {
 		if (type == "folder") {
 			const node = this.treeObj?.getNode(path);
 			let foldermetadata = node?.readMeta();
