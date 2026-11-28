@@ -1,4 +1,5 @@
 import { Editor, MarkdownView, Plugin, ItemView, WorkspaceLeaf } from "obsidian";
+import type { ViewStateResult } from "obsidian";
 
 import { TreeRoot } from "./TreeRoot";
 import { ControllerInterface } from "./controllerInterface";
@@ -7,6 +8,12 @@ import { Orchestrator } from "./orchestrator";
 import { EventListener } from "./eventlistener";
 import { shiftTagsFromBodyToMetadata } from "./fileEditor";
 import { initWorkspaceHelpers } from "./windows";
+import {
+	isNavState,
+	isTagExplorerApi,
+	type NavState,
+	type TagExplorerApi,
+} from "./types/navigation";
 
 /*
 
@@ -74,7 +81,7 @@ const VIEW_TYPE_TAG_EXPLORER = "tag-explorer-view";
 // }
 
 class TagExplorerView extends ItemView {
-	component: ReturnType<typeof TagExplorer> | undefined;
+	component: TagExplorerApi | undefined;
 	plugin: TagFolderPlugin;
 	private currentTreeVersion: number = 0;
 	// Stored state for persistence
@@ -101,7 +108,7 @@ class TagExplorerView extends ItemView {
 	 * Save the current view state for persistence
 	 */
 	getState() {
-		const navigationState = this.component?.getNavigationState?.() || {
+		const navigationState: NavState = this.component?.getNavigationState() ?? {
 			currentPath: "",
 			backPaths: [],
 			forwardPaths: [],
@@ -109,21 +116,22 @@ class TagExplorerView extends ItemView {
 
 		return {
 			...super.getState(),
-			currentPath: navigationState.currentPath || "",
-			backPaths: navigationState.backPaths || [],
-			forwardPaths: navigationState.forwardPaths || [],
+			currentPath: navigationState.currentPath,
+			backPaths: navigationState.backPaths,
+			forwardPaths: navigationState.forwardPaths,
 		};
 	}
 
 	/**
 	 * Restore the view state from saved data
 	 */
-	async setState(state: any, result: any): Promise<void> {
-		// Store the state to use when rendering
+	async setState(state: unknown, result: ViewStateResult): Promise<void> {
+		// Store the state to use when rendering. A saved state in the wrong shape is ignored.
+		const nav = isNavState(state) ? state : {};
 		this.savedState = {
-			currentPath: state.currentPath || "",
-			backPaths: state.backPaths || [],
-			forwardPaths: state.forwardPaths || [],
+			currentPath: nav.currentPath ?? "",
+			backPaths: nav.backPaths ?? [],
+			forwardPaths: nav.forwardPaths ?? [],
 		};
 
 		await super.setState(state, result);
@@ -192,8 +200,8 @@ class TagExplorerView extends ItemView {
 
 		if (this.component) {
 			// Update the Svelte component with new tree data and trigger node refresh
-			this.component.updateTreeData?.(treeData, version);
-			this.component.refreshCurrentNode?.();
+			this.component.updateTreeData(treeData, version);
+			this.component.refreshCurrentNode();
 		}
 	}
 
@@ -211,7 +219,7 @@ class TagExplorerView extends ItemView {
 		const version = this.plugin.getTreeVersion();
 		this.currentTreeVersion = version;
 
-		this.component = mount(TagExplorer, {
+		const mounted: unknown = mount(TagExplorer, {
 			target: this.contentEl,
 			props: {
 				settings: this.plugin.settings,
@@ -228,6 +236,12 @@ class TagExplorerView extends ItemView {
 				},
 			},
 		});
+		if (!isTagExplorerApi(mounted)) {
+			throw new Error(
+				"TagExplorer.svelte must export updateTreeData, refreshCurrentNode and getNavigationState",
+			);
+		}
+		this.component = mounted;
 
 		console.log("Tag Explorer mounted with version:", version);
 	}
