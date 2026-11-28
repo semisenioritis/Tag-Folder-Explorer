@@ -62,17 +62,25 @@ export function toStringList(value: unknown): string[] {
 }
 
 /**
- * Parses JSON text into an object. Returns `{}` when the text is not valid JSON or when the
+ * Parses JSON text into an object. Returns `null` when the text is not valid JSON or when the
  * root is not an object (an array, a number, a string, or null). Individual values are not
  * filtered, so unknown keys written by older versions are kept.
+ *
+ * Use this where a bad file must be left alone. Falling back to `{}` there would let a later
+ * write replace a file the user may have edited by hand.
  */
-export function parseJsonRecord(text: string): MetaRecord {
+export function tryParseJsonRecord(text: string): MetaRecord | null {
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(text);
 	} catch {
-		return {};
+		return null;
 	}
-	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
 	return parsed as MetaRecord;
+}
+
+/** Like `tryParseJsonRecord`, but gives `{}` instead of `null`. */
+export function parseJsonRecord(text: string): MetaRecord {
+	return tryParseJsonRecord(text) ?? {};
 }

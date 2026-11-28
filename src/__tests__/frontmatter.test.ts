@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { asList, getTags, parseJsonRecord, toStringList } from "../types/frontmatter";
-import type { FolderMetadata } from "../types/metadata";
+import {
+	asList,
+	getTags,
+	parseJsonRecord,
+	toStringList,
+	tryParseJsonRecord,
+} from "../types/frontmatter";
+import { parseFolderMetadata, type FolderMetadata } from "../types/metadata";
 
 describe("getTags", () => {
 	it("reads a list of tags", () => {
@@ -107,6 +113,35 @@ describe("FolderMetadata", () => {
 			Bookmarked: true,
 		};
 		expect(withAttributes.Pinned?.pinned).toBe(true);
+	});
+});
+
+describe("tryParseJsonRecord", () => {
+	it("parses an object", () => {
+		expect(tryParseJsonRecord('{"a":1}')).toEqual({ a: 1 });
+		expect(tryParseJsonRecord("{}")).toEqual({});
+	});
+
+	it("gives null, not {}, for invalid JSON and for a root that is not an object", () => {
+		expect(tryParseJsonRecord("{not json")).toBeNull();
+		expect(tryParseJsonRecord("")).toBeNull();
+		expect(tryParseJsonRecord("[1]")).toBeNull();
+		expect(tryParseJsonRecord("7")).toBeNull();
+		expect(tryParseJsonRecord("null")).toBeNull();
+	});
+});
+
+describe("parseFolderMetadata", () => {
+	it("parses a folder metadata file and keeps unknown keys", () => {
+		expect(parseFolderMetadata('{"path":"a","custom":[1]}')).toEqual({
+			path: "a",
+			custom: [1],
+		});
+	});
+
+	it("gives null for a damaged file", () => {
+		expect(parseFolderMetadata("{not json")).toBeNull();
+		expect(parseFolderMetadata("[]")).toBeNull();
 	});
 });
 

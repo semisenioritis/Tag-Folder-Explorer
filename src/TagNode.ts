@@ -3,6 +3,8 @@ import { FileSystemAdapter } from "obsidian";
 import { createHash } from "crypto";
 import type { ITagNode, IFileLeaf, ISerializedTagNode } from "./interfaces";
 import { FileLeaf } from "./FileLeaf";
+import type { MetaRecord } from "./types/frontmatter";
+import { parseFolderMetadata, type FolderMetadata } from "./types/metadata";
 import * as fs from "fs";
 import * as path from "path";
 import {
@@ -380,7 +382,7 @@ export class TagNode implements ITagNode {
 	 *
 	 * Used when: Reading tag properties, loading tag settings, metadata operations
 	 */
-	readMeta(): Record<string, any> {
+	readMeta(): FolderMetadata {
 		try {
 			const metadataPath = this.getMetadataFilePath();
 
@@ -393,9 +395,7 @@ export class TagNode implements ITagNode {
 			const fileContent = fs.readFileSync(metadataPath, "utf8");
 
 			// Parse JSON content
-			const metadata = JSON.parse(fileContent);
-
-			return metadata;
+			return parseFolderMetadata(fileContent) ?? {};
 		} catch (error) {
 			console.error("Error reading metadata file:", error);
 			return {};
@@ -491,10 +491,7 @@ export class TagNode implements ITagNode {
 	 *
 	 * Used when: Updating tag properties, modifying tag settings, metadata synchronization
 	 */
-	updateMeta(
-		payload: Record<string, any>,
-		operation: "add" | "replace" | "append" = "replace",
-	): boolean {
+	updateMeta(payload: MetaRecord, operation: "add" | "replace" | "append" = "replace"): boolean {
 		try {
 			const metadataPath = this.getMetadataFilePath();
 

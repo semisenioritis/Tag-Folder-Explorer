@@ -1,7 +1,20 @@
 import { App, TFile, normalizePath } from "obsidian";
 import * as path from "path";
 import * as fs from "fs";
-import { asList, getTags, type Frontmatter } from "./types/frontmatter";
+import {
+	asList,
+	getTags,
+	parseJsonRecord,
+	type Frontmatter,
+	type JsonValue,
+	type MetaRecord,
+} from "./types/frontmatter";
+import {
+	parseFolderMetadata,
+	type FileMetadata,
+	type FolderMetadata,
+	type FolderMetadataValue,
+} from "./types/metadata";
 
 /**
  * Create a new file at the specified path with automatic name conflict resolution
@@ -138,13 +151,13 @@ export async function renameFile(
  * @param file - TFile object to read from
  * @returns Object containing the frontmatter data
  */
-export async function readAllFileYaml(app: App, file: TFile): Promise<Record<string, any>> {
+export async function readAllFileYaml(app: App, file: TFile): Promise<FileMetadata> {
 	try {
-		let frontmatterData: Record<string, any> = {};
+		let frontmatterData: FileMetadata = {};
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			if (frontmatter) {
 				const { ...rest } = frontmatter;
-				frontmatterData = JSON.parse(JSON.stringify(rest));
+				frontmatterData = parseJsonRecord(JSON.stringify(rest));
 			}
 		});
 		return frontmatterData;
@@ -161,9 +174,13 @@ export async function readAllFileYaml(app: App, file: TFile): Promise<Record<str
  * @param key - The key to read from frontmatter
  * @returns The value of the specified key, or undefined if not found
  */
-export async function readSpecificYamlSection(app: App, file: TFile, key: string): Promise<any> {
+export async function readSpecificYamlSection(
+	app: App,
+	file: TFile,
+	key: string,
+): Promise<unknown> {
 	try {
-		let value: any = undefined;
+		let value: unknown = undefined;
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			if (frontmatter && Object.hasOwn(frontmatter, key)) {
 				value = frontmatter[key];
@@ -1057,7 +1074,7 @@ export function checkIfTagIsValid(tag: string): boolean {
  * @param value - The metadata value to type-check
  * @returns The Obsidian metadata type: 'multitext', 'date', 'datetime', 'number', 'checkbox', or 'text'
  */
-function getObsidianMetadataType(value: any): string {
+function getObsidianMetadataType(value: unknown): string {
 	// Check for multitext (array of strings)
 	if (Array.isArray(value)) {
 		if (value.every((item) => typeof item === "string")) {
@@ -1316,7 +1333,7 @@ export function metadataRenameFile(app: App, tagPath: string, newTagPath: string
  * @param tagPath - The nested tag path (used to compute the actual filename)
  * @returns JSON object containing all metadata, or null if file doesn't exist or error occurs
  */
-export function metadataReadAllFrontmatter(app: App, tagPath: string): any | null {
+export function metadataReadAllFrontmatter(app: App, tagPath: string): FolderMetadata | null {
 	try {
 		// Validate the tag path
 		if (!checkIfTagIsValid(tagPath)) return null;
@@ -1333,8 +1350,12 @@ export function metadataReadAllFrontmatter(app: App, tagPath: string): any | nul
 		// Read the file content
 		const fileContent = fs.readFileSync(computedFilename, "utf-8");
 
-		// Parse and return the JSON object
-		const jsonData = JSON.parse(fileContent);
+		// Parse and return the JSON object. A damaged file reads as null, as an invalid JSON
+		// file always did, so callers leave it alone instead of overwriting it.
+		const jsonData = parseFolderMetadata(fileContent);
+		if (!jsonData) {
+			console.error("Metadata file is not a JSON object:", computedFilename);
+		}
 		return jsonData;
 	} catch (error) {
 		console.error("Error reading metadata frontmatter:", error);
@@ -1353,7 +1374,7 @@ export function metadataReadSpecificProperty(
 	app: App,
 	tagPath: string,
 	frontmatterName: string,
-): any | undefined {
+): FolderMetadataValue | undefined {
 	try {
 		// Validate the tag path
 		if (!checkIfTagIsValid(tagPath)) return undefined;
@@ -1450,11 +1471,7 @@ export function metadataRemoveSpecificProperty(
  * @param jsonObject - Object containing new properties to add
  * @returns Boolean indicating if the operation was successful
  */
-export function metadataAddNewProperty(
-	app: App,
-	tagPath: string,
-	jsonObject: Record<string, any>,
-): boolean {
+export function metadataAddNewProperty(app: App, tagPath: string, jsonObject: MetaRecord): boolean {
 	try {
 		// Validate the tag path
 		if (!checkIfTagIsValid(tagPath)) return false;
@@ -1496,7 +1513,7 @@ export function metadataAddNewProperty(
 export function metadataReplaceExistingProperty(
 	app: App,
 	tagPath: string,
-	jsonObject: Record<string, any>,
+	jsonObject: MetaRecord,
 ): boolean {
 	try {
 		// Validate the tag path
@@ -1539,7 +1556,7 @@ export function metadataReplaceExistingProperty(
 export function metadataAppendToProperty(
 	app: App,
 	tagPath: string,
-	jsonObject: Record<string, any>,
+	jsonObject: MetaRecord,
 ): boolean {
 	try {
 		// Validate the tag path
@@ -1557,21 +1574,19 @@ export function metadataAppendToProperty(
 		const updatedData = { ...existingData };
 		for (const key in jsonObject) {
 			if (key in existingData) {
+				const current = existingData[key] as JsonValue;
+				const incoming = jsonObject[key] as JsonValue;
 				// Key exists - append if it's an array, otherwise replace
-				if (Array.isArray(existingData[key])) {
+				if (Array.isArray(current)) {
 					// Append to existing array
-					if (Array.isArray(jsonObject[key])) {
-						updatedData[key] = [...existingData[key], ...jsonObject[key]];
-					} else {
-						updatedData[key] = [...existingData[key], jsonObject[key]];
-					}
+					updatedData[key] = Array.isArray(incoming)
+						? [...current, ...incoming]
+						: [...current, incoming];
 				} else {
 					// Not an array - convert to array and append
-					if (Array.isArray(jsonObject[key])) {
-						updatedData[key] = [existingData[key], ...jsonObject[key]];
-					} else {
-						updatedData[key] = [existingData[key], jsonObject[key]];
-					}
+					updatedData[key] = Array.isArray(incoming)
+						? [current, ...incoming]
+						: [current, incoming];
 				}
 			} else {
 				// Key doesn't exist - create new field
