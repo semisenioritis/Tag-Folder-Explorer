@@ -953,11 +953,12 @@ export async function appendMetadataSection(
 					const newValue = content[key];
 
 					if (Array.isArray(existingValue)) {
+						const existingList: unknown[] = existingValue;
 						// If existing is array, append new value(s)
 						if (Array.isArray(newValue)) {
-							frontmatter[key] = [...existingValue, ...newValue];
+							frontmatter[key] = [...existingList, ...newValue];
 						} else {
-							frontmatter[key] = [...existingValue, newValue];
+							frontmatter[key] = [...existingList, newValue];
 						}
 					} else {
 						// If existing is not array, convert to array with both values
