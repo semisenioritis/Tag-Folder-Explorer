@@ -25,6 +25,8 @@ export interface FakeVault {
 	/** Live frontmatter per path. Tests may change it to simulate edits. */
 	frontmatter: Map<string, Record<string, unknown>>;
 	files: Map<string, TFile>;
+	/** The temp directory used as the vault base path. */
+	basePath: string;
 	/** Removes the temp directory used as the vault base path. */
 	dispose(): void;
 }
@@ -105,6 +107,7 @@ export function createFakeVault(notes: Record<string, FakeNote> = {}): FakeVault
 		root,
 		frontmatter,
 		files,
+		basePath,
 		dispose: () => rmSync(basePath, { recursive: true, force: true }),
 	};
 }

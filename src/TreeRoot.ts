@@ -7,6 +7,8 @@ import type {
 	IFileLeaf,
 	ISerializedTagNode,
 	SerializedTreeData,
+	TagNodeData,
+	FileData,
 } from "./interfaces";
 import { TagNode } from "./TagNode";
 import { FileLeaf } from "./FileLeaf";
@@ -15,6 +17,11 @@ import * as fs from "fs";
 import * as path from "path";
 
 import type { TagFolderPluginSettings } from "./settings";
+
+/** Comparator for sorting anything with a `name` ascending (`true`) or descending (`false`). */
+function byName(sortFlag: boolean): (a: { name: string }, b: { name: string }) => number {
+	return (a, b) => (sortFlag ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name));
+}
 /**
  * TreeRoot class - represents the root of the tag tree
  *
@@ -1176,12 +1183,12 @@ export class TreeRoot implements ITreeRoot {
 	 * @returns unknown - JSON representation of the tree
 	 */
 	private serializeTree(sortFlag: boolean = true): SerializedTreeData {
-		const emptyTagNodes: any[] = [];
+		const emptyTagNodes: TagNodeData[] = [];
 
-		const allTagNodeFoldersSet: Set<any> = new Set();
-		const allFiles: Map<string, any> = new Map();
+		const allTagNodeFoldersSet: Set<TagNodeData> = new Set();
+		const allFiles: Map<string, FileData> = new Map();
 
-		const serializeNode = (node: ITagNode): any => {
+		const serializeNode = (node: ITagNode): TagNodeData => {
 			const serializedChildren = Object.values(node.getChildren()).map(serializeNode);
 
 			// Calculate total file count: direct files + all files in descendant tags
@@ -1195,9 +1202,7 @@ export class TreeRoot implements ITreeRoot {
 			const serializedNode = {
 				name: node.getName(),
 				path: node.getPath(),
-				children: serializedChildren.sort((a, b) =>
-					sortFlag ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),
-				),
+				children: serializedChildren.sort(byName(sortFlag)),
 				parentPath: node.getParent()?.getPath() ?? "",
 				files: Array.from(node.getFiles())
 					.map((file) => {
@@ -1208,9 +1213,7 @@ export class TreeRoot implements ITreeRoot {
 						allFiles.set(f.path, f);
 						return f;
 					})
-					.sort((a, b) =>
-						sortFlag ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),
-					),
+					.sort(byName(sortFlag)),
 				totalFileCount: totalFileCount,
 			};
 
@@ -1223,11 +1226,7 @@ export class TreeRoot implements ITreeRoot {
 			return serializedNode;
 		};
 		return {
-			rootTags: Array.from(this.rootTags)
-				.map(serializeNode)
-				.sort((a, b) =>
-					sortFlag ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),
-				),
+			rootTags: Array.from(this.rootTags).map(serializeNode).sort(byName(sortFlag)),
 			untaggedFiles: Array.from(this.untaggedFiles)
 				.map((file) => {
 					const f = {
@@ -1238,18 +1237,10 @@ export class TreeRoot implements ITreeRoot {
 					allFiles.set(f.path, f);
 					return f;
 				})
-				.sort((a, b) =>
-					sortFlag ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),
-				),
-			emptyTagNodes: emptyTagNodes.sort((a, b) =>
-				sortFlag ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),
-			),
-			allTagNodeFolders: Array.from(allTagNodeFoldersSet).sort((a, b) =>
-				sortFlag ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),
-			),
-			allFiles: Array.from(allFiles.values()).sort((a, b) =>
-				sortFlag ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),
-			),
+				.sort(byName(sortFlag)),
+			emptyTagNodes: emptyTagNodes.sort(byName(sortFlag)),
+			allTagNodeFolders: Array.from(allTagNodeFoldersSet).sort(byName(sortFlag)),
+			allFiles: Array.from(allFiles.values()).sort(byName(sortFlag)),
 		};
 	}
 }
