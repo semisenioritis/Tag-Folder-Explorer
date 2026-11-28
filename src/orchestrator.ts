@@ -4,6 +4,7 @@ import { FileLeaf } from "./FileLeaf";
 import * as fileEditor from "./fileEditor";
 import type { ITagNode, IFileLeaf } from "./interfaces";
 import { toStringList, type Frontmatter, type MetaRecord } from "./types/frontmatter";
+import type { Result } from "./types/result";
 
 import TagFolderPlugin from "./main";
 
@@ -61,7 +62,7 @@ export class Orchestrator {
      */
     async writeToRollbackRegister(
         jsonObject: MetaRecord
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             const filePath = ".obsidian/plugins/Tag-Folder-Explorer/rollback-register.ndjson";
             
@@ -406,7 +407,7 @@ export class Orchestrator {
         fileName: string = "Untitled",
         owner: boolean = true
 
-    ): Promise<{ success: boolean; file?: TFile; error?: any }> {
+    ): Promise<Result<{ file?: TFile }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
 
@@ -532,7 +533,7 @@ export class Orchestrator {
         folderTagPath: string,
         folderName: string = "Untitled",
         owner: boolean = true
-    ): Promise<{ success: boolean; nodePath?: string; error?: any }> {
+    ): Promise<Result<{ nodePath?: string }>> {
         try {
 
             if ((!this.getInconsistencyFlag() && owner) || !owner){
@@ -631,7 +632,7 @@ export class Orchestrator {
         newFileName: string = "Untitled",
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; newPath?: string; error?: any }> {
+    ): Promise<Result<{ newPath?: string }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -714,7 +715,7 @@ export class Orchestrator {
         folderTagPath: string,
         newTagName: string = "Untitled",
         owner: boolean = true
-    ): Promise<{ success: boolean; newPath?: string; error?: any }> {
+    ): Promise<Result<{ newPath?: string }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -946,7 +947,7 @@ export class Orchestrator {
         folderTagPath: string,
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -1081,7 +1082,7 @@ export class Orchestrator {
     async removeFolderFromFolder(
         childFolderPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> { 
+    ): Promise<Result> { 
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -1285,7 +1286,7 @@ export class Orchestrator {
         fileName: string,
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -1387,7 +1388,7 @@ export class Orchestrator {
         destinationFolderTagPath: string,
         mainFolderTagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; newPath?: string; error?: any }> {
+    ): Promise<Result<{ newPath?: string }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -1727,7 +1728,7 @@ export class Orchestrator {
         destinationFolderTagPath: string,
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -1896,7 +1897,7 @@ export class Orchestrator {
         destinationFolderTagPath: string,
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2007,7 +2008,7 @@ export class Orchestrator {
         folderTagPath: string,
         jsonObject: MetaRecord,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2066,7 +2067,7 @@ export class Orchestrator {
         folderTagPath: string,
         jsonObject: MetaRecord,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2129,7 +2130,7 @@ export class Orchestrator {
         folderTagPath: string,
         jsonObject: MetaRecord,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2192,7 +2193,7 @@ export class Orchestrator {
         filePath: string,
         jsonObject: MetaRecord,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2264,7 +2265,7 @@ export class Orchestrator {
     async duplicateFolder(
         folderTagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; newPath?: string; error?: any }> {
+    ): Promise<Result<{ newPath?: string }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2602,7 +2603,7 @@ export class Orchestrator {
         mainFolderTagPath: string,
         destinationFolderTagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; newPath?: string; error?: any }> {
+    ): Promise<Result<{ newPath?: string }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2964,7 +2965,7 @@ export class Orchestrator {
         listOfTagPaths: string[],
         parentTagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             // Construct payload object
             const payload = {
@@ -3021,7 +3022,7 @@ export class Orchestrator {
         listOfTagPaths: string[],
         parentTagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             // Construct payload object
             const payload = {
@@ -3077,12 +3078,7 @@ export class Orchestrator {
         destinationTagPath: string,
         blind: boolean = false, 
         owner:boolean = true
-    ): Promise<{ 
-        success: boolean; 
-        invalidFiles?: string[]; 
-        invalidFolders?: string[]; 
-        error?: any 
-    }> {
+    ): Promise<Result<{ invalidFiles?: string[]; invalidFolders?: string[] }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -3144,6 +3140,7 @@ export class Orchestrator {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { 
                             success: false, 
+                            error: "Some items to paste no longer exist", 
                             invalidFiles, 
                             invalidFolders 
                         };
@@ -3257,7 +3254,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -3360,7 +3357,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -3480,7 +3477,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -3654,7 +3651,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -3826,7 +3823,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -3929,7 +3926,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4031,7 +4028,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4125,7 +4122,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4224,7 +4221,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4280,7 +4277,7 @@ export class Orchestrator {
                 })
 
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: successStatus, error: successStatusReason };
+                return successStatus ? { success: true } : { success: false, error: successStatusReason };
             }else {
                 return { success: false, error: "Inconsistency flag is true" }
             }
@@ -4306,7 +4303,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4402,7 +4399,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4500,7 +4497,7 @@ export class Orchestrator {
     async addPinnedToFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4615,7 +4612,7 @@ export class Orchestrator {
     async removePinnedFromFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4736,7 +4733,7 @@ export class Orchestrator {
     async cyclePinnedOfFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4857,7 +4854,7 @@ export class Orchestrator {
     async addPinnedLockToFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4976,7 +4973,7 @@ export class Orchestrator {
     async removePinnedLockFromFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5073,7 +5070,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5159,7 +5156,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5252,7 +5249,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5299,7 +5296,7 @@ export class Orchestrator {
                 })
 
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: successStatus, error: successStatusReason };
+                return successStatus ? { success: true } : { success: false, error: successStatusReason };
             }else {
                 return { success: false, error: "Inconsistency flag is true" }
             }
@@ -5323,7 +5320,7 @@ export class Orchestrator {
     async addBookmarkToFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5405,7 +5402,7 @@ export class Orchestrator {
     async removeBookmarkFromFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5489,7 +5486,7 @@ export class Orchestrator {
     async cycleBookmarkOfFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5580,7 +5577,7 @@ export class Orchestrator {
         legendColor: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5649,7 +5646,7 @@ export class Orchestrator {
     async removeLegendFromFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5718,7 +5715,7 @@ export class Orchestrator {
     async cycleLegendForFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5842,7 +5839,7 @@ export class Orchestrator {
         newColor: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5958,7 +5955,7 @@ export class Orchestrator {
         legendColor: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -6029,7 +6026,7 @@ export class Orchestrator {
         legendColor: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -6520,7 +6517,7 @@ export class Orchestrator {
         tagPath: string,
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -6621,7 +6618,7 @@ export class Orchestrator {
         path: string, 
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 let cleanPath = path.replace(/\/+$/, ""); 
                 let parts = cleanPath.split("/");
@@ -6699,7 +6696,7 @@ export class Orchestrator {
         type: 'folder' | 'file',  
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 if(type == "file"){
                     const modal = new InputModal(this.app, {
@@ -6812,7 +6809,7 @@ export class Orchestrator {
         path: string,
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 if(type == "file"){
                     const modal = new ConfirmationModal(this.app, {
@@ -6887,7 +6884,7 @@ export class Orchestrator {
         path: string, 
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 let cleanPath = path.replace(/\/+$/, ""); 
                 let parts = cleanPath.split("/");
@@ -6976,7 +6973,7 @@ export class Orchestrator {
         path: string, 
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 let cleanPath = path.replace(/\/+$/, ""); 
                 let parts = cleanPath.split("/");
@@ -7067,7 +7064,7 @@ export class Orchestrator {
         path: string, 
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 let cleanPath = path.replace(/\/+$/, ""); 
                 let parts = cleanPath.split("/");
