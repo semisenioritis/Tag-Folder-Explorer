@@ -12,6 +12,7 @@ import type {
 } from "./interfaces";
 import { TagNode } from "./TagNode";
 import { FileLeaf } from "./FileLeaf";
+import { getVaultBasePath } from "./utils/obsidianShims";
 import type { MetaRecord } from "./types/frontmatter";
 import * as fs from "fs";
 import * as path from "path";
@@ -450,6 +451,8 @@ export class TreeRoot implements ITreeRoot {
 			getName: () => "",
 			getPath: () => "",
 			getParent: () => null,
+			// The root node has no parent, so there is nothing to set
+			setParent: () => {},
 
 			// Returns the rootTags as a Record
 			getChildren: (): Record<string, ITagNode> => {
@@ -1028,7 +1031,7 @@ export class TreeRoot implements ITreeRoot {
 	private populateEmptyTagFoldersFromMetadata(): void {
 		try {
 			// Get the vault's base path
-			const vaultPath = (this.app.vault.adapter as FileSystemAdapter).getBasePath() || "";
+			const vaultPath = getVaultBasePath(this.app);
 			const metaFolderPath = path.join(vaultPath, ".TagNodeMeta");
 
 			// Check if .TagNodeMeta folder exists

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { App, TFile, TFolder } from "obsidian";
+import { App, FileSystemAdapter, TFile, TFolder } from "obsidian";
 
 /**
  * A fake vault for unit tests. Describe the files as a plain object, keyed by vault path:
@@ -78,6 +78,11 @@ export function createFakeVault(notes: Record<string, FakeNote> = {}): FakeVault
 		contents.set(path, note.content ?? "");
 	}
 
+	// An instance of the mock FileSystemAdapter, because the plugin checks with `instanceof`
+	// before asking for the base path.
+	const adapter = new FileSystemAdapter();
+	adapter.getBasePath = () => basePath;
+
 	const app = {
 		vault: {
 			getRoot: () => root,
@@ -85,8 +90,7 @@ export function createFakeVault(notes: Record<string, FakeNote> = {}): FakeVault
 			getMarkdownFiles: () => [...files.values()].filter((f) => f.extension === "md"),
 			cachedRead: (file: TFile) => Promise.resolve(contents.get(file.path) ?? ""),
 			read: (file: TFile) => Promise.resolve(contents.get(file.path) ?? ""),
-			// Some plugin code reads `basePath`, some calls `getBasePath()`.
-			adapter: { basePath, getBasePath: () => basePath },
+			adapter,
 		},
 		metadataCache: {
 			getFileCache: (file: TFile) => ({ frontmatter: frontmatter.get(file.path) }),
