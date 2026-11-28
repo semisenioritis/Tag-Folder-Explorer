@@ -5,6 +5,7 @@ import * as fileEditor from "./fileEditor";
 import type { ITagNode, IFileLeaf } from "./interfaces";
 import { toStringList, type Frontmatter, type MetaRecord } from "./types/frontmatter";
 import type { Result } from "./types/result";
+import { isFileExplorerView } from "./utils/obsidianShims";
 
 import TagFolderPlugin from "./main";
 
@@ -1668,7 +1669,7 @@ export class Orchestrator {
 
                     // Update parent-child relationships
                     // In main-tagnode: replace parent property with destination-tagnode
-                    (mainTagNode as any).parent = destinationTagNode;
+                    mainTagNode.setParent(destinationTagNode);
                     
                     // In source-tagnode: remove main-tagnode from children property
                     if (sourceTagNode === this.treeRoot.getNode("")) {
@@ -7177,9 +7178,14 @@ export class Orchestrator {
 
 
 
-        const explorer = leaves[0].view as any;
+        const explorer = leaves[0].view;
         
         leaves[0].setEphemeralState({ focus: true });
+
+        if (!isFileExplorerView(explorer)) {
+            console.warn('The file explorer cannot reveal files in this version of Obsidian');
+            return;
+        }
 
         await explorer.revealInFolder(tFile);
 

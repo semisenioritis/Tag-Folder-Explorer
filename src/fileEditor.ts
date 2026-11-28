@@ -1,6 +1,7 @@
 import { App, TFile, normalizePath } from "obsidian";
 import * as path from "path";
 import * as fs from "fs";
+import { getPropertyTypes, getVaultBasePath } from "./utils/obsidianShims";
 import {
 	asList,
 	getTags,
@@ -845,14 +846,13 @@ export async function deleteSpecificYaml(app: App, file: TFile, key: string): Pr
 export async function addNewMetadataSection(
 	app: App,
 	file: TFile,
-	content: Record<string, any>,
+	content: MetaRecord,
 ): Promise<boolean> {
 	try {
 		// Process frontmatter to add new keys
 
 		// Retrive the fields and their types
-		// @ts-ignore
-		const properties = app.metadataTypeManager?.properties;
+		const properties = getPropertyTypes(app);
 
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			// Iterate through each key in the content object
@@ -868,7 +868,8 @@ export async function addNewMetadataSection(
 						let keyType = getObsidianMetadataType(key);
 						// calculate my content type
 						// if key exists then extract widget else return null
-						let actualType = properties[key].widget ? properties[key].widget : "text";
+						const widget = properties[key]?.widget;
+						let actualType = widget ? widget : "text";
 
 						// check if they match
 						// if they do match
@@ -902,13 +903,10 @@ export async function addNewMetadataSection(
 export async function replaceMetadataSection(
 	app: App,
 	file: TFile,
-	content: Record<string, any>,
+	content: MetaRecord,
 ): Promise<boolean> {
 	try {
 		// Process frontmatter to update/add keys
-
-		// @ts-ignore
-		const properties = app.metadataTypeManager?.properties;
 
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			// Iterate through each key in the content object
@@ -942,7 +940,7 @@ export async function replaceMetadataSection(
 export async function appendMetadataSection(
 	app: App,
 	file: TFile,
-	content: Record<string, any>,
+	content: MetaRecord,
 ): Promise<boolean> {
 	try {
 		// Process frontmatter to append/add keys
@@ -1184,7 +1182,7 @@ export function metadataRecomputeName(app: App, tagPath: string): string {
 	}
 
 	// Get the vault's base path from the app
-	const vaultPath = (app.vault.adapter as any).basePath || "";
+	const vaultPath = getVaultBasePath(app);
 
 	// Normalize the tag path by removing leading '#' if present
 	const normalizedPath = tagPath.startsWith("#") ? tagPath.slice(1) : tagPath;

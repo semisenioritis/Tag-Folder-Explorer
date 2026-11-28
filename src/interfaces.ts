@@ -263,6 +263,13 @@ export interface ITagNode {
 	getParent(): ITagNode | null;
 
 	/**
+	 * Sets the parent of this node. The caller keeps the old and new parent's children in step.
+	 *
+	 * @param parent - The new parent, or null for a root node
+	 */
+	setParent(parent: ITagNode | null): void;
+
+	/**
 	 * Gets all children of the node object and returns them
 	 *
 	 * @returns Record<string, ITagNode> - Dictionary of all child TagNode objects

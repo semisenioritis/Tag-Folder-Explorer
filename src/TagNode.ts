@@ -3,6 +3,7 @@ import { FileSystemAdapter } from "obsidian";
 import { createHash } from "crypto";
 import type { ITagNode, IFileLeaf, ISerializedTagNode } from "./interfaces";
 import { FileLeaf } from "./FileLeaf";
+import { getVaultBasePath } from "./utils/obsidianShims";
 import type { MetaRecord } from "./types/frontmatter";
 import { parseFolderMetadata, type FolderMetadata } from "./types/metadata";
 import * as fs from "fs";
@@ -297,6 +298,14 @@ export class TagNode implements ITagNode {
 	}
 
 	/**
+	 * Sets the parent of this node. The caller is responsible for the matching change to the old
+	 * and the new parent's children.
+	 */
+	setParent(parent: ITagNode | null): void {
+		this.parent = parent;
+	}
+
+	/**
 	 * Gets all children of the node object and returns them
 	 *
 	 * @returns Record<string, ITagNode> - Dictionary of all child TagNode objects
@@ -359,7 +368,7 @@ export class TagNode implements ITagNode {
 	 */
 	private getMetadataFilePath(): string {
 		// Get the vault's base path from the app
-		const vaultPath = (this.app.vault.adapter as any).getBasePath() || "";
+		const vaultPath = getVaultBasePath(this.app);
 
 		function hashPath(path: string) {
 			return createHash("sha256").update(path).digest("hex");
@@ -608,7 +617,7 @@ export class TagNode implements ITagNode {
 			}
 
 			// Get vault path
-			const vaultPath = (this.app.vault.adapter as FileSystemAdapter).getBasePath() || "";
+			const vaultPath = getVaultBasePath(this.app);
 
 			// Create .trash folder if it doesn't exist
 			const trashPath = path.join(vaultPath, ".trash");

@@ -1,17 +1,25 @@
 import { App, TFile, WorkspaceLeaf } from "obsidian";
 
-const app = (window as any).app as App;
+let currentApp: App | null = null;
 
-// above is okish, but just to be type safe:
-// here is a better solution with a custom interface
+/**
+ * Gives these helpers the `App` they work on. The plugin calls this once when it loads. The
+ * helpers are imported straight into the Svelte components, so they cannot take `app` as a
+ * parameter yet. B7 replaces this with an `app` passed through the view context.
+ */
+export function initWorkspaceHelpers(app: App): void {
+	currentApp = app;
+}
 
-// interface ObsidianWindow extends Window {
-//     app: App;
-// }
-//
-// const app = (window as ObsidianWindow).app;
+function getApp(): App {
+	if (!currentApp) {
+		throw new Error("Workspace helpers used before the plugin loaded");
+	}
+	return currentApp;
+}
 
 export async function openFileInNewTab(pathToFile: string) {
+	const app = getApp();
 	// Get the file from the vault using the path
 	const file = app.vault.getAbstractFileByPath(pathToFile);
 
@@ -26,6 +34,7 @@ export async function openFileInNewTab(pathToFile: string) {
 const VIEW_TYPE_TAG_EXPLORER = "tag-explorer-view";
 
 export async function openTagExplorerInNewTab(tagPath: string) {
+	const app = getApp();
 	const normalizedPath = (tagPath ?? "")
 		.trim()
 		.replace(/^#/, "")
@@ -44,6 +53,7 @@ export async function openTagExplorerInNewTab(tagPath: string) {
 }
 
 export async function openRaindropInSidebar(raindropUrl: string) {
+	const app = getApp();
 	const rightSplit = app.workspace.rightSplit;
 	if (rightSplit && rightSplit.collapsed) {
 		await rightSplit.expand();

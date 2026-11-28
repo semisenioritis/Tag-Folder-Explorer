@@ -6,6 +6,7 @@ import { ModelInterface } from "./modelInterface";
 import { Orchestrator } from "./orchestrator";
 import { EventListener } from "./eventlistener";
 import { shiftTagsFromBodyToMetadata } from "./fileEditor";
+import { initWorkspaceHelpers } from "./windows";
 
 /*
 
@@ -269,6 +270,7 @@ export default class TagFolderPlugin extends Plugin {
 	private activeViews: Set<TagExplorerView> = new Set();
 
 	async onload() {
+		initWorkspaceHelpers(this.app);
 		await this.loadSettings();
 		this.applyObsMetadataVisibility();
 
