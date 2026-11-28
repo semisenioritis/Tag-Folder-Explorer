@@ -7,6 +7,7 @@
 	import MetadataView from "./MetadataView.svelte";
 
 	import type { TagFolderPluginSettings } from "../settings";
+	import type { NavState } from "../types/navigation";
 
 	// import {getVaultName, doesTagPathExist} from '../modelInterface'
 	import type { ControllerInterface } from "../controllerInterface";
@@ -117,7 +118,7 @@
 	/**
 	 * Get the current navigation state for persistence
 	 */
-	export function getNavigationState() {
+	export function getNavigationState(): NavState {
 		return {
 			currentPath,
 			backPaths: [...backPaths],
