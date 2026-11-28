@@ -1,4 +1,6 @@
 import { TFile } from "obsidian";
+import type { MetaRecord } from "./types/frontmatter";
+import type { Result } from "./types/result";
 import { Orchestrator } from "./orchestrator";
 
 /**
@@ -30,7 +32,7 @@ export class ControllerInterface {
 	async createFileInTagFolder(
 		folderTagPath: string,
 		fileName: string = "Untitled",
-	): Promise<{ success: boolean; file?: TFile; error?: any }> {
+	): Promise<Result<{ file?: TFile }>> {
 		return await this.orchestrator.createFileInTagFolder(folderTagPath, fileName);
 	}
 
@@ -43,10 +45,7 @@ export class ControllerInterface {
 	 * @param filePath - The current file path
 	 * @returns Promise with success status, new path, and error if failed
 	 */
-	async renameFile(
-		newFileName: string,
-		filePath: string,
-	): Promise<{ success: boolean; newPath?: string; error?: any }> {
+	async renameFile(newFileName: string, filePath: string): Promise<Result<{ newPath?: string }>> {
 		return await this.orchestrator.renameFile(newFileName, filePath);
 	}
 
@@ -58,10 +57,7 @@ export class ControllerInterface {
 	 * @param filePath - The file path
 	 * @returns Promise with success status and error if failed
 	 */
-	async removeFileFromFolder(
-		folderTagPath: string,
-		filePath: string,
-	): Promise<{ success: boolean; error?: any }> {
+	async removeFileFromFolder(folderTagPath: string, filePath: string): Promise<Result> {
 		return await this.orchestrator.removeFileFromFolder(folderTagPath, filePath);
 	}
 
@@ -77,7 +73,7 @@ export class ControllerInterface {
 		folderTagPath: string,
 		fileName: string,
 		filePath: string,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.hardDeleteFile(folderTagPath, fileName, filePath);
 	}
 
@@ -94,7 +90,7 @@ export class ControllerInterface {
 		sourceFolderTagPath: string,
 		destinationFolderTagPath: string,
 		filePath: string,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.moveFileToFolder(
 			sourceFolderTagPath,
 			destinationFolderTagPath,
@@ -114,7 +110,7 @@ export class ControllerInterface {
 		sourceFolderTagPath: string,
 		destinationFolderTagPath: string,
 		filePath: string,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.copyFileToFolder(
 			sourceFolderTagPath,
 			destinationFolderTagPath,
@@ -134,7 +130,7 @@ export class ControllerInterface {
 	async createFolderInFolder(
 		folderTagPath: string,
 		folderName: string = "Untitled",
-	): Promise<{ success: boolean; nodePath?: string; error?: any }> {
+	): Promise<Result<{ nodePath?: string }>> {
 		return await this.orchestrator.createFolderInFolder(folderTagPath, folderName);
 	}
 
@@ -148,7 +144,7 @@ export class ControllerInterface {
 	async renameFolder(
 		folderTagPath: string,
 		newTagName: string,
-	): Promise<{ success: boolean; newPath?: string; error?: any }> {
+	): Promise<Result<{ newPath?: string }>> {
 		return await this.orchestrator.renameFolder(folderTagPath, newTagName);
 	}
 
@@ -158,9 +154,7 @@ export class ControllerInterface {
 	 * @param childFolderPath - The tag path of the child folder to remove
 	 * @returns Promise with success status and error if failed
 	 */
-	async removeFolderFromFolder(
-		childFolderPath: string,
-	): Promise<{ success: boolean; error?: any }> {
+	async removeFolderFromFolder(childFolderPath: string): Promise<Result> {
 		return await this.orchestrator.removeFolderFromFolder(childFolderPath);
 	}
 
@@ -176,7 +170,7 @@ export class ControllerInterface {
 		sourceFolderTagPath: string,
 		destinationFolderTagPath: string,
 		mainFolderTagPath: string,
-	): Promise<{ success: boolean; newPath?: string; error?: any }> {
+	): Promise<Result<{ newPath?: string }>> {
 		return await this.orchestrator.moveFolderToFolder(
 			sourceFolderTagPath,
 			destinationFolderTagPath,
@@ -192,10 +186,7 @@ export class ControllerInterface {
 	 * @param jsonObject - JSON object containing the description property
 	 * @returns Promise with success status and error if failed
 	 */
-	async updateFolderDescription(
-		folderTagPath: string,
-		jsonObject: Record<string, any>,
-	): Promise<{ success: boolean; error?: any }> {
+	async updateFolderDescription(folderTagPath: string, jsonObject: MetaRecord): Promise<Result> {
 		return await this.orchestrator.updateFolderDescription(folderTagPath, jsonObject);
 	}
 
@@ -208,8 +199,8 @@ export class ControllerInterface {
 	 */
 	async updateFolderRaindropioLink(
 		folderTagPath: string,
-		jsonObject: Record<string, any>,
-	): Promise<{ success: boolean; error?: any }> {
+		jsonObject: MetaRecord,
+	): Promise<Result> {
 		return await this.orchestrator.updateFolderRaindropioLink(folderTagPath, jsonObject);
 	}
 
@@ -220,10 +211,7 @@ export class ControllerInterface {
 	 * @param jsonObject - JSON object containing the legend property
 	 * @returns Promise with success status and error if failed
 	 */
-	async updateFolderLegend(
-		folderTagPath: string,
-		jsonObject: Record<string, any>,
-	): Promise<{ success: boolean; error?: any }> {
+	async updateFolderLegend(folderTagPath: string, jsonObject: MetaRecord): Promise<Result> {
 		return await this.orchestrator.updateFolderLegend(folderTagPath, jsonObject);
 	}
 
@@ -238,8 +226,8 @@ export class ControllerInterface {
 	async updateFileDescription(
 		folderTagPath: string,
 		filePath: string,
-		jsonObject: Record<string, any>,
-	): Promise<{ success: boolean; error?: any }> {
+		jsonObject: MetaRecord,
+	): Promise<Result> {
 		return await this.orchestrator.updateFileDescription(folderTagPath, filePath, jsonObject);
 	}
 
@@ -249,9 +237,7 @@ export class ControllerInterface {
 	 * @param folderTagPath - The tag path of the folder to duplicate
 	 * @returns Promise with success status, new path, and error if failed
 	 */
-	async duplicateFolder(
-		folderTagPath: string,
-	): Promise<{ success: boolean; newPath?: string; error?: any }> {
+	async duplicateFolder(folderTagPath: string): Promise<Result<{ newPath?: string }>> {
 		return await this.orchestrator.duplicateFolder(folderTagPath);
 	}
 
@@ -265,7 +251,7 @@ export class ControllerInterface {
 	async recreateFolder(
 		mainFolderTagPath: string,
 		destinationFolderTagPath: string,
-	): Promise<{ success: boolean; newPath?: string; error?: any }> {
+	): Promise<Result<{ newPath?: string }>> {
 		return await this.orchestrator.recreateFolder(mainFolderTagPath, destinationFolderTagPath);
 	}
 
@@ -281,7 +267,7 @@ export class ControllerInterface {
 		listOfFilePaths: string[],
 		listOfTagPaths: string[],
 		parentTagPath: string,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.copyFilesAndFolders(
 			listOfFilePaths,
 			listOfTagPaths,
@@ -301,7 +287,7 @@ export class ControllerInterface {
 		listOfFilePaths: string[],
 		listOfTagPaths: string[],
 		parentTagPath: string,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.cutFilesAndFolders(
 			listOfFilePaths,
 			listOfTagPaths,
@@ -319,12 +305,7 @@ export class ControllerInterface {
 	async pasteFilesAndFolders(
 		destinationTagPath: string,
 		blind: boolean = false,
-	): Promise<{
-		success: boolean;
-		invalidFiles?: string[];
-		invalidFolders?: string[];
-		error?: any;
-	}> {
+	): Promise<Result<{ invalidFiles?: string[]; invalidFolders?: string[] }>> {
 		return await this.orchestrator.pasteFilesAndFolders(destinationTagPath, blind);
 	}
 
@@ -342,7 +323,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.addLegendToFile(legendColor, filePath, tagPath, owner);
 	}
 
@@ -360,7 +341,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.removeLegendFromFile(legendColor, filePath, tagPath, owner);
 	}
 
@@ -377,7 +358,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.cycleLegendOfFile(filePath, tagPath, owner);
 	}
 
@@ -395,7 +376,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.addLegendLockToFile(legendColor, filePath, tagPath, owner);
 	}
 
@@ -413,7 +394,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.removeLegendLockFromFile(
 			legendColor,
 			filePath,
@@ -434,7 +415,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.addPinnedToFile(filePath, tagPath, owner);
 	}
 
@@ -450,7 +431,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.removePinnedFromFile(filePath, tagPath, owner);
 	}
 
@@ -466,7 +447,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.cyclePinnedOfFile(filePath, tagPath, owner);
 	}
 
@@ -482,7 +463,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.addPinnedLockToFile(filePath, tagPath, owner);
 	}
 
@@ -498,7 +479,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.removePinnedLockFromFile(filePath, tagPath, owner);
 	}
 
@@ -509,10 +490,7 @@ export class ControllerInterface {
 	 * @param owner - Whether this is an owner operation (default true)
 	 * @returns Promise with success status and error if failed
 	 */
-	async addPinnedToFolder(
-		tagPath: string,
-		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	async addPinnedToFolder(tagPath: string, owner: boolean = true): Promise<Result> {
 		return await this.orchestrator.addPinnedToFolder(tagPath, owner);
 	}
 
@@ -523,10 +501,7 @@ export class ControllerInterface {
 	 * @param owner - Whether this is an owner operation (default true)
 	 * @returns Promise with success status and error if failed
 	 */
-	async removePinnedFromFolder(
-		tagPath: string,
-		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	async removePinnedFromFolder(tagPath: string, owner: boolean = true): Promise<Result> {
 		return await this.orchestrator.removePinnedFromFolder(tagPath, owner);
 	}
 
@@ -537,10 +512,7 @@ export class ControllerInterface {
 	 * @param owner - Whether this is an owner operation (default true)
 	 * @returns Promise with success status and error if failed
 	 */
-	async cyclePinnedOfFolder(
-		tagPath: string,
-		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	async cyclePinnedOfFolder(tagPath: string, owner: boolean = true): Promise<Result> {
 		return await this.orchestrator.cyclePinnedOfFolder(tagPath, owner);
 	}
 
@@ -551,10 +523,7 @@ export class ControllerInterface {
 	 * @param owner - Whether this is an owner operation (default true)
 	 * @returns Promise with success status and error if failed
 	 */
-	async addPinnedLockToFolder(
-		tagPath: string,
-		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	async addPinnedLockToFolder(tagPath: string, owner: boolean = true): Promise<Result> {
 		return await this.orchestrator.addPinnedLockToFolder(tagPath, owner);
 	}
 
@@ -565,10 +534,7 @@ export class ControllerInterface {
 	 * @param owner - Whether this is an owner operation (default true)
 	 * @returns Promise with success status and error if failed
 	 */
-	async removePinnedLockFromFolder(
-		tagPath: string,
-		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	async removePinnedLockFromFolder(tagPath: string, owner: boolean = true): Promise<Result> {
 		return await this.orchestrator.removePinnedLockFromFolder(tagPath, owner);
 	}
 
@@ -584,7 +550,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.addBookmarkToFile(filePath, tagPath, owner);
 	}
 
@@ -600,7 +566,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.removeBookmarkFromFile(filePath, tagPath, owner);
 	}
 
@@ -616,7 +582,7 @@ export class ControllerInterface {
 		filePath: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.cycleBookmarkOfFile(filePath, tagPath, owner);
 	}
 
@@ -627,10 +593,7 @@ export class ControllerInterface {
 	 * @param owner - Whether this is an owner operation (default true)
 	 * @returns Promise with success status and error if failed
 	 */
-	async addBookmarkToFolder(
-		tagPath: string,
-		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	async addBookmarkToFolder(tagPath: string, owner: boolean = true): Promise<Result> {
 		return await this.orchestrator.addBookmarkToFolder(tagPath, owner);
 	}
 
@@ -641,10 +604,7 @@ export class ControllerInterface {
 	 * @param owner - Whether this is an owner operation (default true)
 	 * @returns Promise with success status and error if failed
 	 */
-	async removeBookmarkFromFolder(
-		tagPath: string,
-		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	async removeBookmarkFromFolder(tagPath: string, owner: boolean = true): Promise<Result> {
 		return await this.orchestrator.removeBookmarkFromFolder(tagPath, owner);
 	}
 
@@ -655,10 +615,7 @@ export class ControllerInterface {
 	 * @param owner - Whether this is an owner operation (default true)
 	 * @returns Promise with success status and error if failed
 	 */
-	async cycleBookmarkOfFolder(
-		tagPath: string,
-		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	async cycleBookmarkOfFolder(tagPath: string, owner: boolean = true): Promise<Result> {
 		return await this.orchestrator.cycleBookmarkOfFolder(tagPath, owner);
 	}
 
@@ -674,7 +631,7 @@ export class ControllerInterface {
 		legendColor: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.addLegendToFolder(legendColor, tagPath, owner);
 	}
 
@@ -685,10 +642,7 @@ export class ControllerInterface {
 	 * @param owner - Whether this is an owner operation (default true)
 	 * @returns Promise with success status and error if failed
 	 */
-	async removeLegendFromFolder(
-		tagPath: string,
-		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	async removeLegendFromFolder(tagPath: string, owner: boolean = true): Promise<Result> {
 		return await this.orchestrator.removeLegendFromFolder(tagPath, owner);
 	}
 
@@ -700,10 +654,7 @@ export class ControllerInterface {
 	 * @param owner - Whether this is an owner operation (default true)
 	 * @returns Promise with success status and error if failed
 	 */
-	async cycleLegendForFolder(
-		tagPath: string,
-		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	async cycleLegendForFolder(tagPath: string, owner: boolean = true): Promise<Result> {
 		console.log("attempting to call orchestrator");
 		return await this.orchestrator.cycleLegendForFolder(tagPath, owner);
 	}
@@ -720,7 +671,7 @@ export class ControllerInterface {
 		legendColor: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.addLegendLockToFolder(legendColor, tagPath, owner);
 	}
 
@@ -736,7 +687,7 @@ export class ControllerInterface {
 		legendColor: string,
 		tagPath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.removeLegendLockFromFolder(legendColor, tagPath, owner);
 	}
 
@@ -823,10 +774,7 @@ export class ControllerInterface {
 	 * @param filePath - The file path used to retrieve the FileLeaf
 	 * @returns Object with success status and error if failed
 	 */
-	async addFileToTagpath(
-		tagPath: string,
-		filePath: string,
-	): Promise<{ success: boolean; error?: any }> {
+	async addFileToTagpath(tagPath: string, filePath: string): Promise<Result> {
 		return await this.orchestrator.addFileToTagpath(tagPath, filePath);
 	}
 
@@ -842,7 +790,7 @@ export class ControllerInterface {
 		path: string,
 		parentpath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.triggerRenameModal(type, path, parentpath);
 	}
 
@@ -857,7 +805,7 @@ export class ControllerInterface {
 		type: "folder" | "file",
 		parentpath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.triggerNewFileOrFolderModal(type, parentpath);
 	}
 
@@ -873,7 +821,7 @@ export class ControllerInterface {
 		path: string,
 		parentpath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.triggerDeleteModal(type, path, parentpath);
 	}
 
@@ -890,7 +838,7 @@ export class ControllerInterface {
 		path: string,
 		parentpath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.triggerMoveModal(type, path, parentpath);
 	}
 
@@ -907,7 +855,7 @@ export class ControllerInterface {
 		path: string,
 		parentpath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.triggerCopyModal(type, path, parentpath);
 	}
 
@@ -924,7 +872,7 @@ export class ControllerInterface {
 		path: string,
 		parentpath: string,
 		owner: boolean = true,
-	): Promise<{ success: boolean; error?: any }> {
+	): Promise<Result> {
 		return await this.orchestrator.triggerLegendModal(type, path, parentpath);
 	}
 
