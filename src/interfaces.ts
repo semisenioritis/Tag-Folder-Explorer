@@ -705,7 +705,8 @@ export interface frontendFile {
 export interface FileData {
 	name: string;
 	path: string;
-	tagpath: string;
+	/** Only set on untagged files, where it is the empty string. */
+	tagpath?: string;
 }
 
 export interface TagNodeData {
