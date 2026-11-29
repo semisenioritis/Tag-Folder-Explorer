@@ -56,7 +56,7 @@ export async function openRaindropInSidebar(raindropUrl: string) {
 	const app = getApp();
 	const rightSplit = app.workspace.rightSplit;
 	if (rightSplit && rightSplit.collapsed) {
-		await rightSplit.expand();
+		rightSplit.expand();
 	}
 
 	const leaves = app.workspace.getLeavesOfType("webviewer");

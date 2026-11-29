@@ -8,7 +8,7 @@ import type { Result } from "./types/result";
 import { parseClipboardPayload, type ClipboardPayload } from "./types/clipboard";
 import { isFileExplorerView } from "./utils/obsidianShims";
 
-import TagFolderPlugin from "./main";
+import type TagFolderPlugin from "./main";
 
 import { inconsistencyFlag } from './store';
 
@@ -359,9 +359,7 @@ export class Orchestrator {
             //         set inconsistency flag all over the function  
 
             let currFileLeaf = this.treeRoot.fileLeafRetriever(file.path)
-            if (!currFileLeaf){
-
-            }else{
+            if (currFileLeaf){
                 const oldTagPaths = this.treeRoot.getAllInstancesOfFile(currFileLeaf.getName(), currFileLeaf.getPath());
 
                 if (oldTagPaths.length === 1 && oldTagPaths[0] === ""){
@@ -1460,7 +1458,7 @@ export class Orchestrator {
 
                 // Before physical file edit BFS traversal - Clean up folder metadata
                 // Read legend status of folder
-                const folderLegendStatus = await this.readLegendStatusOfFolder(mainFolderTagPath, false);
+                const folderLegendStatus = this.readLegendStatusOfFolder(mainFolderTagPath, false);
                 if (folderLegendStatus.legend) {
                     if (folderLegendStatus.locked) {
                         // Unlock it using removeLegendLockFromFolder
@@ -1474,7 +1472,7 @@ export class Orchestrator {
                 }
 
                 // Read pinned status of folder
-                const folderPinnedStatus = await this.readPinnedStatusOfFolder(mainFolderTagPath, false);
+                const folderPinnedStatus = this.readPinnedStatusOfFolder(mainFolderTagPath, false);
                 if (folderPinnedStatus.pinned) {
                     // Unlock it using removePinnedLockFromFolder
                     await this.removePinnedLockFromFolder(mainFolderTagPath, false);
@@ -2532,7 +2530,7 @@ export class Orchestrator {
 
                 // Clean up metadata for the new folder (only for the root)
                 // Remove folder from legend
-                const folderLegendStatus = await this.readLegendStatusOfFolder(newFolderTagPath, false);
+                const folderLegendStatus = this.readLegendStatusOfFolder(newFolderTagPath, false);
                 if (folderLegendStatus.legend) {
                     if (folderLegendStatus.locked) {
                         // Unlock it and remove legend
@@ -2545,7 +2543,7 @@ export class Orchestrator {
                 }
 
                 // Remove folder from pinned
-                const folderPinnedStatus = await this.readPinnedStatusOfFolder(newFolderTagPath, false);
+                const folderPinnedStatus = this.readPinnedStatusOfFolder(newFolderTagPath, false);
                 if (folderPinnedStatus.pinned) {
                     if (folderPinnedStatus.locked) {
                         // Unlock it and remove pinned
@@ -2558,7 +2556,7 @@ export class Orchestrator {
                 }
 
                 // Remove folder from bookmark
-                const folderBookmarkedStatus = await this.readBookmarkStatusOfFolder(newFolderTagPath, false);
+                const folderBookmarkedStatus = this.readBookmarkStatusOfFolder(newFolderTagPath, false);
                 if (folderBookmarkedStatus.bookmarked) {
                     // Make it false
                     await this.removeBookmarkFromFolder(newFolderTagPath, false);
@@ -2898,7 +2896,7 @@ export class Orchestrator {
 
                 // Clean up metadata for the new folder (only for the root)
                 // Remove folder from legend
-                const folderLegendStatus = await this.readLegendStatusOfFolder(newFolderTagPath, false);
+                const folderLegendStatus = this.readLegendStatusOfFolder(newFolderTagPath, false);
                 if (folderLegendStatus.legend) {
                     if (folderLegendStatus.locked) {
                         // Unlock it and remove legend
@@ -2911,7 +2909,7 @@ export class Orchestrator {
                 }
 
                 // Remove folder from pinned
-                const folderPinnedStatus = await this.readPinnedStatusOfFolder(newFolderTagPath, false);
+                const folderPinnedStatus = this.readPinnedStatusOfFolder(newFolderTagPath, false);
                 if (folderPinnedStatus.pinned) {
                     if (folderPinnedStatus.locked) {
                         // Unlock it and remove pinned
@@ -2924,7 +2922,7 @@ export class Orchestrator {
                 }
 
                 // Remove folder from bookmark
-                const folderBookmarkedStatus = await this.readBookmarkStatusOfFolder(newFolderTagPath, false);
+                const folderBookmarkedStatus = this.readBookmarkStatusOfFolder(newFolderTagPath, false);
                 if (folderBookmarkedStatus.bookmarked) {
                     // Make it false
                     await this.removeBookmarkFromFolder(newFolderTagPath, false);
@@ -3535,8 +3533,7 @@ export class Orchestrator {
                         if (!value) continue;
 
                         // Convert to array if needed
-                        let statusArray: string[] = [];
-                        statusArray = toStringList(value);
+                        const statusArray: string[] = toStringList(value);
 
                         // Check each element in array
                         for (const element of statusArray) {
@@ -3570,7 +3567,7 @@ export class Orchestrator {
                     const currkey = `🏷-Legend-${currColor}`;
                     const nextkey = `🏷-Legend-${nextColor}`;
 
-                    let nextKeyListHolder: string[] = []
+                    let nextKeyListHolder: string[];
                     // If legend color is ""
                     if (currColor === "") {
                         // Just add next index color
@@ -3585,7 +3582,7 @@ export class Orchestrator {
                         if (lockStatus == "notlocked"){
                             
                             // remove tag from my key
-                            let currKeyListHolder: string[]  = []
+                            let currKeyListHolder: string[];
 
                             currKeyListHolder = toStringList(frontmatter[currkey]);
 
@@ -3709,8 +3706,7 @@ export class Orchestrator {
                         if (!value) continue;
 
                         // Convert to array if needed
-                        let statusArray: string[] = [];
-                        statusArray = toStringList(value);
+                        const statusArray: string[] = toStringList(value);
 
                         // Check each element in array
                         for (const element of statusArray) {
@@ -3741,7 +3737,7 @@ export class Orchestrator {
                     const currkey = `🏷-Legend-${currColor}`;
                     const nextkey = `🏷-Legend-${newColor}`;
 
-                    let nextKeyListHolder = []
+                    let nextKeyListHolder: string[];
                     // If legend color is ""
                     if (currColor === "") {
                         // Just add next index color
@@ -3756,7 +3752,7 @@ export class Orchestrator {
                         if (lockStatus == "notlocked"){
                             
                             // remove tag from my key
-                            let currKeyListHolder: string[]  = []
+                            let currKeyListHolder: string[];
 
                             currKeyListHolder = toStringList(frontmatter[currkey]);
 
@@ -6788,7 +6784,7 @@ export class Orchestrator {
     toSafeFileName(name: string) {
     return name
         // Remove forbidden characters: [] # ^ | \ / : ?
-        .replace(/[\[\]#^|\\\/:\?]/g, '')
+        .replace(/[[\]#^|\\/:?]/g, '')
         // Optional: trim whitespace from start/end
         .trim();
     }

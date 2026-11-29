@@ -1,6 +1,7 @@
 import { App, TFile, normalizePath } from "obsidian";
 import * as path from "path";
 import * as fs from "fs";
+import { createHash } from "crypto";
 import { getPropertyTypes, getVaultBasePath } from "./utils/obsidianShims";
 import {
 	asList,
@@ -33,7 +34,7 @@ export async function createNewFile(
 		const extension = ".md";
 		// Build the full path
 		const folderPath = path ? `${path}/` : "";
-		fileName = fileName.replace(/[\[\]#^|\\\/:\?]/g, "").trim();
+		fileName = fileName.replace(/[[\]#^|\\/:?]/g, "").trim();
 
 		// Find a unique file name
 		let finalName = fileName + extension;
@@ -118,7 +119,7 @@ export async function renameFile(
 	try {
 		const extension = file.extension;
 		const folderPath = file.parent ? `${file.parent.path}` : "";
-		newName = newName.replace(/[\[\]#^|\\\/:\?]/g, "").trim();
+		newName = newName.replace(/[[\]#^|\\/:?]/g, "").trim();
 
 		// Find a unique file name
 		let finalName = `${newName}.${extension}`;
@@ -1038,7 +1039,7 @@ export function checkIfTagIsValid(tag: string): boolean {
 
 		// Check for invalid characters (spaces, special characters except / - _)
 		// Valid characters: letters, numbers, underscore, hyphen, forward slash
-		const validPattern = /^[a-zA-Z0-9_\-\/]+$/;
+		const validPattern = /^[a-zA-Z0-9_/-]+$/;
 		if (!validPattern.test(normalizedTag)) {
 			return false;
 		}
@@ -1188,10 +1189,8 @@ export function metadataRecomputeName(app: App, tagPath: string): string {
 	// Normalize the tag path by removing leading '#' if present
 	const normalizedPath = tagPath.startsWith("#") ? tagPath.slice(1) : tagPath;
 
-	const crypto = require("crypto");
-
 	function hashPath(path: string) {
-		return crypto.createHash("sha256").update(path).digest("hex");
+		return createHash("sha256").update(path).digest("hex");
 	}
 
 	const filename = `${hashPath(normalizedPath)}.json`;

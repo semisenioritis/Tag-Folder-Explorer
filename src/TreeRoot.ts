@@ -619,8 +619,7 @@ export class TreeRoot implements ITreeRoot {
 		}
 
 		// Find the root tag
-		let currentNode: ITagNode | null = null;
-		currentNode = this.getRootTagByName(tagSegments[0]);
+		let currentNode: ITagNode | null = this.getRootTagByName(tagSegments[0]);
 
 		if (!currentNode) {
 			return null;
@@ -762,8 +761,7 @@ export class TreeRoot implements ITreeRoot {
 		}
 
 		// Navigate to the parent node
-		let parentNode: ITagNode | null = null;
-		parentNode = this.getRootTagByName(tagSegments[0]);
+		let parentNode: ITagNode | null = this.getRootTagByName(tagSegments[0]);
 
 		if (!parentNode) {
 			return null; // Root not found
@@ -959,8 +957,7 @@ export class TreeRoot implements ITreeRoot {
 
 			if (i === 0) {
 				// First segment - check if it exists in root tags
-				let rootTag = null;
-				rootTag = this.getRootTagByName(segmentName);
+				let rootTag = this.getRootTagByName(segmentName);
 
 				if (!rootTag) {
 					// Create new root tag
@@ -1141,8 +1138,7 @@ export class TreeRoot implements ITreeRoot {
 
 			if (i === 0) {
 				// First segment - check if it exists in root tags
-				let rootTag: ITagNode | null = null;
-				rootTag = this.getRootTagByName(segmentName);
+				let rootTag: ITagNode | null = this.getRootTagByName(segmentName);
 
 				if (!rootTag) {
 					// Create new root tag

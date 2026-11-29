@@ -1,5 +1,5 @@
 import { App, Plugin, TAbstractFile, TFile, TFolder } from "obsidian";
-import { Orchestrator } from "./orchestrator";
+import type { Orchestrator } from "./orchestrator";
 
 export class EventListener {
 	private app: App;

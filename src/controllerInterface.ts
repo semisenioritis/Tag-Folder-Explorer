@@ -1,7 +1,7 @@
 import { TFile } from "obsidian";
 import type { MetaRecord } from "./types/frontmatter";
 import type { Result } from "./types/result";
-import { Orchestrator } from "./orchestrator";
+import type { Orchestrator } from "./orchestrator";
 
 /**
  * ControllerInterface - Safe wrapper around Orchestrator functions for frontend access
