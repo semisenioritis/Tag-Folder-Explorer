@@ -15,6 +15,7 @@ Content, from the owner (points 3 and 13):
 - Hook: `Journal` interface in the orchestrator (B1-03), no-op for now.
 
 ## `docs/lock-design.md`
+Already created during A2-01 (decision D-17). A6-06 only reviews and extends it.
 
 Content, from the owner:
 

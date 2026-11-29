@@ -120,4 +120,4 @@ The owner explained why certain decisions were made. Each point below states the
 
 **Owner:** "Locking was intended so that if certain files are pinned or have a legend in a folder, then they should not be unpinned or have their legend data changed. Keep it for now, and we will refine it later."
 
-**Plan:** The existing lock behavior (legend and pinned cycling blocked when the 🔒 entry exists) stays untouched. A `docs/lock-design.md` records the intent for the later refinement. The unused lock-related variables in move, duplicate, and recreate are tracked as an open item (see the decisions log, D-17).
+**Plan:** The existing lock behavior (legend and pinned cycling blocked when the lock entry exists) stays untouched. A `docs/lock-design.md` records the intent for the later refinement. **Decided (D-17):** the lock-related code in move, duplicate, recreate, and remove-folder is a backend feature whose UI is not built yet. It stays in the code exactly as it is, including the currently unused variables. It is not deleted, renamed, or refactored away in Phase A or Phase B.

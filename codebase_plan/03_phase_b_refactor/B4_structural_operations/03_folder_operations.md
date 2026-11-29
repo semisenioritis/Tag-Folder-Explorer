@@ -24,7 +24,7 @@ Move the tag-folder operations into `operations/folderOps.ts` (and `folderCopyOp
 - Metadata file name is `sha256(tagPath)`, so **renaming or moving a folder changes the file name for the folder and every descendant**. The old code handles this by creating new metadata for the new path and removing (trashing) the old. Keep that behavior; test with nested folders.
 - `modified` timestamp refresh on metadata writes.
 - Duplicate and recreate are long mostly because of breadth-first traversal (`currentLevelNodes`, `nextLevelNodes`) with repeated reads; factor the traversal into one `walkSubtree(root, visit)` helper and the metadata copy into `copyFolderMetadata(from, to)`.
-- Unused variables in these methods (`prefixedOldTagPath`, `lockedOldTagPath` at 1549 to 1550, 2342 to 2343, 2694 to 2695): per D-17 they are deleted here only if the owner has decided; otherwise the lock check is added deliberately.
+- Unused variables in these methods (`prefixedOldTagPath`, `lockedOldTagPath` at 1549 to 1550, 2342 to 2343, 2694 to 2695): kept by owner decision D-17 and carried into the new modules unchanged (backend lock feature, UI to come). Do not delete them.
 - `await` on synchronous readers (A2-02) is already removed.
 - Return shapes: `newPath`, `nodePath`.
 
