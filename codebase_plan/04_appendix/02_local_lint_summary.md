@@ -80,3 +80,4 @@ Totals include the 30 `svelte/*` findings from `eslint-plugin-svelte` (added in 
 | A2-05 | 73 | 43 | `no-console` 45 to 0 |
 | A3-01 | 69 | 39 | `no-floating-promises` 10 to 6 (the 4 sync-handler sites) |
 | A3-02 | 66 | 36 | `no-floating-promises` 6 to 3 (the 3 `unmount()` sites) |
+| A3-03 | 63 | 33 | `no-floating-promises` 3 to 0 (all 10 fixed across A3-01 to A3-03) |

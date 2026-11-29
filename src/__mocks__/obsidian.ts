@@ -31,7 +31,14 @@ export class FileSystemAdapter {
 export class App {}
 
 export class Notice {
-	constructor(public message: string) {}
+	/** Every message shown since the last `Notice.reset()`. Tests read this. */
+	static shown: string[] = [];
+	static reset(): void {
+		Notice.shown = [];
+	}
+	constructor(public message: string) {
+		Notice.shown.push(message);
+	}
 }
 
 export class Modal {}
@@ -52,7 +59,34 @@ export class ItemView {
 	}
 	registerEvent(_ref: unknown): void {}
 }
-export class Plugin {}
+/** Records what the plugin registers, so tests can call the commands and the ribbon callback. */
+export class Plugin {
+	app: unknown;
+	commands: Array<{ id: string; name: string; callback?: () => unknown }> = [];
+	ribbon: Array<{ icon: string; title: string; callback: () => unknown }> = [];
+	data: unknown = null;
+	constructor(app?: unknown) {
+		this.app = app;
+	}
+	addCommand(command: { id: string; name: string; callback?: () => unknown }): unknown {
+		this.commands.push(command);
+		return command;
+	}
+	addRibbonIcon(icon: string, title: string, callback: () => unknown): unknown {
+		this.ribbon.push({ icon, title, callback });
+		return {};
+	}
+	registerView(): void {}
+	addSettingTab(): void {}
+	registerEvent(): void {}
+	loadData(): Promise<unknown> {
+		return Promise.resolve(this.data);
+	}
+	saveData(data: unknown): Promise<void> {
+		this.data = data;
+		return Promise.resolve();
+	}
+}
 
 export class PluginSettingTab {}
 

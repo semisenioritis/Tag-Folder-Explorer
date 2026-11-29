@@ -122,7 +122,14 @@ Rules for every task (Requirement 19.10 to 19.12):
     - `{ outro: false }` is not needed because Svelte 5 plays no outro unless `outro: true` is passed
     - _Requirements: 4.3_
 
-  - [ ] 4.3 Handle errors in commands and `activateTagExplorerView` (A3-03)
+  - [x] 4.3 Handle errors in commands and `activateTagExplorerView` (A3-03)
+    - Executed: pull-tags command shows "Open a note first." with no active file, and "Could not move tags into properties." on a `false` result or a thrown error; success shows nothing
+    - Executed: command and ribbon call `openTagExplorer()` (`void`, `try/catch`), which shows "Could not open the tag explorer." on failure; `activateTagExplorerView` awaits `revealLeaf`
+    - Executed: `initializeTreeSafely()` wraps tree building on both startup paths (layout ready and the `resolved` listener): one Notice "Tag folder explorer could not build the tag tree.", services reset to null, no rejection
+    - Messages are plain `new Notice(...)` for now; task 4.5 (A3-05) moves them into `utils/notify.ts`
+    - Not done by design: `checkCallback` for the pull-tags command; it stays open together with D-30
+    - Tests: `src/__tests__/pluginCommands.test.ts` (9 of 12 fail on the old code); the `obsidian` test mock gained a recording `Plugin` and a `Notice` that remembers messages
+    - Lint: `no-floating-promises` is now 0 (all 10 fixed across A3-01 to A3-03); total 63 to 33 findings
     - _Requirements: 4.1, 4.4_
 
   - [ ] 4.4 Make modals accept async callbacks (A3-04)
