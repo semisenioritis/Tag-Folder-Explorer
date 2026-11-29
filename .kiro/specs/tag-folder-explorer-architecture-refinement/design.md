@@ -109,9 +109,9 @@ Phase A keeps the current structure. Each sub-phase records the lint count befor
 
 | Group | Design approach |
 |---|---|
-| A0 | ESLint 10 flat config with `eslint-plugin-obsidianmd` and type-aware rules; Prettier with tabs; Vitest with `obsidian` alias mock; remove `.eslintrc`, `.eslintignore`, `builtin-modules`, unused packages; stop tracking `dist/` copies and `mainold.ts.txt`; keep rollback samples under `docs/` |
+| A0 | ESLint 10 flat config with `eslint-plugin-obsidianmd` and type-aware rules; Prettier with tabs; Vitest with `obsidian` alias mock; remove `.eslintrc`, `.eslintignore`, `builtin-modules`, unused packages; stop tracking `dist/` copies and `mainold.ts.txt`; keep rollback samples under `docs/`; `tsconfig.json` enables `strict` and keeps `noUnusedLocals` off (D-17) until the lock refinement |
 | A1 | Create `src/types/` (`frontmatter.ts`, `folderMetadata.ts`, `result.ts`, `clipboard.ts`, `nav.ts`, `obsidianShims.ts`, view models). Type `processFrontMatter` callbacks, parse JSON through `parseFolderMetadata(unknown): FolderMetadata`, return `Result<T>` everywhere. Prefer guards and `unknown` narrowing to `as` |
-| A2 | Mechanical edits: unused imports and variables (lock variables stay while D-17 is open), escapes, `activeDocument`, `activeWindow`, `createEl`, `app.vault.configDir`, sentence-case labels with unchanged IDs, delete rollback and test handlers, one copy of hash, path and sanitiser helpers, `logger` utility, `import type` |
+| A2 | Mechanical edits: unused imports and variables (D-17 lock-related code stays unchanged as documented lint exceptions), escapes, `activeDocument`, `activeWindow`, `createEl`, `app.vault.configDir`, sentence-case labels with unchanged IDs, delete rollback and test handlers, one copy of hash, path and sanitiser helpers, `logger` utility, `import type` |
 | A3 | Await or handle every promise; synchronizer completes tree update before broadcast; await unmount before mount; modals take async callbacks; `Notice` on failure; modal stay-open or close policy from task A3-05 |
 | A7 | Vitest suites for tree build, sync, table-driven attribute logic, helpers, golden files in `src/__tests__/golden/`, `FolderMetadata` round-trip, and `docs/manual-test-checklist.md` executed once |
 | A4 | `trashFile`; `noteEditor` read via `vault.read` plus `parseYaml`; cache-first initial build; readiness gate on metadata cache; per-note burst coalescing; payload guard; window-scoped listeners; focus existing leaf; trimmed exclusion lines; settings recompute; delete body-tag functions; D-30 and D-34 defaults |
@@ -259,7 +259,7 @@ export interface AttributeService {
 
 Files: `attributeService.ts` (dispatch, guards), `attributeFile.ts` (string-list logic with `🏠/<tagPath>` and `🔒/ <tagPath>`), `attributeFolder.ts` (JSON logic), `attributeDescriptors.ts` (data). Total at most about 600 lines, each at most about 300 (Req 13.7). The 🏠 and 🔒 strings are built in one function (Req 13.5).
 
-Shared flow: resolve target, read state inside the same `processFrontMatter` callback that writes (file) or from the store cache (folder), apply the op to a copy, write, record to the journal, update snapshot, emit. The physical edit precedes the virtual edit (Req 13.8). A 🔒 entry blocks cycling for legend and pinned (D-27). Lock and unlock overwrite `SelfLegend` without reading the old value, as today (D-35); `docs/lock-design.md` records this.
+Shared flow: resolve target, read state inside the same `processFrontMatter` callback that writes (file) or from the store cache (folder), apply the op to a copy, write, record to the journal, update snapshot, emit. The physical edit precedes the virtual edit (Req 13.8). A 🔒 entry blocks cycling for legend and pinned (D-27). Lock and unlock overwrite `SelfLegend` without reading the old value, as today (D-35). The unused `metadata` read in the lock methods is preserved (D-17). `docs/lock-design.md` records both quirks, and A6-06 reviews and extends that file.
 
 ### Operation modules
 
@@ -270,7 +270,7 @@ Shared flow: resolve target, read state inside the same `processFrontMatter` cal
 | `clipboardOps` | copy, cut, paste; paste validates with `isClipboardPayload` |
 | `tagTreeOps` | shared tree helpers |
 
-If a physical edit fails, the function returns `fail(...)` and leaves the tree unchanged (Req 14.10). Lock checks in move, duplicate and recreate stay unenforced while D-17 is open.
+If a physical edit fails, the function returns `fail(...)` and leaves the tree unchanged (Req 14.10). Lock checks in move, duplicate and recreate stay unenforced; the D-17 lock-related variables (`sourceTagNode`, `fileName`, `currLegendColor` and the lock strings) are carried into the new modules unchanged. They are a backend feature for a later UI (see `docs/lock-design.md`).
 
 ### UiApi
 

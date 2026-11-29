@@ -25,7 +25,7 @@ Move the file-level operations into `operations/fileOps.ts` with tests.
 - The three-phase order: if the physical edit fails, return `fail(...)` and leave the tree unchanged.
 - Tag path handling: `checkIfTagIsValid`, leading `#` normalization via `normalizeTag`.
 - Nested tags: removing a tag from a file may need to consider child tag paths (`removeFileFromFolder` has about 130 lines; read before moving).
-- Lock quirk (D-17): the unused `prefixedSourcePath`/`lockedSourcePath` strings in `moveFileToFolder` (1780 to 1781) are not copied into the new code. If the owner decides to enforce locking on move, the check is added here in one place.
+- Lock quirk (D-17, kept by owner decision): carry the unused `prefixedSourcePath`/`lockedSourcePath` strings in `moveFileToFolder` into the new code unchanged. They are the start of a backend lock feature the UI will use later. Enforcing locking on move is a separate future change, added in one place here.
 - Return values keep `newPath`, `file`.
 
 ## Steps

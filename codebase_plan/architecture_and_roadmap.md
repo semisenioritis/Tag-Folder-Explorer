@@ -423,7 +423,7 @@ Interdependency notes:
 
 See [the decisions log](00_context_and_decisions/02_decisions_log.md) for the full list. Open at the time of writing:
 
-1. **D-17:** whether to delete the unused lock-related variables in move, duplicate, and recreate, or keep them until the lock refinement. The owner said "keep it for now, we will refine it later". Task [A2-01](02_phase_a_warnings_and_issues/A2_mechanical_fixes/01_unused_imports_and_variables.md) holds this item gated until it is decided.
+1. **D-17 (decided, no longer open):** the unused lock-related variables stay as they are. They belong to a backend lock feature that the UI will use later. See [A2-01](02_phase_a_warnings_and_issues/A2_mechanical_fixes/01_unused_imports_and_variables.md).
 2. **D-30:** keep (reimplemented safely) or remove the command "Pull all tags from body into metadata" ([A4-09](02_phase_a_warnings_and_issues/A4_behavior_affecting_fixes/09_remove_body_tag_functions.md)).
 3. **D-32:** the next release version and the real `minAppVersion` ([A6-01](02_phase_a_warnings_and_issues/A6_release_readiness/01_manifest_versions_package_sync.md)).
 4. Low impact, defaults apply: D-31 (trash name collisions), D-33 (settings API level), D-34 (drag-and-drop Ctrl branch).

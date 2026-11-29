@@ -16,9 +16,9 @@ Remove the findings that need no design decision: unused code, escapes, simple O
 
 ## Exit criteria
 
-- `no-unused-vars` zero (except gated D-17 items, if undecided; list them in the overview).
+- `no-unused-vars` zero except the 15 documented D-17 items in `orchestrator.ts` (lock-related code kept by owner decision).
 - `no-useless-escape`, `no-useless-assignment`, `no-empty`, `no-prototype-builtins`, `await-thenable`, `prefer-*`, `hardcoded-config-path`, `no-console` zero.
-- `noUnusedLocals: true` enabled in `tsconfig.json` and `tsc` passes.
+- `noUnusedLocals` stays off while the D-17 items exist (owner decision). Revisit when the lock refinement happens.
 - `import type` used wherever a class is only used as a type (breaks the value-import edges of the cycles `main`/`orchestrator`, `main`/`settings`, `eventlistener`/`orchestrator`, `controllerInterface`/`orchestrator`). This is a cheap partial step toward B1.
 
 ## Depends on

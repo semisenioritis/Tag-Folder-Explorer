@@ -22,7 +22,7 @@ Copy, cut, and paste become small operations over a clipboard adapter, with vali
 
 1. Port the three functions; separate `io/clipboard.ts`.
 2. Tests: with a fake clipboard (in-memory) assert copy-then-paste copies, cut-then-paste moves, invalid items are reported, a garbage payload fails cleanly (A4-05).
-3. Delete `sourceTagNode` and `fileName` if confirmed unused (D-17 related unused items in paste).
+3. `sourceTagNode` and `fileName` are D-17 related (possible unfinished lock or paste logic). Keep them unchanged unless the owner says otherwise.
 
 ## Acceptance
 

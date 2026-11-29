@@ -10,27 +10,29 @@ Rules for every task (Requirement 19.10 to 19.12):
 - After each task, `npm run lint`, `npm run check`, `npm test` and `npm run build` pass, except where a task states a known warning.
 - A task that changes behavior states the change and names the covering test or Manual_Checklist item.
 - Each sub-phase overview in `codebase_plan/` records the lint finding count before and after.
-- Open decisions keep their default behavior: D-17 (lock variables stay), D-30 (keep the pull-tags command), D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk).
+- Open decisions keep their default behavior: D-30 (keep the pull-tags command), D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk).
+- D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Keep it unchanged and do not delete, rename, annotate or refactor it. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 
 ## Tasks
 
 - [ ] 1. A0: Harness and tooling
-  - [ ] 1.1 Set up the lint and format pipeline (A0-01)
+  - [x] 1.1 Set up the lint and format pipeline (A0-01)
     - Add ESLint 10 flat config with `eslint-plugin-obsidianmd` and type-aware rules to reproduce the review findings
     - Add Prettier with tab indentation; add `lint` and `format` scripts
     - Do not run Prettier on `orchestrator.ts` (D-29)
     - _Requirements: 1.1, 1.2, 1.4, 3.13_
 
-  - [ ] 1.2 Clean up dependencies (A0-02)
+  - [x] 1.2 Clean up dependencies (A0-02)
     - Remove unused packages from `package.json`; replace `builtin-modules`; pin `obsidian` to an explicit version
     - _Requirements: 1.7, 1.8_
 
-  - [ ] 1.3 Update tsconfig and build scripts (A0-03)
-    - Enable `strict` and `noUnusedLocals`; add `check` (tsc plus `svelte-check`), `test` and `build` scripts
+  - [x] 1.3 Update tsconfig and build scripts (A0-03)
+    - Enable `strict`; add `check` (tsc plus `svelte-check`), `test` and `build` scripts
+    - `noUnusedLocals` stays off per D-17; `tsconfig.json` must not enable it until the lock refinement
     - Remove `.eslintrc` and `.eslintignore`
     - _Requirements: 1.1, 1.3, 1.5, 1.6_
 
-  - [ ] 1.4 Clean up the repository (A0-04)
+  - [x] 1.4 Clean up the repository (A0-04)
     - Stop tracking `dist/manifest.json`, `dist/styles.css`, `mainold.ts.txt` and other build artifacts
     - Keep the rollback register samples under `docs/`; update `.gitignore`
     - _Requirements: 1.9, 1.10, 19.4_
@@ -81,9 +83,10 @@ Rules for every task (Requirement 19.10 to 19.12):
 
 - [ ] 3. A2: Mechanical fixes
   - [ ] 3.1 Remove unused imports and variables (A2-01)
-    - Leave the lock variables in move, duplicate, recreate and remove-folder in place and list them as known warnings (D-17)
-    - Record the lock intent in `docs/lock-design.md` if D-17 is answered
-    - _Requirements: 3.1, 3.2, 3.3_
+    - Keep the lock variables, `sourceTagNode`, `fileName`, `currLegendColor` and the `metadata` of the lock methods exactly as they are: no delete, rename or comment (D-17)
+    - List the roughly 15 resulting findings as documented exceptions
+    - `docs/lock-design.md` already exists (created in A2-01); leave `noUnusedLocals` off
+    - _Requirements: 3.1, 3.2, 3.3, 1.5_
 
   - [ ] 3.2 Fix lint rule findings (A2-02)
     - Fix `no-useless-escape`, `no-useless-assignment`, `no-empty`, `no-prototype-builtins`, `await-thenable` and `require` findings
@@ -270,7 +273,8 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 8.9, 8.12_
 
   - [ ] 9.6 Write the design docs (A6-06)
-    - `docs/rollback-design.md`, `docs/lock-design.md`; link the Manual_Checklist
+    - Write `docs/rollback-design.md`; `docs/lock-design.md` already exists (A2-01), so review and extend it
+    - Link the Manual_Checklist
     - _Requirements: 8.10_
 
 - [ ] 10. Checkpoint - Phase A complete
@@ -368,6 +372,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 13.4 Implement folder attributes (B3-04)
     - `attributeFolder.ts`; overwrite `SelfLegend` on lock and unlock as today and document it in `docs/lock-design.md`
+    - Preserve the unused `metadata` read in the lock methods (D-17)
     - _Requirements: 13.1, 13.4, 13.7_
 
   - [ ] 13.5 Migrate callers and delete old methods (B3-05)
@@ -385,15 +390,18 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 14.2 Move file operations to `fileOps` (B4-02)
     - create, rename, removeFromFolder, hardDelete, move, copy, updateDescription
-    - _Requirements: 14.1, 14.10, 14.11_
+    - Carry lock-related variables, `sourceTagNode` and `fileName` unchanged into the new module; do not delete them (D-17)
+    - _Requirements: 14.1, 14.10, 14.11, 14.12_
 
   - [ ] 14.3 Move folder operations to `folderOps` (B4-03)
-    - Split into `folderCopyOps` if over about 300 lines; keep lock checks unenforced (D-17)
+    - Split into `folderCopyOps` if over about 300 lines
+    - Carry lock-related variables, `sourceTagNode`, `fileName` and the unenforced lock checks unchanged into the new modules; do not delete them (D-17)
     - _Requirements: 14.2, 14.10, 14.11, 14.12_
 
   - [ ] 14.4 Move clipboard operations to `clipboardOps` (B4-04)
     - Validate the payload with `isClipboardPayload`
-    - _Requirements: 14.3, 6.8_
+    - Carry any lock-related variables unchanged into the new module; do not delete them (D-17)
+    - _Requirements: 14.3, 6.8, 14.12_
 
   - [ ] 14.5 Move modal prompts to `ui/modals` (B4-05)
     - Prompts call `UiApi`; keep one `sanitizeFileName` and one `toHashtagSafe` in `utils/fileNames.ts`

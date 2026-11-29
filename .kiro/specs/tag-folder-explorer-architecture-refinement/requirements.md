@@ -6,7 +6,7 @@ Tag Folder Explorer is a desktop-only Obsidian community plugin (TypeScript, Sve
 
 This feature delivers the plan in `codebase_plan/`. Phase A fixes review warnings and correctness issues in place (A0 to A7). Phase B restructures the code base into layers with one-way dependencies (B1 to B8). The requirements honor the owner decisions in `codebase_plan/00_context_and_decisions/02_decisions_log.md` and the rules in `AGENTS.md`.
 
-Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-17, D-30, D-31, D-32, D-33, D-34) have a stated default behavior below.
+Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-30 to D-34) have a stated default behavior below.
 
 ## Glossary
 
@@ -45,7 +45,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 2. THE Lint_Pipeline SHALL run ESLint 10 with `eslint-plugin-obsidianmd`, configured to reproduce the Review_Scanner findings.
 3. THE Lint_Pipeline SHALL run `svelte-check` as part of `check`.
 4. THE Lint_Pipeline SHALL format files with Prettier configured for tab indentation.
-5. THE Plugin repository SHALL enable `strict` and `noUnusedLocals` in `tsconfig.json`.
+5. THE Plugin repository SHALL enable `strict` in `tsconfig.json` and SHALL keep `noUnusedLocals` disabled while the D-17 lock-related items exist (owner decision), until the lock refinement revisits it.
 6. THE Plugin repository SHALL remove the unused `.eslintrc` and `.eslintignore` files.
 7. THE Plugin repository SHALL remove unused packages from `package.json` and pin the `obsidian` dependency to an explicit version.
 8. THE Plugin repository SHALL replace the `builtin-modules` dependency.
@@ -79,9 +79,9 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 
 #### Acceptance Criteria
 
-1. THE Plugin SHALL contain no unused imports or unused variables, except the lock-related variables covered by criterion 2.
-2. WHILE decision D-17 is open, THE Plugin SHALL leave the unused lock variables in move, duplicate, recreate and remove-folder in place and list them as known warnings.
-3. WHEN decision D-17 is answered, THE Plugin SHALL apply the decision and record the lock intent in `docs/lock-design.md`.
+1. THE Plugin SHALL contain no unused imports or unused variables, except the documented D-17 lock-related items (about 15, in `orchestrator.ts`) covered by criterion 2.
+2. THE Plugin SHALL keep the D-17 lock-related code (the lock strings in move, duplicate, recreate and remove-folder, plus `sourceTagNode`, `fileName`, `currLegendColor` and the `metadata` of the lock methods) unchanged, and SHALL NOT delete, rename, annotate or refactor it, and SHALL list these items as documented lint exceptions.
+3. THE Plugin SHALL record the intent of the D-17 lock-related code in `docs/lock-design.md`.
 4. THE Plugin SHALL fix all `no-useless-escape`, `no-useless-assignment`, `no-empty`, `no-prototype-builtins`, `await-thenable` and `require` findings.
 5. THE Plugin SHALL use `activeDocument` in place of `document`, `activeWindow` timers in place of global timers, `instanceof` in place of type casts, and `createEl` in place of `document.createElement`.
 6. THE Plugin SHALL obtain the config folder through `app.vault.configDir`.
@@ -183,7 +183,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 7. THE Release_Workflow SHALL build `main.js`, `manifest.json` and `styles.css` from a tag that equals the `manifest.json` version without a leading `v`.
 8. THE Release_Workflow SHALL attach GitHub artifact attestations for `main.js` and `styles.css`.
 9. WHILE decision D-33 is open, THE Plugin settings tab SHALL keep the `display()` method.
-10. THE Plugin SHALL provide `docs/rollback-design.md`, `docs/lock-design.md` and the Manual_Checklist.
+10. THE Plugin SHALL provide `docs/rollback-design.md`, `docs/lock-design.md` and the Manual_Checklist, where `docs/lock-design.md` already exists from task A2-01 and task A6-06 reviews and extends it.
 11. WHEN the Release_Workflow completes, THE release assets SHALL equal the output of `npm run build`.
 12. THE Plugin SHALL provide sensible defaults and validation for every setting.
 
@@ -257,7 +257,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 1. THE Attribute_Engine SHALL support the kinds legend, pinned and bookmark, the targets file and folder, and the operations add, remove, cycle, lock and unlock, driven by descriptors.
 2. THE Attribute_Engine SHALL pass the A7 table-driven tests without changes to the table.
 3. WHILE a 🔒 entry exists for a legend or pinned attribute, THE Attribute_Engine SHALL block cycling of that attribute (D-27).
-4. THE Attribute_Engine SHALL overwrite `SelfLegend` on lock and unlock without reading the old value, as today, and SHALL document this quirk in `docs/lock-design.md` (D-35).
+4. THE Attribute_Engine SHALL overwrite `SelfLegend` on lock and unlock without reading the old value, as today, SHALL preserve the unused `metadata` read in the lock methods (D-17), and SHALL document this quirk in `docs/lock-design.md` (D-35).
 5. THE Attribute_Engine SHALL construct the 🏠 and 🔒 strings in one place.
 6. THE Plugin SHALL delete the old legend, pinned and bookmark methods from `orchestrator.ts`.
 7. THE Attribute_Engine and descriptors SHALL total at most about 600 lines, in files of at most about 300 lines each.
@@ -280,7 +280,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 9. THE file `src/orchestrator.ts` SHALL NOT exist, and `app/orchestrator.ts` SHALL be at most about 200 lines.
 10. WHEN a physical edit fails, THE operation SHALL return a failed `Result` and SHALL leave the Tree unchanged.
 11. THE operation modules SHALL be at most about 300 lines each, and `folderOps` MAY split into `folderOps` and `folderCopyOps`.
-12. WHILE decision D-17 is open, THE lock checks in move, duplicate and recreate SHALL remain not enforced.
+12. THE Plugin SHALL carry the lock-related variables and the unenforced lock checks in move, duplicate and recreate into the new modules unchanged (D-17).
 
 ### Requirement 15: UI facade (B5)
 

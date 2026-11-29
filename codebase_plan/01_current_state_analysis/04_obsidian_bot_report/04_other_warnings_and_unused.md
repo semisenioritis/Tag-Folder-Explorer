@@ -50,4 +50,4 @@ All confirmed. The bot lists 35; the local run reports 32 `no-unused-vars` plus 
 
 ### Per-task handling
 
-[A2-01](../../02_phase_a_warnings_and_issues/A2_mechanical_fixes/01_unused_imports_and_variables.md) deletes the pure dead items and lists the gated ones. Gated items stay until D-17 is decided.
+[A2-01](../../02_phase_a_warnings_and_issues/A2_mechanical_fixes/01_unused_imports_and_variables.md) deleted the pure dead items. The gated items stay in the code by owner decision D-17 (backend lock feature, UI to come); they remain as documented lint exceptions.

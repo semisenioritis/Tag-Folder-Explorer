@@ -20,7 +20,7 @@ Status values: **Decided** (owner confirmed), **Default** (proposed by the plan,
 | D-14 | Indentation | Tabs everywhere; apply to surviving and new files only | Decided | Owner (point 11) |
 | D-15 | Tests | Vitest unit tests plus `docs/manual-test-checklist.md` | Decided | Owner (point 12) |
 | D-16 | `owner` flag | Replace with `OperationContext { batchId, parent }`; journal groups by `batchId` | Default | Owner (point 13) |
-| D-17 | Unused lock variables in move, duplicate, recreate, remove-folder | **Open.** Owner said "keep it for now, we will refine it later" about locking. The plan's recommendation: remove the unused declarations and record the intent in `docs/lock-design.md`. Until answered, task A2-01 leaves them in place and lists them as known warnings | Open | Owner answer ambiguous |
+| D-17 | Unused lock variables in move, duplicate, recreate, remove-folder, and the related unfinished-looking items (`sourceTagNode`, `fileName`, `currLegendColor`, the lock methods' `metadata`) | **Keep as is.** The lock code is a backend feature that will be linked to UI functionality later. Do not delete or rename it. Consequences: about 15 `no-unused-vars` findings remain in `orchestrator.ts` as documented exceptions, and `noUnusedLocals` cannot be enabled until the lock refinement. The intent is recorded in `docs/lock-design.md` (A6-06) | Decided | Owner (A2-01 review) |
 | D-18 | Reads | One `TreeQueries` with per-section methods; batched status data; scoped change events | Default | Owner (point 14) |
 | D-19 | `vault.trash(file, true)` | Replace with `fileManager.trashFile(file)`. Behavior change: follows the user's deletion setting instead of always using system trash | Default | Bot finding |
 | D-20 | `.svelte` file names | Stay PascalCase (Svelte convention) | Default | Plan |
@@ -43,7 +43,7 @@ Status values: **Decided** (owner confirmed), **Default** (proposed by the plan,
 
 ## Items the owner has not answered yet
 
-1. **D-17:** Delete or keep the unused lock-related variables. Recommended: delete the declarations, preserve the intent in `docs/lock-design.md` and git history. Alternative: keep them and accept about 11 `no-unused-vars` warnings in `orchestrator.ts` until the lock refinement.
+1. ~~**D-17:**~~ Decided: keep the lock-related code as is (see the log row above). Not an open item any more.
 2. **D-30:** Keep (reimplemented safely) or remove the "Pull all tags from body into metadata" command.
 3. **D-32:** Next release version and the real `minAppVersion`.
 4. **D-31, D-33, D-34:** low-impact; defaults apply unless the owner says otherwise.

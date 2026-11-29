@@ -27,7 +27,7 @@ A7's ID is stable but it runs after A3 and before A4. A4 and A5 change behavior 
 2. **Typecheck and lint after each task.** `npx tsc --noEmit -skipLibCheck` must pass; `npx eslint .` must show the expected reduction (each task states the expected rule counts).
 3. **No unrequested refactoring.** Anything that moves code between files belongs to Phase B.
 4. **Behavior changes are named.** A task that changes behavior says so under "Behavior change", and is covered by a characterization test or a manual checklist item.
-5. **No deleting of unconfirmed decisions.** Items tied to an open decision (D-17) are gated and listed.
+5. **No deleting of unconfirmed decisions.** Items tied to decision D-17 (lock-related code) are kept as is by owner decision and listed as documented exceptions.
 6. **Warning count tracking.** Each sub-phase records the lint count before and after in `00_overview.md` of the sub-phase when executed.
 
 ## Expected warning trajectory
@@ -46,5 +46,5 @@ These are estimates. After each sub-phase, record the actual count and re-foreca
 
 ## Gated items
 
-- D-17 (lock-related unused variables): see [A2-01](A2_mechanical_fixes/01_unused_imports_and_variables.md).
+- D-17 (lock-related unused variables): decided, kept as is. See [A2-01](A2_mechanical_fixes/01_unused_imports_and_variables.md).
 - `trashFile` behavior change (D-19): see [A4-01](A4_behavior_affecting_fixes/01_trash_file.md).

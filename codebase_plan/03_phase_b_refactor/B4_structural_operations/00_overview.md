@@ -42,7 +42,7 @@ utils/fileNames.ts    sanitizeFileName, toHashtagSafe
 ## Owner context
 
 - Single authority (point 6): `Orchestrator.run` is the only way to mutate. Operation modules receive a context and never take the lock themselves.
-- Locking intent (point "locking"): preserved behavior; the lock checks inside move, duplicate, and recreate remain "not enforced" until the owner refines them. The unused strings are handled per D-17.
+- Locking intent (point "locking"): preserved behavior. The lock-related variables in move, duplicate, and recreate are kept by owner decision D-17 (backend feature, UI to come) and are carried into the new modules unchanged.
 
 ## Exit criteria
 

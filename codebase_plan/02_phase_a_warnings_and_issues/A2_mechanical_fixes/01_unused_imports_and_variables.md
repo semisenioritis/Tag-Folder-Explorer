@@ -27,7 +27,7 @@ The 35 "Other" bot warnings and the 32 local `no-unused-vars`. Classification is
 | `lockStatus` | `orchestrator.ts:4323` | in `cyclePinnedOfFile`; assigned but never read |
 | `colorList` | `orchestrator.ts:5957` | verify `cycleLegendForFolder` does not rely on the same list |
 
-## Part 2: gated by decision D-17 (lock-related)
+## Part 2: lock-related items, kept by decision D-17
 
 Owner statement: "locking was intended so that if certain files are pinned or have a legend in a folder then they should not be unpinned or have their legend data changed. Keep it for now and we will refine it later."
 
@@ -41,14 +41,14 @@ Unused strings that look like lock plumbing in move, duplicate, and recreate:
 
 Also undecided (possible unfinished logic): `sourceTagNode` (3156), `fileName` (3167, 3200), `currLegendColor` (5969), `metadata` (6141: the lock methods overwrite `SelfLegend` without reading the existing value).
 
-**Until D-17 is answered:**
-- Do not delete these. Mark each with a one-line comment `// lock plumbing, kept until lock refinement (see codebase_plan D-17)` only if lint allows (a plain comment is not a disable directive, so the finding remains). They stay as known findings in the A2 overview with their count (11 or so).
-- Recommended resolution when the owner agrees: delete the declarations, write the intent into `docs/lock-design.md` (A6-06) and rely on git history. No behavior change either way, because nothing reads the variables.
+**Decision (owner, D-17): keep all of these exactly as they are.** The lock code is a backend feature that will be linked to UI functionality later. Nothing in this list is deleted, renamed, or commented.
+- Do not delete, rename, or annotate these. They remain as known `no-unused-vars` findings (15 at the time of A2-01: the 10 lock strings plus `sourceTagNode`, `fileName` x2, `currLegendColor`, and the lock methods' `metadata`). Treat them as documented exceptions.
+- Later (lock refinement): the owner wires these into real checks. Until then the intent is written into `docs/lock-design.md` (A6-06). No behavior change either way, because nothing reads the variables.
 - The existing lock behavior (🔒 entries blocking legend and pinned cycling) is untouched.
 
 ## Part 3: enable `noUnusedLocals`
 
-After Part 1, set `noUnusedLocals: true` in `tsconfig.json`. Part 2 items would fail `tsc` while gated; in that case enable the flag only after D-17 is resolved, or exclude the file temporarily (not recommended). Record the decision in the sub-phase overview.
+Not done. `noUnusedLocals: true` would make `tsc` fail on the kept Part 2 items, so it stays off until the lock refinement. (Decision recorded in the A2 overview.)
 
 ## Acceptance
 

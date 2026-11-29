@@ -1,6 +1,6 @@
-﻿# Tech stack and commands
+# Tech stack and commands
 
-- TypeScript (strict, `noUnusedLocals`), Svelte 5 with runes, esbuild, Obsidian API.
+- TypeScript (strict; `noUnusedLocals` stays off until the lock refinement, D-17), Svelte 5 with runes, esbuild, Obsidian API.
 - Package manager: npm. Do not add Node `fs`, `path` or `crypto` imports. Use `vault.adapter`, `normalizePath` and Web Crypto.
 - Tests: Vitest with a mock of the `obsidian` module, fast-check for property tests, golden files in `src/__tests__/golden/`.
 - Lint: ESLint with `eslint-plugin-obsidianmd` reproduces the Obsidian review scanner. Format with Prettier using tabs.

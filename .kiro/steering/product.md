@@ -1,4 +1,4 @@
-﻿# Product
+# Product
 
 Tag Folder Explorer is a desktop-only Obsidian community plugin. It builds virtual folders from nested YAML frontmatter tags (for example `a/b/c`).
 
@@ -8,4 +8,4 @@ Tag Folder Explorer is a desktop-only Obsidian community plugin. It builds virtu
 - `isDesktopOnly` stays `true`. The plugin `id` and all command IDs are stable and must not change.
 - No network calls except opening a user-supplied Raindrop link. No telemetry. Read and write only inside the vault.
 
-Active work: `.kiro/specs/tag-folder-explorer-architecture-refinement/`. The source plan is in `codebase_plan/`, and its decisions log (`codebase_plan/00_context_and_decisions/02_decisions_log.md`) is authoritative. Do not contradict a recorded decision. Open items (D-17, D-30 to D-34) keep the default behavior stated in the requirements.
+Active work: `.kiro/specs/tag-folder-explorer-architecture-refinement/`. The source plan is in `codebase_plan/`, and its decisions log (`codebase_plan/00_context_and_decisions/02_decisions_log.md`) is authoritative. Do not contradict a recorded decision. Open items (D-30 to D-34) keep the default behavior stated in the requirements. D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Keep it unchanged and do not delete, rename or refactor it; see `docs/lock-design.md`.
