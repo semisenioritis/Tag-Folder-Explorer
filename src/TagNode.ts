@@ -1,8 +1,6 @@
-import { App, TFile, TFolder } from "obsidian";
-import { FileSystemAdapter } from "obsidian";
+import { App } from "obsidian";
 import { createHash } from "crypto";
 import type { ITagNode, IFileLeaf, ISerializedTagNode } from "./interfaces";
-import { FileLeaf } from "./FileLeaf";
 import { getVaultBasePath } from "./utils/obsidianShims";
 import type { MetaRecord } from "./types/frontmatter";
 import { parseFolderMetadata, type FolderMetadata } from "./types/metadata";

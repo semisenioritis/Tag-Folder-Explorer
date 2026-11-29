@@ -67,7 +67,7 @@ export class TagFolderSettingTab extends PluginSettingTab {
 			}
 		});
 
-		const showObsMetaData = new Setting(containerEl)
+		new Setting(containerEl)
 			.setName("Show the Metadata Created by Obsidian ")
 			.setDesc("Toggle to show or hide Obsidian-created metadata")
 			.addToggle((toggle) =>

@@ -28,7 +28,7 @@ export class InputModal extends Modal {
 
 		const { contentEl } = this;
 
-		const modalTitle = contentEl.createEl("h2", {
+		contentEl.createEl("h2", {
 			text: this.config.confirmText ?? "",
 		});
 

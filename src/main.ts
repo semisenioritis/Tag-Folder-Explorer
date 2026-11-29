@@ -1,4 +1,4 @@
-import { Editor, MarkdownView, Plugin, ItemView, WorkspaceLeaf } from "obsidian";
+import { Plugin, ItemView, WorkspaceLeaf } from "obsidian";
 import type { ViewStateResult } from "obsidian";
 
 import { TreeRoot } from "./TreeRoot";

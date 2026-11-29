@@ -1,6 +1,6 @@
 import type { TreeRoot } from "./TreeRoot";
-import { App, TFile } from "obsidian";
-import type { ISerializedTagNode, ITagNode } from "./interfaces";
+import { App } from "obsidian";
+import type { ISerializedTagNode } from "./interfaces";
 import type { FileMetadata, FolderMetadata } from "./types/metadata";
 
 /** What the main view's details table shows for one file. */
@@ -10,8 +10,6 @@ export interface FileDetails {
 	fileobsdata: { ctime: number; mtime: number } | undefined;
 	filepathstring: string | undefined;
 }
-
-import { metadataReadAllFrontmatter } from "./fileEditor";
 
 export class ModelInterface {
 	private treeObj: TreeRoot;

@@ -758,7 +758,6 @@ export class Orchestrator {
 
                 // ---(Physical File Edits)---
                     // BFS traversal - Level 0: Process all files at current level
-                    const nodesToProcess: ITagNode[] = [targetNode];
                     let currentLevelNodes: ITagNode[] = [targetNode];
                     
                     // Process files at each level
@@ -3439,7 +3438,6 @@ export class Orchestrator {
                 );
 
 
-                const fileMetadata2 = await fileLeaf.fileMetadata();
                 // console.log("- fileMetadata after removal")
                 // console.log(fileMetadata2)
                 // console.log(JSON.parse(JSON.stringify(fileMetadata2)))
@@ -4252,7 +4250,6 @@ export class Orchestrator {
 
                 let successStatus = true
                 let successStatusReason = ""    
-                let lockStatus = false
 
                 await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
 
@@ -4262,7 +4259,6 @@ export class Orchestrator {
                     // Check if status lists have lockedtagpath
                     if (fileStatusList.includes(lockedTagPath)) {
                         // return { success: false, error: `File is locked, cannot toggle: ${lockedTagPath}` };
-                        lockStatus = true
                         successStatus = false
                         successStatusReason = `File is locked, cannot toggle: ${lockedTagPath}`
                     } else {
@@ -5856,8 +5852,6 @@ export class Orchestrator {
                 console.log("inside orchestrator")
 
 
-                // Maintain list of colors
-                const colorList = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", ""];
                 
                 // Read metadata of tagnode
                 const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
