@@ -114,8 +114,12 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Finding D-37 (open): rename into an excluded folder leaves the note in the tree because the delete handler gets the new path; keep it unchanged and record it as a test
     - _Requirements: 4.1, 4.2_
 
-  - [ ] 4.2 Order Svelte unmount and mount (A3-02)
+  - [x] 4.2 Order Svelte unmount and mount (A3-02)
     - Await the previous unmount before mounting
+    - Executed: `renderView` queues renders on a promise chain and a failed render does not block the next; `doRender` awaits `unmount()`, empties the container, then mounts; `onClose` sets a `closed` flag, waits for a running render, then awaits the unmount, and a render queued before close does not mount after it
+    - Executed: `getState` falls back to the restored navigation state while no component exists, so a layout save between unmount and mount cannot write a blank state
+    - Executed: `TagExplorerView` is exported from `main.ts` so it can be tested (4 of 8 tests fail on the old code, in `src/__tests__/viewMounting.test.ts`); task 17.8 moves it to its own file
+    - `{ outro: false }` is not needed because Svelte 5 plays no outro unless `outro: true` is passed
     - _Requirements: 4.3_
 
   - [ ] 4.3 Handle errors in commands and `activateTagExplorerView` (A3-03)
@@ -490,7 +494,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 17.9_
 
   - [ ] 17.8 Extract `TagExplorerView` into `ui/TagExplorerView.ts` (B7-08)
-    - Await unmount before re-mount; window-scoped listeners
+    - Move the class from `main.ts`, keeping the A3-02 render queue, `closed` flag and `getState` fallback and the `src/__tests__/viewMounting.test.ts` suite; add window-scoped listeners
     - _Requirements: 17.11, 6.9_
 
 - [ ] 18. B8: Naming, formatting and docs

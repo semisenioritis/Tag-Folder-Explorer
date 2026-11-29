@@ -36,6 +36,22 @@ export class Notice {
 
 export class Modal {}
 
+export class ItemView {
+	app: unknown;
+	leaf: unknown;
+	contentEl: unknown = {};
+	constructor(leaf: { app?: unknown }) {
+		this.leaf = leaf;
+		this.app = leaf.app;
+	}
+	getState(): Record<string, unknown> {
+		return {};
+	}
+	setState(_state: unknown, _result: unknown): Promise<void> {
+		return Promise.resolve();
+	}
+	registerEvent(_ref: unknown): void {}
+}
 export class Plugin {}
 
 export class PluginSettingTab {}
