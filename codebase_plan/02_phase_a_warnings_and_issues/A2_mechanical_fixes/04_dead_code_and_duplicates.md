@@ -45,3 +45,6 @@ Delete code that nothing uses and collapse the three trivial duplicated helpers,
 ## Depends on
 
 A1-06, A2-01.
+
+## Later change
+`sanitizeFileName` and `toHashtagSafe` were collapsed here and removed again in the A3-04 follow-up: names are now checked, never cleaned (D-38, D-39). `utils/fileNames.ts` no longer exists. The hash, tag and constant helpers stay.

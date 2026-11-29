@@ -30,6 +30,7 @@ Today a 7305-line `Orchestrator`, a 966-line `ControllerInterface`, a 1706-line 
 | Backend never imports `svelte/store` | UI adapter mirrors lock state | D-11 |
 | Interfaces only where two implementations or a test double exist | Removes the 805-line mirror `interfaces.ts` | Req 16.6 |
 | Desktop only stays | Owner's storage design | D-05 |
+| Names are checked, never cleaned | An unsafe name cannot leave a rename or create half done; the user sees which characters are refused | D-38, D-39 |
 
 ### Research summary
 
@@ -111,10 +112,10 @@ Phase A keeps the current structure. Each sub-phase records the lint count befor
 |---|---|
 | A0 | ESLint 10 flat config with `eslint-plugin-obsidianmd` and type-aware rules; Prettier with tabs; Vitest with `obsidian` alias mock; remove `.eslintrc`, `.eslintignore`, `builtin-modules`, unused packages; stop tracking `dist/` copies and `mainold.ts.txt`; keep rollback samples under `docs/`; `tsconfig.json` enables `strict` and keeps `noUnusedLocals` off (D-17) until the lock refinement |
 | A1 | Create `src/types/` (`frontmatter.ts`, `folderMetadata.ts`, `result.ts`, `clipboard.ts`, `nav.ts`, `obsidianShims.ts`, view models). Type `processFrontMatter` callbacks, parse JSON through `parseFolderMetadata(unknown): FolderMetadata`, return `Result<T>` everywhere. Prefer guards and `unknown` narrowing to `as` |
-| A2 | Mechanical edits: unused imports and variables (D-17 lock-related code stays unchanged as documented lint exceptions), escapes, `activeDocument`, `activeWindow`, `createEl`, `app.vault.configDir`, sentence-case labels with unchanged IDs, delete rollback and test handlers, one copy of hash, path and sanitiser helpers, `logger` utility, `import type` |
-| A3 | Await or handle every promise; synchronizer completes tree update before broadcast (executed in A3-01; the rename-into-excluded-folder miss is recorded as D-37 and left unchanged); await unmount before mount (executed in A3-02: render queue, `closed` flag on close, `getState` falls back to the restored navigation state while no component exists); commands and `activateTagExplorerView` handle errors with a Notice, and `initializeTreeSafely()` guards both startup paths (executed in A3-03, messages move to `utils/notify.ts` in A3-05); modals take async callbacks; `Notice` on failure; modal stay-open or close policy from task A3-05 |
+| A2 | Mechanical edits: unused imports and variables (D-17 lock-related code stays unchanged as documented lint exceptions), escapes, `activeDocument`, `activeWindow`, `createEl`, `app.vault.configDir`, sentence-case labels with unchanged IDs, delete rollback and test handlers, one copy of hash and path helpers (the file-name sanitisers were removed later in A3, see D-38 and D-39), `logger` utility, `import type` |
+| A3 | Await or handle every promise; synchronizer completes tree update before broadcast (executed in A3-01; the rename-into-excluded-folder miss is recorded as D-37 and left unchanged); await unmount before mount (executed in A3-02: render queue, `closed` flag on close, `getState` falls back to the restored navigation state while no component exists); commands and `activateTagExplorerView` handle errors with a Notice, and `initializeTreeSafely()` guards both startup paths (executed in A3-03, messages move to `utils/notify.ts` in A3-05); modals take async callbacks; `Notice` on failure; modal stay-open or close policy from task A3-05. Executed in A3-04: modals are async-aware through a shared `confirmThenClose`. The confirm button is disabled while the handler runs. The modal closes after success. On failure it stays open, re-enables the button and shows `Notice("Action failed: <reason>")`. The 12 `onConfirm` callbacks go through `requireSuccess`, which throws the operation's error text when the `Result` failed. The `trigger*Modal` functions no longer invalidate the cache or broadcast when the dialog opens. Name-check follow-ups (D-38, D-39): `utils/nameValidation.ts` provides `checkFileName`, `checkFolderName` and `InvalidNameError`. Names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and the notice lists the disallowed characters. Folder names trim, turn each whitespace run into one `_` and accept only `A-Z a-z 0-9 _ -`. The create flows check the name before the lock flag is taken. A blank name means `Untitled`. D-40 (non-ASCII folder names) is open and keeps ASCII only |
 | A7 | Vitest suites for tree build, sync, table-driven attribute logic, helpers, golden files in `src/__tests__/golden/`, `FolderMetadata` round-trip, and `docs/manual-test-checklist.md` executed once |
-| A4 | `trashFile`; `noteEditor` read via `vault.read` plus `parseYaml`; cache-first initial build; readiness gate on metadata cache; per-note burst coalescing; payload guard; window-scoped listeners; focus existing leaf; trimmed exclusion lines; settings recompute; delete body-tag functions; D-30 and D-34 defaults |
+| A4 | `trashFile`; `noteEditor` read via `vault.read` plus `parseYaml`; cache-first initial build; readiness gate on metadata cache; per-note burst coalescing; payload guard; window-scoped listeners; focus existing leaf; trimmed exclusion lines; settings recompute; delete body-tag functions; D-30 and D-34 defaults; A4-10 releases the lock flag on every error return (tests first, found misses in `renameFolder` and `removeFileFromFolder`; B1-02 replaces the flag and reuses the tests); A4-11 makes renaming a folder to its own current name a no-op that returns the current path, edits no note, renames no metadata file and does not broadcast (owner confirms the change when the task starts; defaults: a case-only change stays a new name, an unchanged name closes the dialog without a notice) |
 | A5 | `folderMetaStore` over `vault.adapter` with `normalizePath`, Web Crypto hash, cache loaded before tree build, write-through, move to `.trash/TagNodeMetadata/` on delete |
 | A6 | Version sync across manifest, `package.json`, `versions.json`; author `semisenioritis`; MIT `LICENSE`; README; GitHub Actions release with attestations; docs files |
 
@@ -270,7 +271,7 @@ Shared flow: resolve target, read state inside the same `processFrontMatter` cal
 | `clipboardOps` | copy, cut, paste; paste validates with `isClipboardPayload` |
 | `tagTreeOps` | shared tree helpers |
 
-If a physical edit fails, the function returns `fail(...)` and leaves the tree unchanged (Req 14.10). Lock checks in move, duplicate and recreate stay unenforced; the D-17 lock-related variables (`sourceTagNode`, `fileName`, `currLegendColor` and the lock strings) are carried into the new modules unchanged. They are a backend feature for a later UI (see `docs/lock-design.md`).
+If a physical edit fails, the function returns `fail(...)` and leaves the tree unchanged (Req 14.10). Name checks live in `utils/nameValidation.ts` (`checkFileName`, `checkFolderName`, `InvalidNameError`; D-38, D-39). The create operations (`fileOps.create`, `folderOps.create`) call them at the top, before any edit. The rename prompt in `ui/modals` calls them before it invokes `UiApi`. `folderOps.rename` does not check the name, because `moveFolderToFolder` passes it a generated name such as `name_1` and a failed check would leave the move half done. `folderOps.rename` returns success with the unchanged path when the new name equals the current name (A4-11), before any note is touched. Lock checks in move, duplicate and recreate stay unenforced; the D-17 lock-related variables (`sourceTagNode`, `fileName`, `currLegendColor` and the lock strings) are carried into the new modules unchanged. They are a backend feature for a later UI (see `docs/lock-design.md`).
 
 ### UiApi
 
@@ -283,7 +284,7 @@ export interface UiApi {
 }
 ```
 
-Each method wraps `orchestrator.run`. Every method returns `Result<T>` with a precise `T`. The surface is documented in `app/uiApi.ts` only. Modals in `ui/modals` collect input and then call `UiApi`.
+Each method wraps `orchestrator.run`. Every method returns `Result<T>` with a precise `T`. The surface is documented in `app/uiApi.ts` only. Modals in `ui/modals` collect input and then call `UiApi`. They use the shared `confirmThenClose` (button disabled while running, close on success, stay open with `Notice("Action failed: <reason>")` on failure; an `InvalidNameError` shows its message as written). A blank name in the new-note and new-folder prompts becomes `Untitled`.
 
 ### io layer
 
@@ -329,6 +330,8 @@ src/
   main.ts  settings.ts  constants.ts  services.ts
   types/  domain/  io/  app/  operations/  ui/  utils/
 ```
+
+`utils/` holds `logger.ts`, `notify.ts`, `nameValidation.ts` and the single copies of the hash and path helpers. There is no `fileNames.ts`.
 
 TypeScript files use camelCase except `FileLeaf`, `TagNode`, `TreeRoot`. Svelte files stay PascalCase. `eventlistener.ts` becomes `eventListener.ts` in two `git mv` steps.
 
@@ -553,11 +556,32 @@ Before finalizing, the prework candidates were reviewed for redundancy:
 
 **Validates: Requirements 16.7**
 
+### Property 21: Folder-name check is a refusal or a tag-safe name
+
+*For any* input string, `checkFolderName` either refuses it (throws `InvalidNameError`, or treats a whitespace-only input as empty) or returns a name that matches `^[A-Za-z0-9_-]+$` and is accepted by `checkIfTagIsValid`. The returned name equals the trimmed input with each whitespace run replaced by one `_`.
+
+**Validates: Requirements 4.14, 4.15, 4.16, 4.21, 5.4**
+
+### Property 22: Renaming a folder to its own name changes nothing
+
+*For any* tree and any folder in it, renaming that folder to its current name returns success with the path unchanged. The tree, the notes' tags and the folder metadata files are identical before and after, and no change event is emitted.
+
+**Validates: Requirements 6.20**
+
+### Property 23: A failed operation does not block the next one
+
+*For any* operation that takes the lock and *for any* failing step inside it (a failed physical edit, a missing file, or a thrown error), the next operation submitted afterwards runs and is not rejected. The OperationLock in B1-02 satisfies this structurally (Property 11); the A4-10 tests are reused for it.
+
+**Validates: Requirements 6.18, 6.19, 10.2**
+
 ## Error Handling
 
 - **Mutation errors**: every `operations/*` function and `AttributeService` method returns `Result<T>`. The `Orchestrator.run` wrapper catches any thrown error, logs it through `logger`, and converts it to `fail(message)` so no exception reaches the UI layer uncaught (Req 10.12).
 - **User feedback**: `UiApi` callers show a `Notice` with a short message whenever a `Result` comes back failed (Req 4.6). Modals that start an operation follow the stay-open or close policy defined in task A3-05, and only close on success unless that policy says otherwise.
 - **Physical-before-virtual ordering**: every operation performs the physical edit (note write, adapter write) first. If it throws or returns an error, the function returns `fail(...)` before touching the domain tree, so a failed write never desyncs the tree from disk (Property 19).
+- **Unsafe names**: create operations and the rename prompt call `checkFileName` or `checkFolderName` before touching any note, tag, node or metadata file. An unsafe name throws `InvalidNameError`. The modal stays open and shows the message as written, with the disallowed characters listed (Req 4.16, 4.17). `folderOps.rename` does not check names itself, so a generated name from `moveFolderToFolder` cannot fail the move halfway.
+- **Modal failures**: a failed confirm handler keeps the modal open, re-enables the confirm button and shows `Notice("Action failed: <reason>")` (Req 4.9, 4.10).
+- **Lock release**: until B1-02, every error return of an operation that takes the lock flag resets it (A4-10, Req 6.18). After B1-02 the `finally` in `OperationLock` does this.
 - **Clipboard validation**: `clipboardOps.paste` calls `isClipboardPayload` before doing anything else. A payload that fails validation produces `fail('Invalid clipboard content')`, shows a `Notice`, and leaves the tree untouched (Property 6).
 - **Sync replay safety**: `TreeSynchronizer` never throws out of its event handlers. A read or diff failure for one note is logged and skipped; it does not stop the processing of other queued events.
 - **Startup readiness**: until the metadata cache signals ready, `TreeQueries` returns `ready: false` view models and the UI shows a not-ready message instead of an empty or wrong tree (Req 6.5, 17.14).
@@ -597,6 +621,11 @@ Before finalizing, the prework candidates were reviewed for redundancy:
 | 18 | Generator of locked attribute states, assert cycle is a no-op |
 | 19 | Generator of operations with injected physical-layer failures, compare tree before/after |
 | 20 | Generator of tag-path sets and random insertion orders, compare resulting structures |
+| 21 | `fast-check` arbitrary over full unicode strings plus whitespace-heavy strings; assert refusal or regex match plus `checkIfTagIsValid` parity |
+| 22 | Generator of trees and a folder pick; spy on `addTagToFileYaml`, `removeTagFromFileYaml`, metadata rename and `ChangeBus`; compare state before and after |
+| 23 | Generator of operations with a failure injected at each step; assert the next operation runs. Reuse the A4-10 table tests |
+
+Example tests cover the modal flow (`confirmThenClose`: button disabled while running, close on success, stay open with the notice on failure), the exact `checkFileName` and `checkFolderName` messages and edge cases (whitespace-only is empty, `"a   b"` gives `a_b`, `"my_ folder"` gives `my__folder`, blank means `Untitled`), and a rename to a name that a sibling already has (still `name_1`).
 
 ### Unit test balance
 

@@ -17,7 +17,7 @@ In scope (pure or nearly pure, testable with the mocked `obsidian` module and a 
 - Tree building from a fake vault (`TreeRoot.create`, `recomputeTree`, `getSortedTree` output).
 - External sync diff (`syncExternalFileCreation`, `Rename`, `Modify`, `Delete`) using a fake `FileLeaf` tag source.
 - Attribute logic: legend cycle order, pinned and bookmark toggles, lock behavior (🔒 blocks cycling), prefixed and locked path strings.
-- Path and hash helpers: `hashTagPath`, `checkIfTagIsValid`, `sanitizeFileName`, `toHashtagSafe`, tag normalization, `getTags`.
+- Path and hash helpers: `hashTagPath`, `checkIfTagIsValid`, `checkFileName`, `checkFolderName`, tag normalization, `getTags`.
 - Serializer output (golden JSON).
 
 Out of scope for unit tests (covered by the manual checklist): real Obsidian UI behavior, drag and drop, modals, view state restore, popout windows, clipboard permission prompts.

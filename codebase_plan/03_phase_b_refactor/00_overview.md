@@ -30,7 +30,7 @@ src/
   operations/                fileOps.ts, folderOps.ts, clipboardOps.ts, attributeService.ts, attributeDescriptors.ts
   ui/                        TagExplorerView.ts, treeState.ts, lockStatus.ts, workspaceHelpers.ts,
                              modals/ (inputModal.ts, confirmModal.ts, selectModal.ts), svelte/ (components)
-  utils/                     logger.ts, notify.ts, hash.ts, fileNames.ts, tags.ts, debounce.ts
+  utils/                     logger.ts, notify.ts, hash.ts, nameValidation.ts, tags.ts, debounce.ts
   __tests__/ , __mocks__/    tests (ignored by the scanner)
 docs/                        design docs, checklist
 ```

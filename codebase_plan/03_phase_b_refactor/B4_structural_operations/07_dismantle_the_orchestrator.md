@@ -17,7 +17,7 @@
 | Clipboard | `operations/clipboardOps.ts`, `io/clipboard.ts` | B4-04 |
 | Modal prompts | `ui/modals/prompts.ts` | B4-05 |
 | `revealFileInNavigation` | `ui/workspaceHelpers.ts` | B4-06 |
-| `toHashtagSafe`, `toSafeFileName` | `utils/fileNames.ts` | A2-04 |
+| `toHashtagSafe`, `toSafeFileName` | removed; replaced by `utils/nameValidation.ts` (checks, no cleaning) | D-38, D-39 |
 | `writeToRollbackRegister` | deleted | A2-04 |
 | Plugin import, store import | none | B1-01, B1-02 |
 

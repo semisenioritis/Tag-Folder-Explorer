@@ -10,7 +10,8 @@ Rules for every task (Requirement 19.10 to 19.12):
 - After each task, `npm run lint`, `npm run check`, `npm test` and `npm run build` pass, except where a task states a known warning.
 - A task that changes behavior states the change and names the covering test or Manual_Checklist item.
 - Each sub-phase overview in `codebase_plan/` records the lint finding count before and after.
-- Open decisions keep their default behavior: D-30 (keep the pull-tags command), D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead).
+- Open decisions keep their default behavior: D-30 (keep the pull-tags command), D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides).
+- D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Keep it unchanged and do not delete, rename, annotate or refactor it. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 
 ## Tasks
@@ -100,7 +101,8 @@ Rules for every task (Requirement 19.10 to 19.12):
   - [ ] 3.4 Remove dead code and duplicates (A2-04)
     - Delete `writeToRollbackRegister`, the four `*Test` event handlers and commented-out code
     - Add a no-op `Journal` hook; write `docs/rollback-design.md`
-    - Keep one hash helper, one vault-path helper and one file-name sanitiser; use `import type` where needed
+    - Keep one hash helper and one vault-path helper; use `import type` where needed
+    - The file-name sanitisers collapsed here were removed later in A3-04, because names are checked and not cleaned (D-38, D-39)
     - _Requirements: 3.8, 3.9, 3.10, 3.12_
 
   - [ ] 3.5 Add the `logger` utility and remove `console` calls (A2-05)
@@ -132,12 +134,23 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Lint: `no-floating-promises` is now 0 (all 10 fixed across A3-01 to A3-03); total 63 to 33 findings
     - _Requirements: 4.1, 4.4_
 
-  - [ ] 4.4 Make modals accept async callbacks (A3-04)
+  - [x] 4.4 Make modals accept async callbacks (A3-04)
     - Await callbacks in all modals; fix `no-misused-promises` findings
-    - _Requirements: 4.1, 4.5_
+    - Executed: shared `confirmThenClose` disables the confirm button while the handler runs, closes the modal on success, and on failure keeps it open, re-enables the button and shows `Notice("Action failed: <reason>")`
+    - Executed: the 12 `onConfirm` callbacks go through `requireSuccess`, which throws the operation's error text when the `Result` failed
+    - Executed: the `trigger*Modal` functions no longer invalidate the cache or broadcast when the dialog opens
+    - Executed: the old claim "renaming to an existing name is an error" was corrected; an existing name gets a number (`name 1` for notes, `name_1` for folders)
+    - Follow-up (D-38): `src/utils/nameValidation.ts` with `checkFileName`, `checkFolderName` and `InvalidNameError`; names are checked, never cleaned; folder names trim and turn each whitespace run into one `_`
+    - Follow-up (D-39): the create flows check the name before the lock flag is taken; a blank name means `Untitled`; `utils/fileNames.ts` was removed
+    - Executed: fixed the path building in `fileEditor.renameFile` (slash for non-root parents)
+    - Tests: `modalConfirm.test.ts`, `modalPrompts.test.ts`, `nameValidation.test.ts`, `renameFile.test.ts`, `renameOperations.test.ts`, `createNewFile.test.ts`, `createOperations.test.ts`
+    - Lint: total 63 to 51 findings; `no-misused-promises` 12 to 0 (the appendix row says 51 total and 21 non-svelte, kept as the plan states)
+    - Found but not fixed, now tracked as tasks 7.15 (A4-10, lock flag not released on failure) and 7.16 (A4-11, rename to own name)
+    - _Requirements: 4.1, 4.5, 4.9 to 4.21_
 
   - [ ] 4.5 Add the user feedback policy (A3-05)
     - Create `src/utils/notify.ts`; show a `Notice` on failure
+    - Reword the "Action failed: Inconsistency flag is true" message here
     - Define and apply the modal stay-open or close policy
     - _Requirements: 4.6, 4.7_
 
@@ -160,7 +173,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 5.3_
 
   - [ ] 6.4 Write path, hash and parsing tests with golden files (A7-04)
-    - Cover `hashTagPath`, `checkIfTagIsValid`, `sanitizeFileName`, `toHashtagSafe`, tag normalization and `getTags`
+    - Cover `hashTagPath`, `checkIfTagIsValid`, `checkFileName`, `checkFolderName`, tag normalization and `getTags`; the name tests already exist in `nameValidation.test.ts`
     - Add golden files in `src/__tests__/golden/` for `serializeTree` and a sample vault
     - Record current quirks, including the inverted Ctrl plus empty-parent drag-and-drop branch (D-34)
     - _Requirements: 5.4, 5.5, 5.8_
@@ -176,6 +189,10 @@ Rules for every task (Requirement 19.10 to 19.12):
   - [ ]* 6.7 Write property test for the hash helper against SHA-256
     - **Property 9: Hash helper matches the legacy digest**
     - **Validates: Requirements 7.2, 7.13**
+
+  - [ ]* 6.8 Write property test for the folder-name check
+    - **Property 21: Folder-name check is a refusal or a tag-safe name**
+    - **Validates: Requirements 4.14, 4.15, 4.16, 4.21, 5.4**
 
 - [ ] 7. A4: Behavior-affecting fixes
   - [ ] 7.1 Use `fileManager.trashFile` for note deletion (A4-01)
@@ -234,6 +251,25 @@ Rules for every task (Requirement 19.10 to 19.12):
   - [ ]* 7.14 Write property test for frontmatter-only tags
     - **Property 8: Only frontmatter tags are counted**
     - **Validates: Requirements 6.16**
+
+  - [ ] 7.15 Release the lock flag on every failure (A4-10)
+    - Tests first: a table test over the `renameFolder` error branches and `removeFileFromFolder` with a missing `TFile`; run it on the current code and confirm it fails
+    - Add the two missing flag resets; re-run the lint scan and record the count
+    - B1-02 reuses these tests when the `OperationLock` replaces the flag
+    - _Requirements: 6.18, 6.19_
+
+  - [ ] 7.16 Rename a folder to its own name (A4-11)
+    - The owner confirms the behavior change when the task starts; defaults: a case-only change stays a new name, an unchanged name closes the dialog without a notice
+    - Tests first; then return success with the unchanged path before any note is touched, with no metadata rename and no broadcast
+    - Keep the number appended for sibling collisions (`name_1`); prove `moveFolderToFolder` is unaffected
+    - Add a Manual_Checklist item
+    - _Requirements: 6.20, 6.21, 6.22, 6.23_
+
+  - [ ]* 7.17 Write property tests for rename and lock release
+    - **Property 22: Renaming a folder to its own name changes nothing**
+    - **Validates: Requirements 6.20**
+    - **Property 23: A failed operation does not block the next one**
+    - **Validates: Requirements 6.18, 6.19, 10.2**
 
 - [ ] 8. A5: Storage via the vault adapter
   - [ ] 8.1 Implement `FolderMetaStore` (A5-01)
@@ -405,7 +441,8 @@ Rules for every task (Requirement 19.10 to 19.12):
   - [ ] 14.2 Move file operations to `fileOps` (B4-02)
     - create, rename, removeFromFolder, hardDelete, move, copy, updateDescription
     - Carry lock-related variables, `sourceTagNode` and `fileName` unchanged into the new module; do not delete them (D-17)
-    - _Requirements: 14.1, 14.10, 14.11, 14.12_
+    - Keep the `checkFileName` check in `createFileInTagFolder` and in the create and rename paths (D-38, D-39)
+    - _Requirements: 14.1, 14.8, 14.10, 14.11, 14.12_
 
   - [ ] 14.3 Move folder operations to `folderOps` (B4-03)
     - Split into `folderCopyOps` if over about 300 lines
@@ -418,7 +455,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 14.3, 6.8, 14.12_
 
   - [ ] 14.5 Move modal prompts to `ui/modals` (B4-05)
-    - Prompts call `UiApi`; keep one `sanitizeFileName` and one `toHashtagSafe` in `utils/fileNames.ts`
+    - Prompts call `UiApi`; keep the name checks in `utils/nameValidation.ts` and the existing checks in the create and rename paths; no cleaning helpers
     - _Requirements: 14.5, 14.6, 14.8_
 
   - [ ] 14.6 Move workspace helpers to `ui/workspaceHelpers.ts` (B4-06)
@@ -427,6 +464,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 14.7 Dismantle the old orchestrator (B4-07)
     - Delete `src/orchestrator.ts`; `app/orchestrator.ts` at most about 200 lines
+    - `toHashtagSafe` and `toSafeFileName` are removed, replaced by `utils/nameValidation.ts`
     - _Requirements: 14.9_
 
   - [ ]* 14.8 Write property test for failed physical edits
@@ -559,7 +597,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     { "id": 19, "tasks": ["4.4"] },
     { "id": 20, "tasks": ["4.5"] },
     { "id": 21, "tasks": ["6.1", "6.2", "6.3", "6.4", "6.5"] },
-    { "id": 22, "tasks": ["6.6", "6.7"] },
+    { "id": 22, "tasks": ["6.6", "6.7", "6.8"] },
     { "id": 23, "tasks": ["7.1"] },
     { "id": 24, "tasks": ["7.2"] },
     { "id": 25, "tasks": ["7.3"] },
@@ -570,52 +608,55 @@ Rules for every task (Requirement 19.10 to 19.12):
     { "id": 30, "tasks": ["7.8"] },
     { "id": 31, "tasks": ["7.9"] },
     { "id": 32, "tasks": ["7.10", "7.11", "7.12", "7.13", "7.14"] },
-    { "id": 33, "tasks": ["8.1"] },
-    { "id": 34, "tasks": ["8.2"] },
-    { "id": 35, "tasks": ["8.3"] },
-    { "id": 36, "tasks": ["8.4"] },
-    { "id": 37, "tasks": ["8.5"] },
-    { "id": 38, "tasks": ["8.6", "8.7"] },
-    { "id": 39, "tasks": ["9.1"] },
-    { "id": 40, "tasks": ["9.2", "9.4", "9.5", "9.6"] },
-    { "id": 41, "tasks": ["9.3"] },
-    { "id": 42, "tasks": ["11.2", "11.3"] },
-    { "id": 43, "tasks": ["11.1", "11.6", "11.7", "11.8"] },
-    { "id": 44, "tasks": ["11.4"] },
-    { "id": 45, "tasks": ["11.5", "11.9", "11.10", "11.11"] },
-    { "id": 46, "tasks": ["12.1", "12.3"] },
-    { "id": 47, "tasks": ["12.2"] },
-    { "id": 48, "tasks": ["12.4", "12.5", "12.6", "12.7"] },
-    { "id": 49, "tasks": ["13.1"] },
-    { "id": 50, "tasks": ["13.2"] },
-    { "id": 51, "tasks": ["13.3", "13.4"] },
-    { "id": 52, "tasks": ["13.5"] },
-    { "id": 53, "tasks": ["13.6"] },
-    { "id": 54, "tasks": ["14.1"] },
-    { "id": 55, "tasks": ["14.2"] },
-    { "id": 56, "tasks": ["14.3"] },
-    { "id": 57, "tasks": ["14.4"] },
-    { "id": 58, "tasks": ["14.5", "14.6"] },
-    { "id": 59, "tasks": ["14.7"] },
-    { "id": 60, "tasks": ["14.8"] },
-    { "id": 61, "tasks": ["15.1"] },
-    { "id": 62, "tasks": ["15.2"] },
-    { "id": 63, "tasks": ["15.3"] },
-    { "id": 64, "tasks": ["16.1", "16.2"] },
-    { "id": 65, "tasks": ["16.3"] },
-    { "id": 66, "tasks": ["16.4"] },
-    { "id": 67, "tasks": ["16.5"] },
-    { "id": 68, "tasks": ["16.6"] },
-    { "id": 69, "tasks": ["17.1", "17.7"] },
-    { "id": 70, "tasks": ["17.2", "17.8"] },
-    { "id": 71, "tasks": ["17.3"] },
-    { "id": 72, "tasks": ["17.4"] },
-    { "id": 73, "tasks": ["17.5"] },
-    { "id": 74, "tasks": ["17.6"] },
-    { "id": 75, "tasks": ["18.1"] },
-    { "id": 76, "tasks": ["18.2"] },
-    { "id": 77, "tasks": ["18.3"] },
-    { "id": 78, "tasks": ["18.4"] }
+    { "id": 33, "tasks": ["7.15"] },
+    { "id": 34, "tasks": ["7.16"] },
+    { "id": 35, "tasks": ["7.17"] },
+    { "id": 36, "tasks": ["8.1"] },
+    { "id": 37, "tasks": ["8.2"] },
+    { "id": 38, "tasks": ["8.3"] },
+    { "id": 39, "tasks": ["8.4"] },
+    { "id": 40, "tasks": ["8.5"] },
+    { "id": 41, "tasks": ["8.6", "8.7"] },
+    { "id": 42, "tasks": ["9.1"] },
+    { "id": 43, "tasks": ["9.2", "9.4", "9.5", "9.6"] },
+    { "id": 44, "tasks": ["9.3"] },
+    { "id": 45, "tasks": ["11.2", "11.3"] },
+    { "id": 46, "tasks": ["11.1", "11.6", "11.7", "11.8"] },
+    { "id": 47, "tasks": ["11.4"] },
+    { "id": 48, "tasks": ["11.5", "11.9", "11.10", "11.11"] },
+    { "id": 49, "tasks": ["12.1", "12.3"] },
+    { "id": 50, "tasks": ["12.2"] },
+    { "id": 51, "tasks": ["12.4", "12.5", "12.6", "12.7"] },
+    { "id": 52, "tasks": ["13.1"] },
+    { "id": 53, "tasks": ["13.2"] },
+    { "id": 54, "tasks": ["13.3", "13.4"] },
+    { "id": 55, "tasks": ["13.5"] },
+    { "id": 56, "tasks": ["13.6"] },
+    { "id": 57, "tasks": ["14.1"] },
+    { "id": 58, "tasks": ["14.2"] },
+    { "id": 59, "tasks": ["14.3"] },
+    { "id": 60, "tasks": ["14.4"] },
+    { "id": 61, "tasks": ["14.5", "14.6"] },
+    { "id": 62, "tasks": ["14.7"] },
+    { "id": 63, "tasks": ["14.8"] },
+    { "id": 64, "tasks": ["15.1"] },
+    { "id": 65, "tasks": ["15.2"] },
+    { "id": 66, "tasks": ["15.3"] },
+    { "id": 67, "tasks": ["16.1", "16.2"] },
+    { "id": 68, "tasks": ["16.3"] },
+    { "id": 69, "tasks": ["16.4"] },
+    { "id": 70, "tasks": ["16.5"] },
+    { "id": 71, "tasks": ["16.6"] },
+    { "id": 72, "tasks": ["17.1", "17.7"] },
+    { "id": 73, "tasks": ["17.2", "17.8"] },
+    { "id": 74, "tasks": ["17.3"] },
+    { "id": 75, "tasks": ["17.4"] },
+    { "id": 76, "tasks": ["17.5"] },
+    { "id": 77, "tasks": ["17.6"] },
+    { "id": 78, "tasks": ["18.1"] },
+    { "id": 79, "tasks": ["18.2"] },
+    { "id": 80, "tasks": ["18.3"] },
+    { "id": 81, "tasks": ["18.4"] }
   ]
 }
 ```

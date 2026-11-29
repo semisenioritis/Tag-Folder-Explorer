@@ -6,7 +6,7 @@ Tag Folder Explorer is a desktop-only Obsidian community plugin (TypeScript, Sve
 
 This feature delivers the plan in `codebase_plan/`. Phase A fixes review warnings and correctness issues in place (A0 to A7). Phase B restructures the code base into layers with one-way dependencies (B1 to B8). The requirements honor the owner decisions in `codebase_plan/00_context_and_decisions/02_decisions_log.md` and the rules in `AGENTS.md`.
 
-Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-30 to D-34 and D-37) have a stated default behavior below.
+Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-30 to D-34, D-37 and D-40) have a stated default behavior below. D-38 and D-39 are decided and are reflected in the requirements below.
 
 ## Glossary
 
@@ -88,7 +88,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 7. THE Plugin SHALL use sentence case for the command name "Launch tag file explorer" and the view name "Tag explorer", and SHALL keep the command and view IDs unchanged.
 8. THE Plugin SHALL delete `writeToRollbackRegister`, the four `*Test` event handlers and commented-out code.
 9. THE Plugin SHALL keep a no-op `Journal` hook in place of the rollback register, and SHALL document the rollback idea in `docs/rollback-design.md`.
-10. THE Plugin SHALL provide one copy each of the hash helper, the vault-path helper and the file-name sanitiser.
+10. THE Plugin SHALL provide one copy each of the hash helper and the vault-path helper. The file-name sanitiser (`sanitizeFileName`, `toHashtagSafe`) was collapsed in A2-04 and later removed, because names are checked and not cleaned (D-38, D-39).
 11. THE Plugin SHALL route diagnostic output through a `logger` utility, and SHALL contain no direct `console` calls.
 12. THE Plugin SHALL use `import type` for classes used only as types.
 13. THE Orchestrator source file SHALL remain unformatted by Prettier until it is deleted (D-29).
@@ -107,6 +107,19 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 6. IF an operation fails, THEN THE Plugin SHALL show a `Notice` with a short message describing the failure.
 7. IF an operation started from a modal fails, THEN THE modal SHALL follow the stay-open or close policy defined in task A3-05.
 8. WHILE decision D-37 is open, WHEN a note is renamed into an excluded folder outside the Plugin, THE TreeSynchronizer SHALL keep the current behavior (the note stays in the tree, because the delete handler is called with the new path while the path map holds the old path), and the characterization test SHALL record it as current behavior.
+9. WHEN a modal confirm handler is asynchronous, THE modal SHALL disable the confirm button while the handler runs and SHALL close after the handler succeeds (A3-04).
+10. IF a modal confirm handler fails, THEN THE modal SHALL stay open, SHALL enable the confirm button again and SHALL show `Notice("Action failed: <reason>")`.
+11. WHEN a note or folder is renamed to a name that already exists, THE Plugin SHALL complete the rename with a number appended (`name 1` for notes, `name_1` for folders) and SHALL NOT report an error.
+12. WHEN the user confirms a rename prompt, THE Plugin SHALL check the typed name and SHALL NOT clean the name silently (D-38).
+13. THE note-name check SHALL refuse an empty name and a name that contains any of `\ / : * ? " < > | # ^ [ ]`.
+14. THE folder-name check SHALL trim surrounding whitespace, SHALL convert each run of whitespace characters into one `_`, SHALL keep typed underscores unchanged, and SHALL accept only the characters `A-Z a-z 0-9 _ -` in the result.
+15. IF a typed name consists only of whitespace, THEN THE rename prompt SHALL treat the name as empty and SHALL refuse the name.
+16. IF a typed name is unsafe, THEN THE Plugin SHALL refuse the name before any note, tag or metadata file is touched, SHALL keep the dialog open and SHALL show a `Notice` that lists the disallowed characters.
+17. WHEN the user confirms the new-note prompt or the new-folder prompt, THE Plugin SHALL apply the same name check as the rename prompt before any note, tag, node or lock flag is touched (D-39).
+18. WHEN the user confirms the new-note prompt or the new-folder prompt with a blank name, THE Plugin SHALL use the default name `Untitled`.
+19. THE Plugin SHALL provide `checkFileName`, `checkFolderName` and `InvalidNameError` in `utils/nameValidation.ts`.
+20. THE `renameFolder` operation SHALL NOT check the name itself, because `moveFolderToFolder` calls `renameFolder` with a generated name and a failed check would leave the move half done.
+21. WHILE decision D-40 is open, THE folder-name check SHALL accept ASCII characters only, aligned with `checkIfTagIsValid`, and widening `checkIfTagIsValid` and `checkFolderName` together SHALL be a separate task if the owner decides so.
 
 ### Requirement 5: Characterization tests (A7)
 
@@ -117,7 +130,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 1. THE Plugin test suite SHALL cover tree building from a fake vault, including `TreeRoot.create`, `recomputeTree` and `getSortedTree` output.
 2. THE Plugin test suite SHALL cover external sync for create, rename, modify and delete.
 3. THE Plugin test suite SHALL cover legend cycle order, pinned and bookmark toggles, and the lock rule that a 🔒 entry blocks cycling, using one table-driven test set.
-4. THE Plugin test suite SHALL cover `hashTagPath`, `checkIfTagIsValid`, `sanitizeFileName`, `toHashtagSafe`, tag normalization and `getTags`.
+4. THE Plugin test suite SHALL cover `hashTagPath`, `checkIfTagIsValid`, `checkFileName`, `checkFolderName`, tag normalization and `getTags`.
 5. THE Plugin test suite SHALL compare serializer output and a sample vault against golden files in `src/__tests__/golden/`.
 6. FOR ALL valid `FolderMetadata` values, serializing then parsing then serializing SHALL produce an equivalent value (round-trip property).
 7. THE Plugin SHALL provide the Manual_Checklist, covering drag and drop, modals, view state restore, popout windows, clipboard and storage restore.
@@ -148,6 +161,12 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 15. IF decision D-30 selects removal, THEN THE Plugin SHALL remove the command and `shiftTagsFromBodyToMetadata`.
 16. THE Plugin SHALL read and write tags in YAML frontmatter only, and SHALL treat notes with only inline `#tags` as untagged.
 17. WHILE decision D-34 is open, THE Plugin SHALL keep the current drag-and-drop behavior for Ctrl plus empty source parent.
+18. THE Plugin SHALL release the lock flag on every error return of every operation that takes the flag, so that a failed `renameFolder` (the removal of the old tag fails) or a failed `removeFileFromFolder` (the `TFile` is missing) leaves the Plugin unlocked (A4-10).
+19. THE Plugin SHALL have the tests for criterion 18 written and failing before the fix, and the release-on-failure tests SHALL be reused when B1-02 replaces the flag with the OperationLock.
+20. WHEN a folder is renamed to its own current name, THE Plugin SHALL return success with the path unchanged, SHALL edit no note, SHALL rename no metadata file and SHALL NOT broadcast a change (A4-11).
+21. WHEN a folder is renamed to a name that a sibling folder has, THE Plugin SHALL append a number (`name_1`).
+22. WHEN `moveFolderToFolder` calls `renameFolder` with a generated name, THE Plugin SHALL keep the current behavior.
+23. WHEN task A4-11 starts, THE owner SHALL confirm the behavior change of criterion 20, and the defaults SHALL be that a case-only name change stays a new name and that an unchanged name closes the dialog without a notice.
 
 ### Requirement 7: Folder metadata storage through the vault adapter (A5)
 
@@ -277,7 +296,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 5. THE operation modules SHALL NOT acquire the OperationLock and SHALL NOT import `Modal` or open UI.
 6. THE input, confirm and select modals and the rename, new, delete, copy and move prompts SHALL live in `ui/modals` and SHALL call the UiApi.
 7. THE `revealFileInNavigation`, `openFileInNewTab`, `openTagExplorerInNewTab` and `openRaindropInSidebar` helpers SHALL live in `ui/workspaceHelpers.ts` with the `app` injected, with no use of `window.app`.
-8. THE Plugin SHALL keep one `sanitizeFileName` and one `toHashtagSafe` in `utils/fileNames.ts`.
+8. THE Plugin SHALL keep the name checks in `utils/nameValidation.ts` (`checkFileName`, `checkFolderName`, `InvalidNameError`) and the checks in the create and rename paths when the operations move, and no name-cleaning helper SHALL exist.
 9. THE file `src/orchestrator.ts` SHALL NOT exist, and `app/orchestrator.ts` SHALL be at most about 200 lines.
 10. WHEN a physical edit fails, THE operation SHALL return a failed `Result` and SHALL leave the Tree unchanged.
 11. THE operation modules SHALL be at most about 300 lines each, and `folderOps` MAY split into `folderOps` and `folderCopyOps`.

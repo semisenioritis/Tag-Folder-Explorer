@@ -330,7 +330,7 @@ Behavior changes versus today, both following the owner's single-authority princ
 | `orchestrator.ts` legend, pinned, bookmark (L3254-6626, about 32 mutators and 3 readers) | `operations/AttributeService` (one engine, descriptor per kind) |
 | `orchestrator.ts` modal prompts (L6740-7250) | `ui/modals` call `UiApi`; operations never open UI |
 | `orchestrator.ts` `revealFileInNavigation` (L7254) | `ui` workspace helper |
-| `orchestrator.ts` `writeToRollbackRegister`, `toHashtagSafe`, `toSafeFileName` | rollback removed (design kept in docs); helpers in `utils/` (single copy) |
+| `orchestrator.ts` `writeToRollbackRegister`, `toHashtagSafe`, `toSafeFileName` | rollback removed (design kept in docs); the two name cleaners were removed too: names are checked, not cleaned (`utils/nameValidation.ts`, D-38, D-39) |
 | `ControllerInterface` (60 pass-throughs) | `UiApi` (slim, grouped) |
 | `ModelInterface` and controller `read*` | `TreeQueries` (per-section methods, batched status data) |
 | `fileEditor.ts` part 1 (note YAML) | `io/noteEditor` |

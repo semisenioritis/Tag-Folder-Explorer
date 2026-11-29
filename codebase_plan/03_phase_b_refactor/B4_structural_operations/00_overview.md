@@ -10,7 +10,7 @@ Move the remaining orchestrator logic (file and folder operations, clipboard, mo
 - Structural folder operations: `createFolderInFolder` (530), `renameFolder` (712), `removeFolderFromFolder` (1080), `moveFolderToFolder` (1384), `duplicateFolder` (2263), `recreateFolder` (2600), `updateFolderDescription` (2005), `updateFolderRaindropioLink` (2064), `updateFolderLegend` (2127).
 - Clipboard: `copyFilesAndFolders` (2961), `cutFilesAndFolders` (3018), `pasteFilesAndFolders` (3075).
 - Modal prompts (about 6740 to 7250): `triggerRenameModal`, `triggerNewFileOrFolderModal`, `triggerDeleteModal`, `triggerCopyModal`, `triggerMoveModal`, and similar.
-- Utilities: `toHashtagSafe` (6889), `toSafeFileName` (6903), `revealFileInNavigation` (7254).
+- Utilities: `revealFileInNavigation` (7254). (`toHashtagSafe` and `toSafeFileName` no longer exist: names are checked, not cleaned. D-38, D-39.)
 - `addFileToTagpath` (called from external drops).
 
 ## Target modules
@@ -24,7 +24,7 @@ operations/
 app/orchestrator.ts   run(label, fn) wrapper: lock, context, journal, error to Result, bus emit; exposes the operations
 ui/modals/            input, confirm, select modals + prompts that call UiApi
 ui/workspaceHelpers.ts  openFileInNewTab, openTagExplorerInNewTab, openRaindropInSidebar, revealFileInNavigation
-utils/fileNames.ts    sanitizeFileName, toHashtagSafe
+utils/nameValidation.ts    checkFileName, checkFolderName, InvalidNameError (already in place, D-38 and D-39)
 ```
 
 ## Tasks

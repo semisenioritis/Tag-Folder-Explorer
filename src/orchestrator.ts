@@ -5,10 +5,10 @@ import { FileLeaf } from "./FileLeaf";
 import * as fileEditor from "./fileEditor";
 import type { ITagNode, IFileLeaf } from "./interfaces";
 import { toStringList, type Frontmatter, type MetaRecord } from "./types/frontmatter";
-import type { Result } from "./types/result";
+import { errorMessage, type Result } from "./types/result";
 import { parseClipboardPayload, type ClipboardPayload } from "./types/clipboard";
 import { isFileExplorerView } from "./utils/obsidianShims";
-import { sanitizeFileName, toHashtagSafe } from "./utils/fileNames";
+import { checkFileName, checkFolderName, InvalidNameError } from "./utils/nameValidation";
 
 import type TagFolderPlugin from "./main";
 
@@ -329,13 +329,19 @@ export class Orchestrator {
 
     ): Promise<Result<{ file?: TFile }>> {
         try {
+            // The name is checked, never changed. An unsafe name stops here, before anything is touched.
+            const nameCheck = checkFileName(fileName)
+            if (!nameCheck.valid) {
+                return { success: false, error: new InvalidNameError(nameCheck.message) }
+            }
+            fileName = nameCheck.name
+
             if ((!this.getInconsistencyFlag() && owner) || !owner){
 
 
                 if (owner){this.setInconsistencyFlag(true)}
 
                 let createdFile: TFile | null = null;
-                fileName = sanitizeFileName(fileName)
         // 🔴 write action divider
         // 🔴 write action start
         // 🔴 write action plan
@@ -449,6 +455,12 @@ export class Orchestrator {
         owner: boolean = true
     ): Promise<Result<{ nodePath?: string }>> {
         try {
+            // The name is checked, never changed. An unsafe name stops here, before anything is touched.
+            const nameCheck = checkFolderName(folderName)
+            if (!nameCheck.valid) {
+                return { success: false, error: new InvalidNameError(nameCheck.message) }
+            }
+            folderName = nameCheck.name
 
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -466,7 +478,6 @@ export class Orchestrator {
                         return { success: false, error: `Parent tag node not found for path: ${folderTagPath}` };
                     }
 
-                    folderName = toHashtagSafe(folderName)
                     // Check if tagfolder with same name exists and find unique name
                     let finalFolderName = folderName;
                     let counter = 1;
@@ -566,8 +577,6 @@ export class Orchestrator {
                         return { success: false, error: `TFile not found at path: ${filePath}` };
                     }
 
-                    newFileName = sanitizeFileName(newFileName)
-
                     // Rename the physical file
                     const renameResult = await fileEditor.renameFile(this.app, tFile, newFileName);
                     if (!renameResult.success) {
@@ -640,7 +649,6 @@ export class Orchestrator {
                 }
 
                 let oldTagName = targetNode.getName()
-                newTagName = newTagName.replace(/\s+/g, '_').replace(/[^\p{L}\p{N}_\-\p{Extended_Pictographic}]/gu, '')
 
                 // Retrieve parent tagnode
                 const parentNode = targetNode.getParent();
@@ -6436,6 +6444,17 @@ export class Orchestrator {
 
 
     /**
+     * Passes the outcome of an operation on to the modal that started it. A failed operation throws,
+     * so the modal stays open and shows the reason. A successful one lets the modal close.
+     */
+    private requireSuccess(result: Result): void {
+        if (!result.success) {
+            // A message written for the user (an unsafe name) is passed on unchanged, so the modal shows it as written.
+            throw result.error instanceof InvalidNameError ? result.error : new Error(errorMessage(result.error));
+        }
+    }
+
+    /**
      * Rename a file/folder given the tagpath, by triggering the Rename modal.
      * 
      * @param tagPath - The tag path of the destination folder
@@ -6468,7 +6487,9 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.renameFile( inputValue, path)
+                        const check = checkFileName(inputValue ?? "")
+                        if (!check.valid) { throw new InvalidNameError(check.message) }
+                        this.requireSuccess(await this.renameFile( check.name, path))
                     },
                     onCancel: () => {}
                     });
@@ -6488,7 +6509,11 @@ export class Orchestrator {
                     onOpen: () => {},
                     onClose: () => {},
     
-                    onConfirm: async(inputValue) => await this.renameFolder(path, inputValue),
+                    onConfirm: async(inputValue) => {
+                        const check = checkFolderName(inputValue ?? "")
+                        if (!check.valid) { throw new InvalidNameError(check.message) }
+                        this.requireSuccess(await this.renameFolder(path, check.name))
+                    },
                     onCancel: () => {}
                     });
     
@@ -6498,16 +6523,10 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
         } catch (error) {
-            logger.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerRenameModal:", error);
             return { success: false, error };
         }
     }
@@ -6542,12 +6561,12 @@ export class Orchestrator {
 
                         let newName
 
-                        if(inputValue ==""){
+                        if((inputValue ?? "").trim() == ""){
                             newName = undefined
                         } else{
                             newName = inputValue
                         }
-                        await this.createFileInTagFolder( parentpath, newName)
+                        this.requireSuccess(await this.createFileInTagFolder( parentpath, newName))
                     },
                     onCancel: () => {}
                     });
@@ -6570,12 +6589,12 @@ export class Orchestrator {
 
                         let newName
 
-                        if(inputValue ==""){
+                        if((inputValue ?? "").trim() == ""){
                             newName = undefined
                         } else{
                             newName = inputValue
                         }
-                        await this.createFolderInFolder( parentpath, newName)
+                        this.requireSuccess(await this.createFolderInFolder( parentpath, newName))
                     },
                     onCancel: () => {}
                     });
@@ -6586,17 +6605,11 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
 
         } catch (error) {
-            logger.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerNewFileOrFolderModal:", error);
             return { success: false, error };
         }
     }
@@ -6628,7 +6641,7 @@ export class Orchestrator {
     
                     onConfirm: async() => {
 
-                        await this.removeFileFromFolder( parentpath, path)
+                        this.requireSuccess(await this.removeFileFromFolder( parentpath, path))
                     },
                     onCancel: () => {}
                     });
@@ -6649,7 +6662,7 @@ export class Orchestrator {
     
                     onConfirm: async() => {
 
-                        await this.removeFolderFromFolder( path)
+                        this.requireSuccess(await this.removeFolderFromFolder( path))
                     },
                     onCancel: () => {}
                     });
@@ -6660,16 +6673,10 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
         } catch (error) {
-            logger.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerDeleteModal:", error);
             return { success: false, error };
         }
     }
@@ -6716,7 +6723,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.moveFileToFolder(parentpath, inputValue, path)
+                        this.requireSuccess(await this.moveFileToFolder(parentpath, inputValue, path))
                     },
                     onCancel: () => {}
                     });
@@ -6739,7 +6746,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.moveFolderToFolder(parentpath, inputValue, path)
+                        this.requireSuccess(await this.moveFolderToFolder(parentpath, inputValue, path))
                     },
                     onCancel: () => {}
                     });
@@ -6750,16 +6757,10 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
         } catch (error) {
-            logger.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerMoveModal:", error);
             return { success: false, error };
         }
     }
@@ -6806,7 +6807,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.copyFileToFolder(parentpath, inputValue, path)
+                        this.requireSuccess(await this.copyFileToFolder(parentpath, inputValue, path))
                     },
                     onCancel: () => {}
                     });
@@ -6829,7 +6830,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.recreateFolder(path, inputValue)
+                        this.requireSuccess(await this.recreateFolder(path, inputValue))
                     },
                     onCancel: () => {}
                     });
@@ -6840,16 +6841,10 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
         } catch (error) {
-            logger.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerCopyModal:", error);
             return { success: false, error };
         }
     }
@@ -6894,7 +6889,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.updateLegendOfFile(inputValue, path, parentpath )                       
+                        this.requireSuccess(await this.updateLegendOfFile(inputValue, path, parentpath ))                       
 
                     },
                     onCancel: () => {}
@@ -6918,7 +6913,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.updateLegendForFolder(inputValue, path )                       
+                        this.requireSuccess(await this.updateLegendForFolder(inputValue, path ))                       
                     },
                     onCancel: () => {}
                     });
@@ -6929,16 +6924,10 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
         } catch (error) {
-            logger.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerLegendModal:", error);
             return { success: false, error };
         }
     }
