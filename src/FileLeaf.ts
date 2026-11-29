@@ -199,9 +199,6 @@ export class FileLeaf implements IFileLeaf {
 			// For now, setting k = 200 characters as a reasonable preview length
 			const k = 200;
 
-			// Get the cached metadata to find where content starts
-			const metadata = this.app.metadataCache.getFileCache(this.file);
-
 			// Read file content from Obsidian's cache-aware API
 			let content = await this.app.vault.cachedRead(this.file);
 

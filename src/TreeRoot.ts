@@ -1,5 +1,4 @@
 import { App, TFile, TFolder } from "obsidian";
-import { FileSystemAdapter } from "obsidian";
 import { createHash } from "crypto";
 import type {
 	ITreeRoot,
@@ -1101,8 +1100,6 @@ export class TreeRoot implements ITreeRoot {
 			if (tagnodePath.startsWith("#")) {
 				tagnodePath = tagnodePath.slice(1);
 			}
-			const crypto = require("crypto");
-
 			function hashPath(path: string) {
 				return createHash("sha256").update(path).digest("hex");
 			}
