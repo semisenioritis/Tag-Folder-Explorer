@@ -4,7 +4,7 @@ import * as path from "path";
 import * as fs from "fs";
 import { hashTagPath } from "./utils/hash";
 import { normalizeTag } from "./utils/tags";
-import { sanitizeFileName } from "./utils/fileNames";
+import { checkFileName } from "./utils/nameValidation";
 import { getPropertyTypes, getVaultBasePath } from "./utils/obsidianShims";
 import {
 	asList,
@@ -37,7 +37,13 @@ export async function createNewFile(
 		const extension = ".md";
 		// Build the full path
 		const folderPath = path ? `${path}/` : "";
-		fileName = sanitizeFileName(fileName);
+		// The name is checked, never changed. An unsafe name never reaches Obsidian.
+		const check = checkFileName(fileName);
+		if (!check.valid) {
+			logger.debug("Refused to create a note with an unsafe name:", fileName);
+			return { success: false, file: null };
+		}
+		fileName = check.name;
 
 		// Find a unique file name
 		let finalName = fileName + extension;
@@ -120,28 +126,35 @@ export async function renameFile(
 	newName: string,
 ): Promise<{ success: boolean; file: TFile }> {
 	try {
+		// The name is checked here as a last line of defence, never changed. An unsafe name never
+		// reaches Obsidian. A "/" in it, for example, would move the note into another folder.
+		const check = checkFileName(newName);
+		if (!check.valid) {
+			logger.debug("Refused to rename a note to an unsafe name:", newName);
+			return { success: false, file };
+		}
+		const name = check.name;
+
 		const extension = file.extension;
-		const folderPath = file.parent ? `${file.parent.path}` : "";
-		newName = sanitizeFileName(newName);
+		// Obsidian gives the vault root the path "/" and every other folder a path with no trailing
+		// slash (for example "test" or "a/b"), so a slash is needed between the folder and the name.
+		const parentPath = file.parent?.path ?? "";
+		const folderPath = parentPath === "" || parentPath === "/" ? "" : `${parentPath}/`;
 
 		// Find a unique file name
-		let finalName = `${newName}.${extension}`;
+		let finalName = `${name}.${extension}`;
 		let counter = 1;
 
-		let normalizedPath = `${folderPath}${finalName}`.replace(/^\/+/, "");
-
 		while (true) {
-			const existingFile = app.vault.getAbstractFileByPath(normalizedPath);
+			const existingFile = app.vault.getAbstractFileByPath(`${folderPath}${finalName}`);
 			if (!existingFile || existingFile === file) {
 				break;
 			}
-			finalName = `${newName} ${counter}.${extension}`;
+			finalName = `${name} ${counter}.${extension}`;
 			counter++;
-			normalizedPath = `${folderPath}${finalName}`.replace(/^\/+/, "");
 		}
 
-		const newPath = `${folderPath}${finalName}`;
-		await app.fileManager.renameFile(file, newPath);
+		await app.fileManager.renameFile(file, `${folderPath}${finalName}`);
 
 		return { success: true, file };
 	} catch (error) {

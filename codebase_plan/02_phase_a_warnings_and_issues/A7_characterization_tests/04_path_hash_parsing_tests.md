@@ -13,8 +13,8 @@ Pin the small pure functions whose output is persisted or user visible.
 | `TagNode.getMetadataFilePath()` | Same name as above for `a/b` |
 | `TreeRoot.extractTagPathFromFilename` | A valid file whose name equals the hash of its `path` property returns the path (leading `#` stripped); a file with a mismatching hash, a non-object JSON, or a missing `path` returns `''` |
 | `checkIfTagIsValid(tag)` | Allowed characters `[a-zA-Z0-9_/-]` after the regex fix (A2-02); empty string, spaces, unicode, trailing slash, leading `#`. Same results before and after the regex change |
-| `sanitizeFileName` / `toSafeFileName` | Removes `[ ] # ^ | \ / : ?`, trims; empty result handling; same output as before for sample names |
-| `toHashtagSafe` | Sample names to hashtag-safe forms (current behavior) |
+| `checkFileName` | Done in `nameValidation.test.ts` (D-38, D-39): every forbidden character, empty and whitespace-only names, trimming. The old `sanitizeFileName` no longer exists |
+| `checkFolderName` | Done in `nameValidation.test.ts`: allowed set, the characters named in the message, and parity with `checkIfTagIsValid`. The old `toHashtagSafe` no longer exists |
 | `getTags(fm)` | Array, string, `#`-prefixed, mixed, non-string members, missing |
 | `toStringList` | string, string[], undefined, other types |
 | `parseJsonRecord` | valid object, array, primitive, invalid JSON |

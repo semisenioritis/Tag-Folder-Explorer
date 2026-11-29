@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { checkIfTagIsValid, createNewFile, renameFile } from "../fileEditor";
+import { describe, expect, it } from "vitest";
+import { checkIfTagIsValid } from "../fileEditor";
 
 // A2-02 characterization tests. They were run against the code before the regex literals were
 // rewritten, so they prove the rewrite changed no observable result.
@@ -32,64 +32,8 @@ describe("checkIfTagIsValid", () => {
 	});
 });
 
-// The characters the filename sanitiser removes: [ ] # ^ | \ / : ?
-const FORBIDDEN = "[]#^|\\/:?";
-
-describe("file name sanitiser regex", () => {
-	const OLD = /[\[\]#^|\\\/:\?]/g;
-	const NEW = /[[\]#^|\\/:?]/g;
-
-	it("matches exactly the same characters for every code unit below 0x250", () => {
-		for (let code = 0; code < 0x250; code++) {
-			const ch = String.fromCharCode(code);
-			expect(ch.replace(NEW, ""), `code ${code}`).toBe(ch.replace(OLD, ""));
-		}
-	});
-
-	it("removes every forbidden character and nothing else", () => {
-		for (const ch of FORBIDDEN) {
-			expect(`a${ch}b`.replace(NEW, "")).toBe("ab");
-		}
-		expect("My Note (v2) - final.draft".replace(NEW, "")).toBe("My Note (v2) - final.draft");
-	});
-});
-
-describe("createNewFile sanitises the name", () => {
-	function fakeApp(existing: string[] = []) {
-		const create = vi.fn(async (path: string) => ({ path }));
-		const app = {
-			vault: {
-				adapter: { exists: async (p: string) => existing.includes(p) },
-				create,
-			},
-		};
-		return { app: app as never, create };
-	}
-
-	it("strips forbidden characters and trims", async () => {
-		const { app, create } = fakeApp();
-		const r = await createNewFile(app, "", `  a${FORBIDDEN}b  `);
-		expect(r.success).toBe(true);
-		expect(create).toHaveBeenCalledWith("ab.md", "");
-	});
-
-	it("keeps the folder path and picks a free name", async () => {
-		const { app, create } = fakeApp(["Dir/Note.md"]);
-		await createNewFile(app, "Dir", "No/te".replace("/", ""));
-		expect(create).toHaveBeenCalledWith("Dir/Note 1.md", "");
-	});
-});
-
-describe("renameFile sanitises the name", () => {
-	it("strips forbidden characters before renaming", async () => {
-		const renameFileSpy = vi.fn(async () => undefined);
-		const file = { extension: "md", parent: { path: "Dir/" } };
-		const app = {
-			vault: { getAbstractFileByPath: () => null },
-			fileManager: { renameFile: renameFileSpy },
-		};
-		const r = await renameFile(app as never, file as never, `x${FORBIDDEN}y `);
-		expect(r.success).toBe(true);
-		expect(renameFileSpy).toHaveBeenCalledWith(file, "Dir/xy.md");
-	});
-});
+// The A2-02 tests for the file name sanitiser (the regex, createNewFile and renameFile) were removed
+// on purpose. Names are now checked, never changed (D-38 renaming, D-39 creating), so there is no
+// sanitiser left to test. renameFile also used a parent path of "Dir/", which Obsidian never returns
+// (a folder path has no trailing slash), and that hid a bug in how the new path was built. The new
+// behavior is tested in renameFile.test.ts, createNewFile.test.ts and nameValidation.test.ts.

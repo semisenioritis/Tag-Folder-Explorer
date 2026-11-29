@@ -1,4 +1,35 @@
-import { Modal, App } from "obsidian";
+import { Modal, App, Notice } from "obsidian";
+import { logger } from "./utils/logger";
+import { errorMessage } from "./types/result";
+import { InvalidNameError } from "./utils/nameValidation";
+
+/**
+ * Runs a confirm handler for a modal. The handler may be async. The confirm button is disabled while
+ * it runs, so a second click cannot start it twice. The modal closes when the handler succeeds. When
+ * it fails (throws or rejects) the modal stays open, so the user can fix the input, and a notice
+ * shows the reason. A message for an unsafe name is shown as written. Any other failure is shown
+ * after "Action failed:".
+ */
+async function confirmThenClose(
+	modal: Modal,
+	confirmBtn: HTMLButtonElement,
+	handler: () => void | Promise<void>,
+): Promise<void> {
+	confirmBtn.disabled = true;
+	try {
+		await handler();
+		modal.close();
+	} catch (error) {
+		if (error instanceof InvalidNameError) {
+			// not a fault: the user typed a name that is not allowed
+			new Notice(error.message);
+		} else {
+			logger.error("Modal action failed:", error);
+			new Notice(`Action failed: ${errorMessage(error)}`);
+		}
+		confirmBtn.disabled = false;
+	}
+}
 
 interface ModalConfig {
 	confirmText?: string;
@@ -10,7 +41,7 @@ interface ModalConfig {
 	onOpen?: () => void;
 	onClose?: () => void;
 
-	onConfirm: (inputValue?: string) => void;
+	onConfirm: (inputValue?: string) => void | Promise<void>;
 	onCancel: () => void;
 }
 
@@ -58,8 +89,7 @@ export class InputModal extends Modal {
 
 		confirmBtn.onclick = () => {
 			const value = this.inputEl.value;
-			this.config.onConfirm(value);
-			this.close();
+			void confirmThenClose(this, confirmBtn, () => this.config.onConfirm(value));
 		};
 
 		// Cancel button
@@ -108,8 +138,7 @@ export class ConfirmationModal extends Modal {
 		confirmBtn.addClass("modal-left-button");
 
 		confirmBtn.onclick = () => {
-			this.config.onConfirm();
-			this.close();
+			void confirmThenClose(this, confirmBtn, () => this.config.onConfirm());
 		};
 
 		// Cancel button
@@ -142,7 +171,7 @@ interface SingleSelectModalConfig {
 	onOpen?: () => void;
 	onClose?: () => void;
 
-	onConfirm: (selectedValue: string) => void;
+	onConfirm: (selectedValue: string) => void | Promise<void>;
 	onCancel: () => void;
 }
 
@@ -195,8 +224,7 @@ export class SingleSelectModal extends Modal {
 
 		confirmBtn.onclick = () => {
 			const value = this.selectEl.value;
-			this.config.onConfirm(value);
-			this.close();
+			void confirmThenClose(this, confirmBtn, () => this.config.onConfirm(value));
 		};
 
 		// Cancel button

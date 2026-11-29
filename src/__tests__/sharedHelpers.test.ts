@@ -3,7 +3,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { VIEW_TYPE_TAG_EXPLORER } from "../constants";
 import { metadataRecomputeName } from "../fileEditor";
-import { sanitizeFileName, toHashtagSafe } from "../utils/fileNames";
 import { hashTagPath } from "../utils/hash";
 import { normalizeTag } from "../utils/tags";
 import { createFakeVault, type FakeVault } from "./helpers/fakeVault";
@@ -15,16 +14,8 @@ import { createFakeVault, type FakeVault } from "./helpers/fakeVault";
 function legacyHashPath(path: string): string {
 	return createHash("sha256").update(path).digest("hex");
 }
-/** Verbatim copy of the old `Orchestrator.toSafeFileName` (after the A2-02 regex cleanup). */
-function legacyToSafeFileName(name: string) {
-	return name.replace(/[[\]#^|\\/:?]/g, "").trim();
-}
-/** Verbatim copy of the old `Orchestrator.toHashtagSafe`. */
-function legacyToHashtagSafe(str: string) {
-	return str
-		.replace(/\s+/g, "_")
-		.replace(/[^\p{L}\p{N}_\-\p{Extended_Pictographic}]/gu, "");
-}
+// `sanitizeFileName` and `toHashtagSafe` were collapsed here in A2-04 and removed later: names are now
+// checked, never cleaned (D-38 renaming, D-39 creating). See nameValidation.test.ts.
 
 describe("constants", () => {
 	it("keeps the view type id that is stored in users' saved layouts", () => {
@@ -70,50 +61,6 @@ describe("normalizeTag", () => {
 		expect(normalizeTag(input)).toBe(expected);
 		// the inline expression this helper replaced
 		expect(normalizeTag(input)).toBe(input.startsWith("#") ? input.slice(1) : input);
-	});
-});
-
-describe("sanitizeFileName", () => {
-	const names = [
-		"plain",
-		"  padded  ",
-		"a[b]c#d^e|f\\g/h:i?j",
-		"My Note (v2) - final.draft",
-		"???",
-		"",
-		"日本語/ノート",
-		"tab\tin\nname",
-	];
-	it.each(names)("matches the old toSafeFileName for %j", (n) => {
-		expect(sanitizeFileName(n)).toBe(legacyToSafeFileName(n));
-	});
-
-	it("removes exactly the forbidden characters and trims", () => {
-		expect(sanitizeFileName("  [#^|\\/:?]x  ")).toBe("x");
-		expect(sanitizeFileName(" a b ")).toBe("a b");
-	});
-});
-
-describe("toHashtagSafe", () => {
-	const inputs = [
-		"My Folder",
-		"  two  spaces ",
-		"a.b,c!d",
-		"keep_under-score",
-		"emoji 🏠 ok",
-		"ünïcode Text 123",
-		"日本語 タグ",
-		"/slash/and#hash",
-		"",
-	];
-	it.each(inputs)("matches the old toHashtagSafe for %j", (s) => {
-		expect(toHashtagSafe(s)).toBe(legacyToHashtagSafe(s));
-	});
-
-	it("gives the documented results", () => {
-		expect(toHashtagSafe("My Folder")).toBe("My_Folder");
-		expect(toHashtagSafe("a.b,c!d")).toBe("abcd");
-		expect(toHashtagSafe("emoji 🏠 ok")).toBe("emoji_🏠_ok");
 	});
 });
 

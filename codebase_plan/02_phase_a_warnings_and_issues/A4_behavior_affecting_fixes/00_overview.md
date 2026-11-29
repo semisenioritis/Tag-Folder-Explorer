@@ -21,6 +21,8 @@ A1 to A3 preserve behavior. A4 does not. Isolating these changes keeps the diff 
 | 07 | [Reuse the existing leaf](07_reuse_existing_leaf.md) | The command focuses an existing view | UX |
 | 08 | [Exclusion parsing and settings recompute](08_exclusion_parsing_and_settings_recompute.md) | Trimmed lines; tree refreshes when settings change | Bug (unconfirmed) |
 | 09 | [Remove body-tag functions](09_remove_body_tag_functions.md) | Unsafe body slicing code deleted; YAML-only scope documented | Owner point 5, D-02 |
+| 10 | [Release the lock flag on every failure](10_release_lock_flag_on_every_failure.md) | A failed folder rename or file removal no longer leaves the UI locked | Bug found in A3-04 follow-up |
+| 11 | [Rename a folder to its own name](11_rename_folder_to_its_own_name.md) | Renaming a folder to its current name does nothing instead of renaming it to `name_1` | Found in A3-04 follow-up, owner to confirm |
 
 ## Exit criteria
 

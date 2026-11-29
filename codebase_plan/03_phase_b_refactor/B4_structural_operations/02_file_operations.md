@@ -20,7 +20,7 @@ Move the file-level operations into `operations/fileOps.ts` with tests.
 ## Facts to carry
 
 - `createFileInTagFolder` first creates the note at the vault root (`createNewFile(app, "", fileName)`) with `toSafeFileName`, then adds the tag. Keep, unless the owner wants new notes created inside a real folder.
-- Filename sanitising: `sanitizeFileName` (A2-04).
+- Names are checked with `checkFileName` (D-38, D-39), never cleaned. The check already sits in `createFileInTagFolder` and the rename prompt; keep it when the operations move.
 - `createNewFile` uses `adapter.exists` in a loop to find a free name; replace with `vault.getAbstractFileByPath(normalizePath(...))` (cheaper, case-aware; part of this task).
 - The three-phase order: if the physical edit fails, return `fail(...)` and leave the tree unchanged.
 - Tag path handling: `checkIfTagIsValid`, leading `#` normalization via `normalizeTag`.
