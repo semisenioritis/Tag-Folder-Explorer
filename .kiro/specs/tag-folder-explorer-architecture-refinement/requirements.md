@@ -6,7 +6,7 @@ Tag Folder Explorer is a desktop-only Obsidian community plugin (TypeScript, Sve
 
 This feature delivers the plan in `codebase_plan/`. Phase A fixes review warnings and correctness issues in place (A0 to A7). Phase B restructures the code base into layers with one-way dependencies (B1 to B8). The requirements honor the owner decisions in `codebase_plan/00_context_and_decisions/02_decisions_log.md` and the rules in `AGENTS.md`.
 
-Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-30 to D-34) have a stated default behavior below.
+Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-30 to D-34 and D-37) have a stated default behavior below.
 
 ## Glossary
 
@@ -106,6 +106,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 5. THE Plugin modals SHALL accept async callbacks and await them.
 6. IF an operation fails, THEN THE Plugin SHALL show a `Notice` with a short message describing the failure.
 7. IF an operation started from a modal fails, THEN THE modal SHALL follow the stay-open or close policy defined in task A3-05.
+8. WHILE decision D-37 is open, WHEN a note is renamed into an excluded folder outside the Plugin, THE TreeSynchronizer SHALL keep the current behavior (the note stays in the tree, because the delete handler is called with the new path while the path map holds the old path), and the characterization test SHALL record it as current behavior.
 
 ### Requirement 5: Characterization tests (A7)
 
@@ -120,7 +121,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 5. THE Plugin test suite SHALL compare serializer output and a sample vault against golden files in `src/__tests__/golden/`.
 6. FOR ALL valid `FolderMetadata` values, serializing then parsing then serializing SHALL produce an equivalent value (round-trip property).
 7. THE Plugin SHALL provide the Manual_Checklist, covering drag and drop, modals, view state restore, popout windows, clipboard and storage restore.
-8. THE Plugin SHALL record current quirks, including the inverted Ctrl plus empty-parent drag-and-drop branch (D-34), as tests or checklist entries marked as current behavior.
+8. THE Plugin SHALL record current quirks, including the inverted Ctrl plus empty-parent drag-and-drop branch (D-34) and the rename-into-excluded-folder behavior (D-37), as tests or checklist entries marked as current behavior.
 9. WHEN A7 is complete, THE Manual_Checklist SHALL have been executed once in a test vault and the result recorded.
 10. THE A7 tests SHALL run before the A4 and A5 tasks begin.
 

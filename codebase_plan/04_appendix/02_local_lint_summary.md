@@ -68,4 +68,14 @@ Tool: ESLint 10.15.0 with `typescript-eslint` 8.x and `eslint-plugin-obsidianmd`
 
 ## Record of later runs
 
-(Empty. Append `date, sub-phase, total, per-rule changes` after each run.)
+Totals include the 30 `svelte/*` findings from `eslint-plugin-svelte` (added in A0-01). They are not part of the scanner mirror. "Scanner-style" means the total without them.
+
+| Sub-phase | Total | Scanner-style | Main change |
+|---|---|---|---|
+| after A1 (start of A2) | 186 | 156 | type-safety rules cleared; baseline for A2 |
+| A2-01 | 167 | 137 | `no-unused-vars` 33 to 15 (the 15 left are the D-17 lock items, kept by decision) |
+| A2-02 | 129 | 99 | `no-useless-escape`, `no-useless-assignment`, `no-empty`, `await-thenable` to 0 |
+| A2-03 | 119 | 89 | `prefer-active-doc`, `prefer-window-timers`, `prefer-instanceof`, `prefer-create-el` to 0 |
+| A2-04 | 108 | 78 | `hardcoded-config-path` to 0 (rollback code removed) |
+| A2-05 | 73 | 43 | `no-console` 45 to 0 |
+| A3-01 | 69 | 39 | `no-floating-promises` 10 to 6 (the 4 sync-handler sites) |

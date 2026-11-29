@@ -10,7 +10,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - After each task, `npm run lint`, `npm run check`, `npm test` and `npm run build` pass, except where a task states a known warning.
 - A task that changes behavior states the change and names the covering test or Manual_Checklist item.
 - Each sub-phase overview in `codebase_plan/` records the lint finding count before and after.
-- Open decisions keep their default behavior: D-30 (keep the pull-tags command), D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk).
+- Open decisions keep their default behavior: D-30 (keep the pull-tags command), D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead).
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Keep it unchanged and do not delete, rename, annotate or refactor it. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 
 ## Tasks
@@ -108,8 +108,10 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 3.11_
 
 - [ ] 4. A3: Promise correctness and user feedback
-  - [ ] 4.1 Await the sync handlers (A3-01)
+  - [x] 4.1 Await the sync handlers (A3-01)
     - Make the synchronizer complete the tree update before the broadcast on rename and modify
+    - Executed: the four calls are awaited and each branch returns right after; tests in `src/__tests__/syncHandlers.test.ts`
+    - Finding D-37 (open): rename into an excluded folder leaves the note in the tree because the delete handler gets the new path; keep it unchanged and record it as a test
     - _Requirements: 4.1, 4.2_
 
   - [ ] 4.2 Order Svelte unmount and mount (A3-02)
@@ -138,6 +140,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 6.2 Write sync diff tests (A7-02)
     - Cover create, rename, modify and delete
+    - Record the D-37 rename-into-excluded-folder behavior as current behavior
     - _Requirements: 5.2_
 
   - [ ] 6.3 Write table-driven attribute logic tests (A7-03)

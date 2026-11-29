@@ -147,11 +147,15 @@ export class Orchestrator {
 
             let oldFileLeaf = this.treeRoot.fileLeafRetriever(oldPath)
             if (!oldFileLeaf){
-                this.syncExternalFileCreation(file)
+                // the creation handler invalidates the cache and broadcasts itself, once the tree is updated
+                await this.syncExternalFileCreation(file);
+                return;
             }else{
 
                 if (this.treeRoot.isExcludedFolder(file.parent?.path || "")) {
-                    this.syncExternalFileDelete(file)
+                    // the deletion handler invalidates the cache and broadcasts itself, once the tree is updated
+                    await this.syncExternalFileDelete(file);
+                    return;
                 }else{
                     oldFileLeaf.editFileName(file.basename);
                     oldFileLeaf.editPath(file.path);
@@ -193,11 +197,15 @@ export class Orchestrator {
             }
 
             if (this.treeRoot.isExcludedFolder(file.parent?.path || "")) {
-                this.syncExternalFileDelete(file)
+                // the deletion handler invalidates the cache and broadcasts itself, once the tree is updated
+                await this.syncExternalFileDelete(file);
+                return;
             }else{
                 let currFileLeaf = this.treeRoot.fileLeafRetriever(file.path)
                     if (!currFileLeaf){
-                        this.syncExternalFileCreation(file)
+                        // the creation handler invalidates the cache and broadcasts itself, once the tree is updated
+                        await this.syncExternalFileCreation(file);
+                        return;
                     }else{
                         const oldTagPaths = this.treeRoot.getAllInstancesOfFile(currFileLeaf.getName(), currFileLeaf.getPath());
 
