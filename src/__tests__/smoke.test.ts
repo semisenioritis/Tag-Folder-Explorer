@@ -8,6 +8,7 @@ const settings: TagFolderPluginSettings = {
 	folderPathsToSkip: "",
 	showObsMetaData: false,
 	fieldsToSkip: "",
+	debugLogging: false,
 };
 
 describe("test harness smoke test", () => {

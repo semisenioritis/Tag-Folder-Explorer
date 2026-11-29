@@ -14,6 +14,7 @@ const settings: TagFolderPluginSettings = {
 	folderPathsToSkip: "",
 	showObsMetaData: false,
 	fieldsToSkip: "",
+	debugLogging: false,
 };
 
 let vault: FakeVault | undefined;

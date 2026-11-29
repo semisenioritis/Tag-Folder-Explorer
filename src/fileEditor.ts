@@ -1,4 +1,5 @@
 import { App, TFile, normalizePath } from "obsidian";
+import { logger } from "./utils/logger";
 import * as path from "path";
 import * as fs from "fs";
 import { hashTagPath } from "./utils/hash";
@@ -51,7 +52,7 @@ export async function createNewFile(
 		const file = await app.vault.create(fullPath, "");
 		return { success: true, file };
 	} catch (error) {
-		console.error("Error creating file:", error);
+		logger.error("Error creating file:", error);
 		return { success: false, file: null };
 	}
 }
@@ -70,15 +71,15 @@ export async function createTagsFrontMatter(
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			// Initialize tags array if it doesn't exist
 			if (!frontmatter.tags) {
-				console.log("Creating frontmatter for file.");
+				logger.debug("Creating frontmatter for file.");
 				frontmatter.tags = [];
 			} else {
-				console.log("Frontmatter tags already exists. No changes made.");
+				logger.debug("Frontmatter tags already exists. No changes made.");
 			}
 		});
 		return { success: true, file };
 	} catch (error) {
-		console.error("Error creating frontmatter:", error);
+		logger.error("Error creating frontmatter:", error);
 		return { success: false, file };
 	}
 }
@@ -101,7 +102,7 @@ export async function hasFrontMatter(
 
 		return { hasFrontmatter, file };
 	} catch (error) {
-		console.error("Error checking frontmatter:", error);
+		logger.error("Error checking frontmatter:", error);
 		return { hasFrontmatter: false, file };
 	}
 }
@@ -144,7 +145,7 @@ export async function renameFile(
 
 		return { success: true, file };
 	} catch (error) {
-		console.error("Error renaming file:", error);
+		logger.error("Error renaming file:", error);
 		return { success: false, file };
 	}
 }
@@ -166,7 +167,7 @@ export async function readAllFileYaml(app: App, file: TFile): Promise<FileMetada
 		});
 		return frontmatterData;
 	} catch (error) {
-		console.error("Error reading frontmatter:", error);
+		logger.error("Error reading frontmatter:", error);
 		return {};
 	}
 }
@@ -193,7 +194,7 @@ export async function readSpecificYamlSection(
 
 		return value;
 	} catch (error) {
-		console.error("Error reading specific frontmatter key:", error);
+		logger.error("Error reading specific frontmatter key:", error);
 		return undefined;
 	}
 }
@@ -213,7 +214,7 @@ export async function extractAllTagsFromYaml(app: App, file: TFile): Promise<str
 
 		return tags;
 	} catch (error) {
-		console.error("Error extracting tags from frontmatter:", error);
+		logger.error("Error extracting tags from frontmatter:", error);
 		return [];
 	}
 }
@@ -245,7 +246,7 @@ export async function extractAllTagsFromFileBody(app: App, file: TFile): Promise
 
 		return bodyTags;
 	} catch (error) {
-		console.error("Error extracting tags from file body:", error);
+		logger.error("Error extracting tags from file body:", error);
 		return [];
 	}
 }
@@ -269,7 +270,7 @@ export async function readAllTagsFromFile(app: App, file: TFile): Promise<string
 
 		return validTags;
 	} catch (error) {
-		console.error("Error reading all tags from file:", error);
+		logger.error("Error reading all tags from file:", error);
 		return [];
 	}
 }
@@ -297,7 +298,7 @@ export async function hasTag(app: App, file: TFile, tag: string): Promise<boolea
 		// Check if the normalized tag exists in the file
 		return allTags.includes(normalizedSearchTag);
 	} catch (error) {
-		console.error("Error checking for tag:", error);
+		logger.error("Error checking for tag:", error);
 		return false;
 	}
 }
@@ -334,7 +335,7 @@ export async function hasTagAnywhere(app: App, file: TFile, tag: string): Promis
 				fileTag === normalizedSearchTag || fileTag.startsWith(normalizedSearchTag + "/"),
 		);
 	} catch (error) {
-		console.error("Error checking for tag anywhere:", error);
+		logger.error("Error checking for tag anywhere:", error);
 		return false;
 	}
 }
@@ -380,7 +381,7 @@ export async function removeTagFromFileYaml(app: App, file: TFile, tag: string):
 
 		return true;
 	} catch (error) {
-		console.error("Error removing tag from frontmatter:", error);
+		logger.error("Error removing tag from frontmatter:", error);
 		return false;
 	}
 }
@@ -442,7 +443,7 @@ export async function removeTagFromFileBody(app: App, file: TFile, tag: string):
 
 		return true;
 	} catch (error) {
-		console.error("Error removing tag from file body:", error);
+		logger.error("Error removing tag from file body:", error);
 		return false;
 	}
 }
@@ -468,18 +469,14 @@ export async function removeTagFromFile(app: App, file: TFile, tag: string): Pro
 
 		// Remove from file body
 		const bodySuccess = await removeTagFromFileBody(app, file, tag);
-		console.log("part1");
-		console.log(bodySuccess);
 
 		// Remove from YAML frontmatter
 		const yamlSuccess = await removeTagFromFileYaml(app, file, tag);
-		console.log("part2");
-		console.log(yamlSuccess);
 
 		// Return true only if both operations succeeded
 		return yamlSuccess && bodySuccess;
 	} catch (error) {
-		console.error("Error removing tag from file:", error);
+		logger.error("Error removing tag from file:", error);
 		return false;
 	}
 }
@@ -526,7 +523,7 @@ export async function addTagToFileYaml(app: App, file: TFile, tag: string): Prom
 
 		return true;
 	} catch (error) {
-		console.error("Error adding tag to frontmatter:", error);
+		logger.error("Error adding tag to frontmatter:", error);
 		return false;
 	}
 }
@@ -575,7 +572,7 @@ export async function replaceTagInFileYaml(
 
 		return true;
 	} catch (error) {
-		console.error("Error replacing tag in frontmatter:", error);
+		logger.error("Error replacing tag in frontmatter:", error);
 		return false;
 	}
 }
@@ -650,7 +647,7 @@ export async function replaceTagInFileBody(
 
 		return true;
 	} catch (error) {
-		console.error("Error replacing tag in file body:", error);
+		logger.error("Error replacing tag in file body:", error);
 		return false;
 	}
 }
@@ -691,7 +688,7 @@ export async function replaceTagInFile(
 		// Return true only if both operations succeeded
 		return yamlSuccess && bodySuccess;
 	} catch (error) {
-		console.error("Error replacing tag in file:", error);
+		logger.error("Error replacing tag in file:", error);
 		return false;
 	}
 }
@@ -743,7 +740,7 @@ export async function shiftTagsFromBodyToMetadata(app: App, file: TFile): Promis
 
 		return true;
 	} catch (error) {
-		console.error("Error shifting tags from body to metadata:", error);
+		logger.error("Error shifting tags from body to metadata:", error);
 		return false;
 	}
 }
@@ -785,7 +782,7 @@ export async function convertBodyTagsToYaml(app: App, file: TFile): Promise<bool
 
 		return true;
 	} catch (error) {
-		console.error("Error converting body tags to YAML:", error);
+		logger.error("Error converting body tags to YAML:", error);
 		return false;
 	}
 }
@@ -811,7 +808,7 @@ export async function deleteAllYaml(app: App, file: TFile): Promise<boolean> {
 
 		return true;
 	} catch (error) {
-		console.error("Error deleting all YAML:", error);
+		logger.error("Error deleting all YAML:", error);
 		return false;
 	}
 }
@@ -834,7 +831,7 @@ export async function deleteSpecificYaml(app: App, file: TFile, key: string): Pr
 
 		return true;
 	} catch (error) {
-		console.error("Error deleting specific YAML key:", error);
+		logger.error("Error deleting specific YAML key:", error);
 		return false;
 	}
 }
@@ -860,8 +857,6 @@ export async function addNewMetadataSection(
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			// Iterate through each key in the content object
 			for (const key in content) {
-				console.log(content);
-				console.log(key);
 				// Only add if the key doesn't already exist
 				if (!(key in frontmatter)) {
 					// check if the field already exists in the types.json
@@ -890,7 +885,7 @@ export async function addNewMetadataSection(
 		});
 		return true;
 	} catch (error) {
-		console.error("Error adding new metadata section:", error);
+		logger.error("Error adding new metadata section:", error);
 		return false;
 	}
 }
@@ -923,7 +918,7 @@ export async function replaceMetadataSection(
 
 		return true;
 	} catch (error) {
-		console.error("Error replacing metadata section:", error);
+		logger.error("Error replacing metadata section:", error);
 		return false;
 	}
 }
@@ -976,7 +971,7 @@ export async function appendMetadataSection(
 
 		return true;
 	} catch (error) {
-		console.error("Error appending metadata section:", error);
+		logger.error("Error appending metadata section:", error);
 		return false;
 	}
 }
@@ -1014,7 +1009,7 @@ export async function normalizeFrontmatter(app: App, file: TFile): Promise<boole
 
 		return true;
 	} catch (error) {
-		console.error("Error normalizing frontmatter:", error);
+		logger.error("Error normalizing frontmatter:", error);
 		return false;
 	}
 }
@@ -1062,7 +1057,7 @@ export function checkIfTagIsValid(tag: string): boolean {
 
 		return true;
 	} catch (error) {
-		console.error("Error validating tag:", error);
+		logger.error("Error validating tag:", error);
 		return false;
 	}
 }
@@ -1177,7 +1172,7 @@ function areMetadataTypesCompatible(sourceType: string, targetType: string): boo
 export function metadataRecomputeName(app: App, tagPath: string): string {
 	// Validate the tag path
 	if (!checkIfTagIsValid(tagPath)) {
-		console.error("Invalid tag path:", tagPath);
+		logger.error("Invalid tag path:", tagPath);
 		return "";
 	}
 
@@ -1210,7 +1205,7 @@ export function checkIfMetadataFileExists(app: App, tagPath: string): boolean {
 		// Use file system to check if the file exists (for hidden folders)
 		return fs.existsSync(computedFilename);
 	} catch (error) {
-		console.error("Error checking if metadata file exists:", error);
+		logger.error("Error checking if metadata file exists:", error);
 		return false;
 	}
 }
@@ -1233,13 +1228,13 @@ export function metadataRenameFile(app: App, tagPath: string, newTagPath: string
 
 		// Check if the old file exists
 		if (!fs.existsSync(oldFilename)) {
-			console.error("Old metadata file does not exist:", oldFilename);
+			logger.error("Old metadata file does not exist:", oldFilename);
 			return false;
 		}
 
 		// Check if the new filename already exists
 		if (fs.existsSync(newFilename)) {
-			console.error("New metadata file already exists:", newFilename);
+			logger.error("New metadata file already exists:", newFilename);
 			return false;
 		}
 
@@ -1248,7 +1243,7 @@ export function metadataRenameFile(app: App, tagPath: string, newTagPath: string
 
 		return true;
 	} catch (error) {
-		console.error("Error renaming metadata file:", error);
+		logger.error("Error renaming metadata file:", error);
 		return false;
 	}
 }
@@ -1269,7 +1264,7 @@ export function metadataReadAllFrontmatter(app: App, tagPath: string): FolderMet
 
 		// Check if file exists
 		if (!fs.existsSync(computedFilename)) {
-			console.warn("Metadata file does not exist:", computedFilename);
+			logger.warn("Metadata file does not exist:", computedFilename);
 			return null;
 		}
 
@@ -1280,11 +1275,11 @@ export function metadataReadAllFrontmatter(app: App, tagPath: string): FolderMet
 		// file always did, so callers leave it alone instead of overwriting it.
 		const jsonData = parseFolderMetadata(fileContent);
 		if (!jsonData) {
-			console.error("Metadata file is not a JSON object:", computedFilename);
+			logger.error("Metadata file is not a JSON object:", computedFilename);
 		}
 		return jsonData;
 	} catch (error) {
-		console.error("Error reading metadata frontmatter:", error);
+		logger.error("Error reading metadata frontmatter:", error);
 		return null;
 	}
 }
@@ -1316,7 +1311,7 @@ export function metadataReadSpecificProperty(
 		// Extract and return the specific property
 		return allMetadata[frontmatterName];
 	} catch (error) {
-		console.error("Error reading specific metadata property:", error);
+		logger.error("Error reading specific metadata property:", error);
 		return undefined;
 	}
 }
@@ -1337,7 +1332,7 @@ export function metadataRemoveAllMetadata(app: App, tagPath: string): boolean {
 
 		// Check if file exists
 		if (!fs.existsSync(computedFilename)) {
-			console.warn("Metadata file does not exist:", computedFilename);
+			logger.warn("Metadata file does not exist:", computedFilename);
 			return true; // File doesn't exist, consider it a success
 		}
 
@@ -1346,7 +1341,7 @@ export function metadataRemoveAllMetadata(app: App, tagPath: string): boolean {
 
 		return true;
 	} catch (error) {
-		console.error("Error removing metadata file:", error);
+		logger.error("Error removing metadata file:", error);
 		return false;
 	}
 }
@@ -1372,7 +1367,7 @@ export function metadataRemoveSpecificProperty(
 
 		// If file doesn't exist or is empty, nothing to remove
 		if (!jsonData) {
-			console.warn("Metadata file does not exist or is empty");
+			logger.warn("Metadata file does not exist or is empty");
 			return true;
 		}
 
@@ -1385,7 +1380,7 @@ export function metadataRemoveSpecificProperty(
 
 		return true;
 	} catch (error) {
-		console.error("Error removing specific metadata property:", error);
+		logger.error("Error removing specific metadata property:", error);
 		return false;
 	}
 }
@@ -1424,7 +1419,7 @@ export function metadataAddNewProperty(app: App, tagPath: string, jsonObject: Me
 
 		return true;
 	} catch (error) {
-		console.error("Error adding new metadata properties:", error);
+		logger.error("Error adding new metadata properties:", error);
 		return false;
 	}
 }
@@ -1450,7 +1445,7 @@ export function metadataReplaceExistingProperty(
 
 		// If file doesn't exist, nothing to replace
 		if (!existingData) {
-			console.warn("Metadata file does not exist, nothing to replace");
+			logger.warn("Metadata file does not exist, nothing to replace");
 			return true;
 		}
 
@@ -1466,7 +1461,7 @@ export function metadataReplaceExistingProperty(
 
 		return true;
 	} catch (error) {
-		console.error("Error replacing existing metadata properties:", error);
+		logger.error("Error replacing existing metadata properties:", error);
 		return false;
 	}
 }
@@ -1526,7 +1521,7 @@ export function metadataAppendToProperty(
 
 		return true;
 	} catch (error) {
-		console.error("Error appending to metadata properties:", error);
+		logger.error("Error appending to metadata properties:", error);
 		return false;
 	}
 }

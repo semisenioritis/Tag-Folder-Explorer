@@ -5,12 +5,14 @@ export interface TagFolderPluginSettings {
 	folderPathsToSkip: string;
 	showObsMetaData: boolean;
 	fieldsToSkip: string;
+	debugLogging: boolean;
 }
 
 export const DEFAULT_SETTINGS: TagFolderPluginSettings = {
 	folderPathsToSkip: "",
 	showObsMetaData: false,
 	fieldsToSkip: "",
+	debugLogging: false,
 };
 
 export class TagFolderSettingTab extends PluginSettingTab {
@@ -114,5 +116,17 @@ export class TagFolderSettingTab extends PluginSettingTab {
 				fieldsToSkip.descEl.createDiv({ text: line });
 			}
 		});
+
+		new Setting(containerEl)
+			.setName("Enable debug logging")
+			.setDesc(
+				"Write diagnostic messages to the developer console. Leave this off unless you are troubleshooting.",
+			)
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.debugLogging).onChange(async (value) => {
+					this.plugin.settings.debugLogging = value;
+					await this.plugin.saveSettings();
+				}),
+			);
 	}
 }

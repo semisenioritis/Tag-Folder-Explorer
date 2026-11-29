@@ -1,4 +1,5 @@
 import { App, Plugin, TAbstractFile, TFile, TFolder } from "obsidian";
+import { logger } from "./utils/logger";
 import type { Orchestrator } from "./orchestrator";
 
 export class EventListener {
@@ -32,7 +33,7 @@ export class EventListener {
 				return;
 			}
 
-			console.log(`[Tag Folder Explorer] Detected file creation: ${file.path}`);
+			logger.debug(`Detected file creation: ${file.path}`);
 			await this.orchestrator.syncExternalFileCreation(file);
 		}
 	}
@@ -47,8 +48,8 @@ export class EventListener {
 				return;
 			}
 
-			console.log(
-				`[Tag Folder Explorer] Detected file rename from ${oldPath} to ${file.path}`,
+			logger.debug(
+				`Detected file rename from ${oldPath} to ${file.path}`,
 			);
 
 			// Route the file and old path to Orchestrator
@@ -66,7 +67,7 @@ export class EventListener {
 				return;
 			}
 
-			console.log(`[Tag Folder Explorer] Detected file modification : ${file.path}`);
+			logger.debug(`Detected file modification : ${file.path}`);
 			await this.orchestrator.syncExternalFileModify(file);
 		}
 	}
@@ -81,7 +82,7 @@ export class EventListener {
 				return;
 			}
 
-			console.log(`[Tag Folder Explorer] Detected file deletion: ${file.path}`);
+			logger.debug(`Detected file deletion: ${file.path}`);
 
 			await this.orchestrator.syncExternalFileDelete(file);
 		}

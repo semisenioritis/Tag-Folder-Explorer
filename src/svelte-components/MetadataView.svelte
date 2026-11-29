@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { ControllerInterface } from "../controllerInterface";
+	import { logger } from "../utils/logger";
 	import type { ModelInterface } from "../modelInterface";
 	import { openTagExplorerInNewTab, openRaindropInSidebar } from "../windows";
 
@@ -39,7 +40,6 @@
 	);
 
 	let descriptionValue = $derived.by(() => {
-		console.log("derivation was triggered");
 		let tempdescriptionValue;
 		if (focusedObjectType == "folder") {
 			if (metadataViewData?.description) {
@@ -58,7 +58,6 @@
 	});
 
 	let raindropUrlValue = $derived.by(() => {
-		console.log("derivation was triggered");
 		let tempraindropUrlValue;
 		if (focusedObjectType == "folder") {
 			if (metadataViewData?.raindropLink) {
@@ -71,7 +70,6 @@
 	});
 
 	let legendValue = $derived.by(() => {
-		console.log("derivation was triggered");
 		let templegendValue;
 		if (focusedObjectType == "folder") {
 			if (metadataViewData?.legend) {
@@ -178,7 +176,7 @@
 
 			await recomputeMetadata();
 		} catch (error) {
-			console.error("Failed to update description:", error);
+			logger.error("Failed to update description:", error);
 		}
 	}
 
@@ -192,7 +190,7 @@
 				const pattern = /^https:\/\/app\.raindrop\.io\/.+$/;
 
 				if (!pattern.test(urlValidationValue)) {
-					console.log("Invalid Raindrop URL");
+					logger.debug("Invalid Raindrop URL");
 					raindropUrlValue = "";
 					// probably should display a notice on the ui that this is invalid
 					return;
@@ -204,26 +202,23 @@
 			}
 			await recomputeMetadata();
 		} catch (error) {
-			console.error("Failed to update raindrop url:", error);
+			logger.error("Failed to update raindrop url:", error);
 		}
 	}
 
 	async function handleLegendUpdate() {
-		console.log("updating legend");
 		if (!controller) return;
 
 		try {
 			if (focusedObjectType === "folder") {
-				let result = await controller.updateFolderLegend(focusedObjectPath, {
+				await controller.updateFolderLegend(focusedObjectPath, {
 					legend: legendValue,
 				});
 
-				console.log("Legend update successful");
-				console.log("Result", result);
 			}
 			await recomputeMetadata();
 		} catch (error) {
-			console.error("Failed to update legend:", error);
+			logger.error("Failed to update legend:", error);
 		}
 	}
 
