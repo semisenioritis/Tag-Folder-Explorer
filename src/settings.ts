@@ -30,10 +30,10 @@ export class TagFolderSettingTab extends PluginSettingTab {
 			.setName("Folders to skip in tree")
 			.addTextArea((text) =>
 				text
-					.setPlaceholder("Folder Paths")
+					.setPlaceholder("Folder paths")
 					.then((t) => {
 						const control = t.inputEl.closest(".setting-item-control");
-						if (control instanceof HTMLElement) {
+						if (control?.instanceOf(HTMLElement)) {
 							control.addClass("setting-item-control-wide");
 						}
 						t.inputEl.addClass("setting-item-data-contents");
@@ -68,7 +68,7 @@ export class TagFolderSettingTab extends PluginSettingTab {
 		});
 
 		new Setting(containerEl)
-			.setName("Show the Metadata Created by Obsidian ")
+			.setName("Show metadata created by Obsidian")
 			.setDesc("Toggle to show or hide Obsidian-created metadata")
 			.addToggle((toggle) =>
 				toggle.setValue(this.plugin.settings.showObsMetaData).onChange(async (value) => {
@@ -84,7 +84,7 @@ export class TagFolderSettingTab extends PluginSettingTab {
 					.setPlaceholder("Metadata fields")
 					.then((t) => {
 						const control = t.inputEl.closest(".setting-item-control");
-						if (control instanceof HTMLElement) {
+						if (control?.instanceOf(HTMLElement)) {
 							control.addClass("setting-item-control-wide");
 						}
 						t.inputEl.addClass("setting-item-data-contents");

@@ -7150,7 +7150,7 @@ export class Orchestrator {
         if (leftSplit?.collapsed) {
             leftSplit.expand();
             // Wait for sidebar to finish opening
-            await new Promise(resolve => setTimeout(resolve, 200));
+            await new Promise(resolve => window.setTimeout(resolve, 200));
         }
 
         let leaves = this.app.workspace.getLeavesOfType('file-explorer');

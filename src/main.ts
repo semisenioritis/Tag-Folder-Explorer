@@ -311,7 +311,7 @@ export default class TagFolderPlugin extends Plugin {
 		});
 
 		// this.addRibbonIcon('dice', 'Open Explorer', () => this.activateView())
-		this.addRibbonIcon("folder-tree", "Open Tag Explorer", () =>
+		this.addRibbonIcon("folder-tree", "Open tag explorer", () =>
 			this.activateTagExplorerView(),
 		);
 
@@ -334,7 +334,7 @@ export default class TagFolderPlugin extends Plugin {
 
 		this.addCommand({
 			id: "launch-tag-file-explorer",
-			name: "Launch Tag File Explorer",
+			name: "Launch tag file explorer",
 			callback: () => {
 				this.activateTagExplorerView();
 			},
@@ -457,7 +457,7 @@ export default class TagFolderPlugin extends Plugin {
 
 	onunload() {
 		console.log("Tag Folder Plugin unloaded");
-		document.body.classList.remove(this.HIDE_OBSIDIAN_METADATA_CLASS);
+		activeDocument.body.classList.remove(this.HIDE_OBSIDIAN_METADATA_CLASS);
 
 		// Clean up the tree reference
 		this.treeRoot = null;
@@ -480,10 +480,10 @@ export default class TagFolderPlugin extends Plugin {
 
 	private applyObsMetadataVisibility(): void {
 		if (this.settings.showObsMetaData) {
-			document.body.classList.remove(this.HIDE_OBSIDIAN_METADATA_CLASS);
+			activeDocument.body.classList.remove(this.HIDE_OBSIDIAN_METADATA_CLASS);
 			return;
 		}
 
-		document.body.classList.add(this.HIDE_OBSIDIAN_METADATA_CLASS);
+		activeDocument.body.classList.add(this.HIDE_OBSIDIAN_METADATA_CLASS);
 	}
 }
