@@ -36,3 +36,7 @@ Corrects a race. No intended visible change other than the tree being right imme
 ## Depends on
 
 A2.
+
+## Result (executed)
+- The four calls are awaited and each branch returns right after, so the cache is invalidated and the tree broadcast once, by the callee, after the tree changed. Tests: `src/__tests__/syncHandlers.test.ts` (4 of 7 fail on the old code, all pass now).
+- **Finding, not fixed (decision D-37):** renaming a note into an excluded folder calls the delete handler with the new path while the path map still has the note under the old path. The lookup misses, so the note stays in the tree. The test records the current behavior.

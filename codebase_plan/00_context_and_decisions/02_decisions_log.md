@@ -40,6 +40,7 @@ Status values: **Decided** (owner confirmed), **Default** (proposed by the plan,
 | D-34 | Ctrl plus empty-parent drag-and-drop branch | **Open.** In `TagExplorer.onItemDrop`, with Ctrl and an empty source parent the code calls move, while the non-empty parent calls copy; looks inverted. Recorded as current behavior; ask before changing | Open | Tasks B5-02, B7-03 |
 | D-35 | Lock-method quirk | Lock and unlock methods overwrite `SelfLegend` without reading the old value. Preserved in the engine and documented for the owner's lock refinement | Decided (keep for now) | Owner (lock statement), B3-01, B3-04 |
 | D-36 | Command and view labels | Sentence case: command "Launch tag file explorer", view name "Tag explorer"; ids unchanged | Default | A2-03, B7-08 |
+| D-37 | Renaming a note into an excluded folder does not remove it from the tree | **Open (found in A3-01).** `syncExternalFileRename` delegates to the delete handler with the new path, but the path map still holds the note under the old path, so the lookup misses and the note stays in the tree. A3-01 only adds the missing `await` and records this as a test. Fix proposal: delete by the old path. Not done without the owner's go-ahead because it changes behavior | Open | A3-01 |
 
 ## Items the owner has not answered yet
 
