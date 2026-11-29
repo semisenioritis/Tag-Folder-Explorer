@@ -1,4 +1,4 @@
-import { Plugin, ItemView, WorkspaceLeaf } from "obsidian";
+import { Notice, Plugin, ItemView, WorkspaceLeaf } from "obsidian";
 import { logger, configureLogger } from "./utils/logger";
 import type { ViewStateResult } from "obsidian";
 
@@ -272,20 +272,20 @@ export default class TagFolderPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(async () => {
 			// Check if metadata cache is already resolved
 			if (this.app.metadataCache.resolvedLinks) {
-				await this.initializeTree();
+				await this.initializeTreeSafely();
 			} else {
 				// Wait for the metadata cache to finish resolving
 				const resolveRef = this.app.metadataCache.on("resolved", async () => {
-					await this.initializeTree();
+					await this.initializeTreeSafely();
 					this.app.metadataCache.offref(resolveRef);
 				});
 				this.registerEvent(resolveRef);
 			}
 		});
 
-		this.addRibbonIcon("folder-tree", "Open tag explorer", () =>
-			this.activateTagExplorerView(),
-		);
+		this.addRibbonIcon("folder-tree", "Open tag explorer", () => {
+			void this.openTagExplorer();
+		});
 
 		// This adds a settings tab so the user can configure various aspects of the plugin
 		this.addSettingTab(new TagFolderSettingTab(this.app, this));
@@ -296,11 +296,20 @@ export default class TagFolderPlugin extends Plugin {
 			callback: async () => {
 				const activeFile = this.app.workspace.getActiveFile();
 				if (!activeFile) {
-					logger.debug("No active file");
+					new Notice("Open a note first.");
 					return;
 				}
 
-				shiftTagsFromBodyToMetadata(this.app, activeFile);
+				// shiftTagsFromBodyToMetadata reports most failures by returning false, not by throwing.
+				try {
+					const moved = await shiftTagsFromBodyToMetadata(this.app, activeFile);
+					if (!moved) {
+						new Notice("Could not move tags into properties.");
+					}
+				} catch (error) {
+					logger.error("Error moving tags into properties:", error);
+					new Notice("Could not move tags into properties.");
+				}
 			},
 		});
 
@@ -308,9 +317,35 @@ export default class TagFolderPlugin extends Plugin {
 			id: "launch-tag-file-explorer",
 			name: "Launch tag file explorer",
 			callback: () => {
-				this.activateTagExplorerView();
+				void this.openTagExplorer();
 			},
 		});
+	}
+
+	/** Open the explorer from a command or the ribbon, and tell the user if that fails. */
+	private async openTagExplorer(): Promise<void> {
+		try {
+			await this.activateTagExplorerView();
+		} catch (error) {
+			logger.error("Could not open the tag explorer:", error);
+			new Notice("Could not open the tag explorer.");
+		}
+	}
+
+	/**
+	 * Builds the tag tree. A failure is logged and shown once. The services stay empty, because
+	 * nothing may use a half-built tree.
+	 */
+	private async initializeTreeSafely(): Promise<void> {
+		try {
+			await this.initializeTree();
+		} catch (error) {
+			logger.error("Could not build the tag tree:", error);
+			this.treeRoot = null;
+			this.controller = null;
+			this.model = null;
+			new Notice("Tag folder explorer could not build the tag tree.");
+		}
 	}
 
 	/**
@@ -341,7 +376,7 @@ export default class TagFolderPlugin extends Plugin {
 		const w = this.app.workspace;
 		let leaf = w.getLeaf(true);
 		await leaf.setViewState({ type: VIEW_TYPE_TAG_EXPLORER, active: true });
-		w.revealLeaf(leaf);
+		await w.revealLeaf(leaf);
 	}
 
 	/**

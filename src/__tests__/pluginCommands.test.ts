@@ -1,0 +1,258 @@
+import { Notice } from "obsidian";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// A3-03: command, ribbon and startup callbacks handle their promises. A failure reaches the user as
+// a Notice instead of an unhandled rejection, and revealLeaf is awaited. Vitest fails a run on an
+// unhandled rejection, so these tests also prove none is left behind.
+
+const h = vi.hoisted(() => ({
+	shift: vi.fn<(app: unknown, file: unknown) => Promise<boolean>>(),
+	createTree: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+}));
+
+vi.mock("svelte", () => ({ mount: () => ({}), unmount: () => Promise.resolve() }));
+vi.mock("../svelte-components/TagExplorer.svelte", () => ({ default: {} }));
+vi.mock("../TreeRoot", () => ({ TreeRoot: { create: (...a: unknown[]) => h.createTree(...a) } }));
+vi.mock("../fileEditor", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../fileEditor")>()),
+	shiftTagsFromBodyToMetadata: (app: unknown, file: unknown) => h.shift(app, file),
+}));
+
+import TagFolderPlugin from "../main";
+
+/** The mock Notice records what was shown; the real obsidian types do not know about that. */
+const notices = () => Notice as unknown as { shown: string[]; reset(): void };
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+interface Deferred {
+	promise: Promise<void>;
+	resolve(): void;
+	reject(error: unknown): void;
+}
+function deferred(): Deferred {
+	let resolve!: () => void;
+	let reject!: (error: unknown) => void;
+	const promise = new Promise<void>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
+
+function makeEnv(options: { resolved?: boolean } = {}) {
+	let layoutReady: (() => unknown) | undefined;
+	let resolvedHandler: (() => unknown) | undefined;
+	const leaf = { setViewState: vi.fn((_state: unknown) => Promise.resolve()) };
+	const workspace = {
+		onLayoutReady: (cb: () => unknown) => {
+			layoutReady = cb;
+		},
+		getActiveFile: vi.fn((): unknown => null),
+		getLeaf: vi.fn(() => leaf),
+		revealLeaf: vi.fn((_leaf: unknown): Promise<void> => Promise.resolve()),
+	};
+	const offref = vi.fn();
+	const app = {
+		workspace,
+		metadataCache: {
+			resolvedLinks: options.resolved === false ? undefined : {},
+			on: vi.fn((_name: string, cb: () => unknown) => {
+				resolvedHandler = cb;
+				return { ref: true };
+			}),
+			offref,
+		},
+		vault: { on: vi.fn(() => ({})) },
+	};
+	const plugin = new TagFolderPlugin(app as never, {} as never);
+	const command = (id: string) => {
+		const c = (plugin as unknown as { commands: Array<{ id: string; callback?: () => unknown }> })
+			.commands.find((x) => x.id === id);
+		if (!c?.callback) throw new Error(`command ${id} not registered`);
+		return c.callback;
+	};
+	const ribbon = () =>
+		(plugin as unknown as { ribbon: Array<{ callback: () => unknown }> }).ribbon[0].callback;
+	return {
+		app,
+		plugin,
+		leaf,
+		workspace,
+		offref,
+		command,
+		ribbon,
+		layoutReady: () => layoutReady!(),
+		resolved: () => resolvedHandler!(),
+	};
+}
+
+beforeEach(() => {
+	notices().reset();
+	h.shift.mockReset();
+	h.createTree.mockReset();
+	h.createTree.mockResolvedValue({ getTreeVersion: () => 1, getSortedTree: () => ({}) });
+	vi.stubGlobal("activeDocument", {
+		body: { classList: { add: () => undefined, remove: () => undefined } },
+	});
+});
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+describe("command: pull tags from body into metadata", () => {
+	it("tells the user to open a note when there is no active file", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+
+		await env.command("pull-tags-into-frontmatter")();
+
+		expect(notices().shown).toEqual(["Open a note first."]);
+		expect(h.shift).not.toHaveBeenCalled();
+	});
+
+	it("shows nothing when the tags were moved", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		const file = { path: "a.md" };
+		env.workspace.getActiveFile.mockReturnValue(file);
+		h.shift.mockResolvedValue(true);
+
+		await env.command("pull-tags-into-frontmatter")();
+
+		expect(h.shift).toHaveBeenCalledWith(env.app, file);
+		expect(notices().shown).toEqual([]);
+	});
+
+	it("shows a notice when the move reports failure (it returns false instead of throwing)", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		env.workspace.getActiveFile.mockReturnValue({ path: "a.md" });
+		h.shift.mockResolvedValue(false);
+
+		await env.command("pull-tags-into-frontmatter")();
+
+		expect(notices().shown).toEqual([
+			"Could not move tags into properties.",
+		]);
+	});
+
+	it("shows a notice instead of an unhandled rejection when the move throws", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		env.workspace.getActiveFile.mockReturnValue({ path: "a.md" });
+		h.shift.mockRejectedValue(new Error("boom"));
+
+		await expect(env.command("pull-tags-into-frontmatter")()).resolves.toBeUndefined();
+
+		expect(notices().shown).toEqual([
+			"Could not move tags into properties.",
+		]);
+	});
+});
+
+describe("opening the explorer", () => {
+	it("activateTagExplorerView waits for revealLeaf", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		const reveal = deferred();
+		env.workspace.revealLeaf.mockReturnValue(reveal.promise);
+
+		let done = false;
+		const opening = env.plugin.activateTagExplorerView().then(() => (done = true));
+		await flush();
+		expect(env.workspace.revealLeaf).toHaveBeenCalledWith(env.leaf);
+		expect(done).toBe(false);
+
+		reveal.resolve();
+		await opening;
+		expect(done).toBe(true);
+		expect(env.leaf.setViewState).toHaveBeenCalledWith({
+			type: "tag-explorer-view",
+			active: true,
+		});
+	});
+
+	it.each([
+		["the command", (e: ReturnType<typeof makeEnv>) => e.command("launch-tag-file-explorer")],
+		["the ribbon icon", (e: ReturnType<typeof makeEnv>) => e.ribbon()],
+	])("%s shows a notice when opening fails, with no unhandled rejection", async (_n, pick) => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		env.leaf.setViewState.mockRejectedValue(new Error("no view"));
+
+		pick(env)();
+		await flush();
+
+		expect(notices().shown).toEqual([
+			"Could not open the tag explorer.",
+		]);
+	});
+
+	it("a revealLeaf failure also reaches the user", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		env.workspace.revealLeaf.mockRejectedValue(new Error("reveal failed"));
+
+		env.command("launch-tag-file-explorer")();
+		await flush();
+
+		expect(notices().shown).toEqual([
+			"Could not open the tag explorer.",
+		]);
+	});
+
+	it("shows nothing when opening works", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+
+		env.command("launch-tag-file-explorer")();
+		await flush();
+
+		expect(notices().shown).toEqual([]);
+		expect(env.leaf.setViewState).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("building the tag tree at startup", () => {
+	it("sets up the services and shows nothing when it works", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+
+		await env.layoutReady();
+
+		expect(env.plugin.treeRoot).not.toBeNull();
+		expect(env.plugin.controller).not.toBeNull();
+		expect(env.plugin.model).not.toBeNull();
+		expect(notices().shown).toEqual([]);
+	});
+
+	it("shows one notice and leaves the services empty when it fails, without rejecting", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		h.createTree.mockRejectedValue(new Error("vault unreadable"));
+
+		await expect(env.layoutReady()).resolves.toBeUndefined();
+
+		expect(notices().shown).toEqual([
+			"Tag folder explorer could not build the tag tree.",
+		]);
+		expect(env.plugin.treeRoot).toBeNull();
+		expect(env.plugin.controller).toBeNull();
+		expect(env.plugin.model).toBeNull();
+	});
+
+	it("the 'resolved' listener path reports a failure the same way and still detaches itself", async () => {
+		const env = makeEnv({ resolved: false });
+		await env.plugin.onload();
+		h.createTree.mockRejectedValue(new Error("vault unreadable"));
+		await env.layoutReady();
+
+		await env.resolved();
+
+		expect(notices().shown).toEqual([
+			"Tag folder explorer could not build the tag tree.",
+		]);
+		expect(env.offref).toHaveBeenCalledTimes(1);
+	});
+});
