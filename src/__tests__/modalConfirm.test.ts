@@ -1,6 +1,8 @@
 import { Notice } from "obsidian";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmationModal, InputModal, SingleSelectModal } from "../modals";
+import { BUSY_ERROR } from "../types/result";
+import { MESSAGES } from "../utils/messages";
 import { InvalidNameError } from "../utils/nameValidation";
 
 // A3-04: a confirm handler may be async. The modal closes after it succeeds. When it fails the
@@ -153,6 +155,17 @@ describe.each(kinds)("$name confirm handling", (kind) => {
 		await flush();
 
 		expect(notices().shown).toEqual([message]);
+		expect(m.close).not.toHaveBeenCalled();
+		expect(m.confirm.disabled).toBe(false);
+	});
+
+	it("says another action is still running when the lock refused the operation, and keeps the dialog open", async () => {
+		const m = open(kind, () => Promise.reject(new Error(BUSY_ERROR)));
+
+		m.confirm.click();
+		await flush();
+
+		expect(notices().shown).toEqual([MESSAGES.busy]);
 		expect(m.close).not.toHaveBeenCalled();
 		expect(m.confirm.disabled).toBe(false);
 	});

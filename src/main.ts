@@ -1,5 +1,7 @@
-import { Notice, Plugin, ItemView, WorkspaceLeaf } from "obsidian";
+import { Plugin, ItemView, WorkspaceLeaf } from "obsidian";
 import { logger, configureLogger } from "./utils/logger";
+import { MESSAGES } from "./utils/messages";
+import { notifyError, notifyInfo } from "./utils/notify";
 import type { ViewStateResult } from "obsidian";
 
 import { TreeRoot } from "./TreeRoot";
@@ -296,7 +298,7 @@ export default class TagFolderPlugin extends Plugin {
 			callback: async () => {
 				const activeFile = this.app.workspace.getActiveFile();
 				if (!activeFile) {
-					new Notice("Open a note first.");
+					notifyInfo(MESSAGES.openNoteFirst);
 					return;
 				}
 
@@ -304,11 +306,10 @@ export default class TagFolderPlugin extends Plugin {
 				try {
 					const moved = await shiftTagsFromBodyToMetadata(this.app, activeFile);
 					if (!moved) {
-						new Notice("Could not move tags into properties.");
+						notifyError(MESSAGES.moveTagsFailed);
 					}
 				} catch (error) {
-					logger.error("Error moving tags into properties:", error);
-					new Notice("Could not move tags into properties.");
+					notifyError(MESSAGES.moveTagsFailed, error);
 				}
 			},
 		});
@@ -327,8 +328,7 @@ export default class TagFolderPlugin extends Plugin {
 		try {
 			await this.activateTagExplorerView();
 		} catch (error) {
-			logger.error("Could not open the tag explorer:", error);
-			new Notice("Could not open the tag explorer.");
+			notifyError(MESSAGES.openExplorerFailed, error);
 		}
 	}
 
@@ -340,11 +340,10 @@ export default class TagFolderPlugin extends Plugin {
 		try {
 			await this.initializeTree();
 		} catch (error) {
-			logger.error("Could not build the tag tree:", error);
 			this.treeRoot = null;
 			this.controller = null;
 			this.model = null;
-			new Notice("Tag folder explorer could not build the tag tree.");
+			notifyError(MESSAGES.buildTreeFailed, error);
 		}
 	}
 
