@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { writable } from "svelte/store";
 	import { inconsistencyFlag } from "../store";
 	import { fade } from "svelte/transition";
 	import TagTreeView from "./TagTreeView.svelte";
@@ -9,7 +8,6 @@
 	import type { TagFolderPluginSettings } from "../settings";
 	import type { NavState } from "../types/navigation";
 
-	// import {getVaultName, doesTagPathExist} from '../modelInterface'
 	import type { ControllerInterface } from "../controllerInterface";
 	import type { ModelInterface } from "../modelInterface";
 	import BottomStatusBar from "./BottomStatusBar.svelte";
@@ -73,7 +71,6 @@
 
 	// actual variables to maintain state
 	let currentPath = $state(getNearestExistingPath(initialCurrentPath));
-	// let currentPath = writable("")
 
 	// Navigation history arrays for back/forward functionality
 	let backPaths = $state<string[]>([...initialBackPaths]);
@@ -292,24 +289,6 @@
 		source: "internal" | "external",
 		ctrlPressed: boolean,
 	) {
-		// console.log("🔴ondrop details:")
-		// console.log("sourceType")
-		// console.log(sourceType)
-		// console.log("sourcePath")
-		// console.log(sourcePath)
-		// console.log("sourceParentPath")
-		// console.log(sourceParentPath)
-		// console.log("targetType")
-		// console.log(targetType)
-		// console.log("targetPath")
-		// console.log(targetPath)
-		// console.log("targetParentPath")
-		// console.log(targetParentPath)
-		// console.log("source")
-		// console.log(source)
-		// console.log("ctrlPressed")
-		// console.log(ctrlPressed)
-		// console.log("-----------")
 
 		if (source == "external") {
 			if (sourceType === "file") {

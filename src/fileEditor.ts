@@ -1,7 +1,9 @@
 import { App, TFile, normalizePath } from "obsidian";
 import * as path from "path";
 import * as fs from "fs";
-import { createHash } from "crypto";
+import { hashTagPath } from "./utils/hash";
+import { normalizeTag } from "./utils/tags";
+import { sanitizeFileName } from "./utils/fileNames";
 import { getPropertyTypes, getVaultBasePath } from "./utils/obsidianShims";
 import {
 	asList,
@@ -34,7 +36,7 @@ export async function createNewFile(
 		const extension = ".md";
 		// Build the full path
 		const folderPath = path ? `${path}/` : "";
-		fileName = fileName.replace(/[[\]#^|\\/:?]/g, "").trim();
+		fileName = sanitizeFileName(fileName);
 
 		// Find a unique file name
 		let finalName = fileName + extension;
@@ -119,7 +121,7 @@ export async function renameFile(
 	try {
 		const extension = file.extension;
 		const folderPath = file.parent ? `${file.parent.path}` : "";
-		newName = newName.replace(/[[\]#^|\\/:?]/g, "").trim();
+		newName = sanitizeFileName(newName);
 
 		// Find a unique file name
 		let finalName = `${newName}.${extension}`;
@@ -238,7 +240,7 @@ export async function extractAllTagsFromFileBody(app: App, file: TFile): Promise
 		// Get tags from the cache (these are inline tags with positions)
 		const bodyTags = cache.tags.map((tagCache) => {
 			// Remove '#' prefix from tag
-			return tagCache.tag.startsWith("#") ? tagCache.tag.slice(1) : tagCache.tag;
+			return normalizeTag(tagCache.tag);
 		});
 
 		return bodyTags;
@@ -287,7 +289,7 @@ export async function hasTag(app: App, file: TFile, tag: string): Promise<boolea
 		}
 
 		// Normalize the search tag (remove '#' if present)
-		const normalizedSearchTag = tag.startsWith("#") ? tag.slice(1) : tag;
+		const normalizedSearchTag = normalizeTag(tag);
 
 		// Get all tags from the file (already without '#')
 		const allTags = await readAllTagsFromFile(app, file);
@@ -320,7 +322,7 @@ export async function hasTagAnywhere(app: App, file: TFile, tag: string): Promis
 		}
 
 		// Normalize the search tag (remove '#' if present)
-		const normalizedSearchTag = tag.startsWith("#") ? tag.slice(1) : tag;
+		const normalizedSearchTag = normalizeTag(tag);
 
 		// Get all tags from the file (already without '#')
 		const allTags = await readAllTagsFromFile(app, file);
@@ -356,7 +358,7 @@ export async function removeTagFromFileYaml(app: App, file: TFile, tag: string):
 		}
 
 		// Normalize the tag (remove '#' if present)
-		const normalizedTag = tag.startsWith("#") ? tag.slice(1) : tag;
+		const normalizedTag = normalizeTag(tag);
 
 		// Process frontmatter to update tags
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
@@ -497,7 +499,7 @@ export async function addTagToFileYaml(app: App, file: TFile, tag: string): Prom
 		}
 
 		// Normalize the tag (remove '#' if present)
-		const normalizedTag = tag.startsWith("#") ? tag.slice(1) : tag;
+		const normalizedTag = normalizeTag(tag);
 
 		// Process frontmatter to add the tag
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
@@ -555,8 +557,8 @@ export async function replaceTagInFileYaml(
 		}
 
 		// Normalize both tags (remove '#' if present)
-		const normalizedOldTag = oldTag.startsWith("#") ? oldTag.slice(1) : oldTag;
-		const normalizedNewTag = newTag.startsWith("#") ? newTag.slice(1) : newTag;
+		const normalizedOldTag = normalizeTag(oldTag);
+		const normalizedNewTag = normalizeTag(newTag);
 
 		// Process frontmatter to replace the tag
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
@@ -713,7 +715,7 @@ export async function shiftTagsFromBodyToMetadata(app: App, file: TFile): Promis
 		const normalizedTags: string[] = [];
 
 		for (const rawTag of bodyTags) {
-			const tag = rawTag.startsWith("#") ? rawTag.slice(1) : rawTag;
+			const tag = normalizeTag(rawTag);
 
 			if (!checkIfTagIsValid(tag)) {
 				return false;
@@ -912,10 +914,6 @@ export async function replaceMetadataSection(
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			// Iterate through each key in the content object
 			for (const key in content) {
-				// let lowCaseKey = key.toLowerCase()
-				// console.log(properties[lowCaseKey])
-				// console.log(properties[lowCaseKey].widget)
-				// console.log(properties[key].widget)
 
 				// only check if the key already exists. only if exists get its widget. else if it is new then just create it
 				// Update if exists, create if doesn't exist
@@ -1030,7 +1028,7 @@ export async function normalizeFrontmatter(app: App, file: TFile): Promise<boole
 export function checkIfTagIsValid(tag: string): boolean {
 	try {
 		// Remove '#' prefix if present
-		const normalizedTag = tag.startsWith("#") ? tag.slice(1) : tag;
+		const normalizedTag = normalizeTag(tag);
 
 		// Check if tag is empty
 		if (!normalizedTag || normalizedTag.trim() === "") {
@@ -1187,13 +1185,9 @@ export function metadataRecomputeName(app: App, tagPath: string): string {
 	const vaultPath = getVaultBasePath(app);
 
 	// Normalize the tag path by removing leading '#' if present
-	const normalizedPath = tagPath.startsWith("#") ? tagPath.slice(1) : tagPath;
+	const normalizedPath = normalizeTag(tagPath);
 
-	function hashPath(path: string) {
-		return createHash("sha256").update(path).digest("hex");
-	}
-
-	const filename = `${hashPath(normalizedPath)}.json`;
+	const filename = `${hashTagPath(normalizedPath)}.json`;
 
 	// Return absolute path
 	return path.join(vaultPath, ".TagNodeMeta", filename);
@@ -1220,72 +1214,6 @@ export function checkIfMetadataFileExists(app: App, tagPath: string): boolean {
 		return false;
 	}
 }
-
-/**
- * Create an empty frontmatter field in a metadata JSON file
- * @param app - Obsidian App instance
- * @param tagPath - The nested tag path (used to compute the actual filename)
- * @param frontmatterName - The name of the frontmatter field to create
- * @returns Boolean indicating if the operation was successful
- */
-// export function metadataCreateSpecificEmptyFrontmatter(
-// 	app: App,
-// 	tagPath: string,
-// 	frontmatterName: string
-// ): boolean {
-// 	try {
-// 		// Validate the tag path
-// 		if (!checkIfTagIsValid(tagPath)) return false;
-
-// 		// Compute the actual filename from the tag path
-// 		const computedFilename = metadataRecomputeName(app, tagPath);
-
-// 		let jsonData: any = {};
-
-// 		// Check if file exists and read it
-// 		if (fs.existsSync(computedFilename)) {
-// 			const fileContent = fs.readFileSync(computedFilename, 'utf-8');
-// 			jsonData = JSON.parse(fileContent);
-// 		}
-
-// 		// Create empty field with the frontmatter name
-// 		jsonData[frontmatterName] = null;
-
-// 		// Write back to the file
-// 		fs.writeFileSync(computedFilename, JSON.stringify(jsonData, null, 2), 'utf-8');
-
-// 		return true;
-// 	} catch (error) {
-// 		console.error("Error creating empty frontmatter:", error);
-// 		return false;
-// 	}
-// }
-
-/**
- * Add a "created" property to a metadata JSON file
- * @param app - Obsidian App instance
- * @param tagPath - The nested tag path (used to compute the actual filename)
- * @returns Boolean indicating if the operation was successful
- */
-// export function metadataAddCreatedProperty(
-// 	app: App,
-// 	tagPath: string
-// ): boolean {
-// 	return metadataCreateSpecificEmptyFrontmatter(app, tagPath, 'created');
-// }
-
-/**
- * Add a "modified" property to a metadata JSON file
- * @param app - Obsidian App instance
- * @param tagPath - The nested tag path (used to compute the actual filename)
- * @returns Boolean indicating if the operation was successful
- */
-// export function metadataAddModifiedProperty(
-// 	app: App,
-// 	tagPath: string
-// ): boolean {
-// 	return  metadataCreateSpecificEmptyFrontmatter(app, tagPath, 'modified');
-// }
 
 /**
  * Rename a metadata JSON file by computing new filename from new tag path

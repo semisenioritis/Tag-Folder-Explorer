@@ -45,8 +45,6 @@ export class TagFolderSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		// setting.descEl.innerHTML = 'These are physical folders in your vault that you dont want to be indexed and included in the Tag-tree.<br><br>Enter each folder path on a new line<br><br> For eg:<br>Subject/Maths<br>Personal/Journal';
-
 		setting.descEl.empty();
 
 		const skip_folder_lines = [
@@ -95,8 +93,6 @@ export class TagFolderSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					}),
 			);
-
-		// fieldsToSkip.descEl.innerHTML = 'These are metadata fields in your files that you dont want to render in the Metadata Sidebar.<br><br>Enter each metadata field on a new line<br><br> For eg:<br>tags<br>assigned<br>category';
 
 		fieldsToSkip.descEl.empty();
 
