@@ -49,9 +49,6 @@ export class ModelInterface {
 	 * Get data for the right sidebar (placeholder)
 	 */
 	async getrightSidebarData(parentfolder: string, type: string, path: string) {
-		// console.log("from inside modelInterface")
-		// console.log(type)
-		// console.log(path)
 
 		if (type == "folder") {
 			const node = this.treeObj?.getNode(path);
@@ -59,7 +56,6 @@ export class ModelInterface {
 			return foldermetadata;
 		}
 		if (type == "file") {
-			// console.log("from inside file")
 			let filename =
 				path
 					.split("/")
@@ -72,10 +68,6 @@ export class ModelInterface {
 			let fileinitial = await file?.readInitial();
 			let fileobsdata = file?.fileObsCreateModDate();
 
-			// console.log(filemetadata)
-			// console.log(fileinitial)
-			// console.log(fileobsdata)
-			// console.log("++++++++")
 			return { filemetadata, fileinitial, fileobsdata, filenamestring, filepathstring };
 		}
 		return this.treeObj;

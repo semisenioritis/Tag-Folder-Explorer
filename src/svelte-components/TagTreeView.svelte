@@ -1,10 +1,8 @@
 <script lang="ts">
-	// import { getleftSidebarTree} from '../modelInterface'
 
-	import { openFileInNewTab } from "../windows";
+	import { openFileInNewTab, openTagExplorerInNewTab } from "../windows";
 	import type { ControllerInterface } from "../controllerInterface";
 	import type { ModelInterface } from "../modelInterface";
-	import { openTagExplorerInNewTab } from "../windows";
 	import type { FileData, TagNodeData, SerializedTreeData } from "../interfaces";
 
 	// Props
@@ -56,10 +54,6 @@
 			: (model!.getleftSidebarTree(treeViewSortFlag).tree as SerializedTreeData),
 	);
 
-	// console.log("test")
-	// console.log(treeData)
-	// console.log($state.snapshot(treeData));
-	// $inspect(treeData)
 	let treeVersion = $state<number>(initialVersion);
 	let expandedTags = $state<Set<string>>(new Set());
 	const ROOT_TAGS_NODE_PATH = "__root_tags__";
@@ -96,8 +90,6 @@
 			openTagExplorerInNewTab(folder);
 		} else {
 			let folderpath = folder;
-			// console.log('Folder clicked!');
-			// console.log(foldername+" "+folderpath)
 
 			onUpdate(folderpath);
 
@@ -108,18 +100,14 @@
 	}
 
 	function handleFileClick(file: string, parentPath: string = "") {
-		// console.log('File clicked!');
 		let filepath = file;
 
 		if (onFocusChange) {
 			onFocusChange("file", filepath, parentPath);
 		}
 
-		// console.log(filepath)
 		openFileInNewTab(filepath);
 
-		// console.log("file path from tree view")
-		// console.log(filepath)
 	}
 
 	function handleDragOverDisabled(event: DragEvent) {
@@ -352,7 +340,6 @@
 
 	function handleDragEnter(index: number, level: number) {
 		activeIndex = level.toString() + "_" + index.toString();
-		// activeIndex = index;
 	}
 
 	function handleDragLeave(event: DragEvent, index: number) {

@@ -7,6 +7,7 @@ import { toStringList, type Frontmatter, type MetaRecord } from "./types/frontma
 import type { Result } from "./types/result";
 import { parseClipboardPayload, type ClipboardPayload } from "./types/clipboard";
 import { isFileExplorerView } from "./utils/obsidianShims";
+import { sanitizeFileName, toHashtagSafe } from "./utils/fileNames";
 
 import type TagFolderPlugin from "./main";
 
@@ -57,41 +58,11 @@ export class Orchestrator {
 
 
     /**
-     * Write JSON object to rollback register ndjson file
-     * 
-     * @param jsonObject - The JSON object to write to the ndjson file
-     * @returns Promise with success status and error if failed
-     */
-    async writeToRollbackRegister(
-        jsonObject: MetaRecord
-    ): Promise<Result> {
-        try {
-            const filePath = ".obsidian/plugins/Tag-Folder-Explorer/rollback-register.ndjson";
-            
-            // Convert JSON object to string and add newline
-            const jsonLine = JSON.stringify(jsonObject) + "\n";
-            
-            // Check if file exists
-            const fileExists = await this.app.vault.adapter.exists(filePath);
-            
-            if (!fileExists) {
-                // Create file with the JSON line
-                await this.app.vault.adapter.write(filePath, jsonLine);
-            } else {
-                // Append JSON line to existing file
-                await this.app.vault.adapter.append(filePath, jsonLine);
-            }
-            
-            return { success: true };
-        } catch (error) {
-            console.error("Error in writeToRollbackRegister:", error);
-            return { success: false, error };
-        }
-    }
-
-
-    /**
      * Integrates an externally created file into the virtual tag tree
+     * 
+     * Steps: skips the file when a plugin operation is running or its folder is excluded, makes
+     * sure a FileLeaf exists in the path map, reads the note's tags, adds the leaf to every tag node
+     * (or to the untagged files when it has no tags), then invalidates the cache and broadcasts.
      * 
      * @param file - The newly created TFile
      */
@@ -106,16 +77,6 @@ export class Orchestrator {
             }
 
             // check if it is a child of excluded folder (proceed if it isnt)
-
-            //     create corresponding key value pair in file leaf map
-            //     retrive tags in file metadata
-            //         if null add file to untagged files
-            //         else add to those tagpaths
-                
-            //     broadcast
-            //     invalidate cache
-            //     set inconsistency flag all over the function ???? how
-
 
             if (this.treeRoot.isExcludedFolder(file.parent?.path || "")) {
                 return;
@@ -149,7 +110,6 @@ export class Orchestrator {
                     }
                     
                     currentNode.addFileLeaftoFiles(fileLeaf);
-                    // this.treeRoot.getNode(tagPath)?.addFileLeaftoFiles(fileLeaf);
 
                 }
             }
@@ -170,6 +130,10 @@ export class Orchestrator {
     /**
      * Integrates an externally renamed file into the virtual tag tree
      * 
+     * Steps: looks the leaf up by its old path. Unknown: handled as a creation. Moved into an excluded
+     * folder: handled as a deletion. Otherwise updates the leaf's name, path and TFile and re-keys the
+     * path map. Tag membership is not re-diffed here. Then invalidates the cache and broadcasts.
+     * 
      * @param file - The updated TFile
      * @param oldPath - The original file path
      */
@@ -178,28 +142,6 @@ export class Orchestrator {
             if (this.getInconsistencyFlag()) {
                 return;
             }
-
-
-            // extract old path and old name
-            // extract new path and new name from tfile
-
-            // extract old fileleaf from oldname and path
-            //     if not found proceed with CREATE
-            //     if found
-            //         check if it is a child of excluded folder 
-            //             if it is proceed to DELETE
-            //             if it isnt
-            //                 edit fileleaf name
-            //                 edit fileleaf path
-            //                 set tfile
-            //                 create new key value pair in file leaf map
-            //                 update the value as the fileleaf
-            //                 delete old entry
-
-            //                 broadcast
-            //                 invalidate cache
-            //                 set inconsistency flag all over the function   
-
 
 
             let oldFileLeaf = this.treeRoot.fileLeafRetriever(oldPath)
@@ -236,6 +178,11 @@ export class Orchestrator {
     /**
      * Integrates an externally modified file into the virtual tag tree
      * 
+     * Steps: excluded folder: handled as a deletion. Unknown file: handled as a creation. Otherwise
+     * reads the new tags (no tags becomes the untagged marker ""), compares them with the tag paths that
+     * currently hold the leaf, removes the leaf from nodes no longer listed and adds it to new ones.
+     * Then invalidates the cache and broadcasts.
+     * 
      * @param file - The modified TFile
      */
     async syncExternalFileModify(file: TFile): Promise<void> {
@@ -243,27 +190,6 @@ export class Orchestrator {
             if (this.getInconsistencyFlag()) {
                 return;
             }
-
-            // check if it is a child of excluded folder
-            //     if it is proceed to DELETE
-            //     if it isnt
-            //         extract path and name from tfile
-            //         extract fileleaf from name and path
-            //             if not found proceed with CREATE
-            //             if found
-            //                 retrive tags in file metadata
-            //                     if null add "" to newtaglist
-            //                     else get newtaglist
-            //                 extract oldtaglist of tags where file leaf exists
-            //                 compare oldtaglist
-
-            //                 remove the file leaf from the tagnodes that are not in newtaglist
-            //                 add the file leaf to the locations that are in newtaglist 
-
-            //                 broadcast
-            //                 invalidate cache
-            //                 set inconsistency flag all over the function  
-
 
             if (this.treeRoot.isExcludedFolder(file.parent?.path || "")) {
                 this.syncExternalFileDelete(file)
@@ -294,7 +220,6 @@ export class Orchestrator {
                         }
                         
                         for (const tagPath of extraInNew) {
-                            // this.treeRoot.getNode(tagPath)?.addFileLeaftoFiles(currFileLeaf)
 
                             const tagSegments = tagPath.split('/').filter(segment => segment.length > 0);
                             let currentNode = this.treeRoot.getRootNode();
@@ -331,6 +256,10 @@ export class Orchestrator {
     /**
      * Removes an externally deleted file from the virtual tag tree
      * 
+     * Steps: looks the leaf up by path (unknown: nothing to do), removes it from every tag node that
+     * holds it or from the untagged files, makes sure it is not left in the untagged files after its last
+     * tag was removed, removes it from the path map, then invalidates the cache and broadcasts.
+     * 
      * @param file - The deleted TFile
      */
     async syncExternalFileDelete(file: TFile): Promise<void> {
@@ -339,24 +268,6 @@ export class Orchestrator {
                 return;
             }
 
-
-            // extract name 
-            // extract path
-            // extract fileleaf from name and path
-            //     if it doesnt exist
-            //         done
-            //     if it does exist
-            //         find alltags list where this fileleaf exists
-            //         if null
-            //             remove file leaf from untagged files
-            //         else
-            //             remove the file leaf from the tagnodes
-            //         if necessary remove file leaf from untagged (cuz maybe last removal of tag has added it again)
-            //         delete key value pair from te fileleaf map
-
-            //         broadcast
-            //         invalidate cache
-            //         set inconsistency flag all over the function  
 
             let currFileLeaf = this.treeRoot.fileLeafRetriever(file.path)
             if (currFileLeaf){
@@ -415,7 +326,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(true)}
 
                 let createdFile: TFile | null = null;
-                fileName = this.toSafeFileName(fileName)
+                fileName = sanitizeFileName(fileName)
         // 🔴 write action divider
         // 🔴 write action start
         // 🔴 write action plan
@@ -432,12 +343,6 @@ export class Orchestrator {
                     createdFile = createResult.file;
         // 🔴 write action step post 
 
-
-                    // // Ensure frontmatter exists
-                    // const frontmatterResult = await fileEditor.createTagsFrontMatter(this.app, createdFile);
-                    // if (!frontmatterResult.success) {
-                    //     return { success: false, error: "Failed to create frontmatter" };
-                    // }
 
         // 🔴 write action step pre                
                     // Add tag to file metadata
@@ -552,7 +457,7 @@ export class Orchestrator {
                         return { success: false, error: `Parent tag node not found for path: ${folderTagPath}` };
                     }
 
-                    folderName = this.toHashtagSafe(folderName)
+                    folderName = toHashtagSafe(folderName)
                     // Check if tagfolder with same name exists and find unique name
                     let finalFolderName = folderName;
                     let counter = 1;
@@ -645,8 +550,6 @@ export class Orchestrator {
                         return { success: false, error: `FileLeaf not found for path: ${filePath}` };
                     }
 
-                    // Use the FileLeaf to extract the TFile
-                    // const tFile = this.app.vault.getAbstractFileByPath(filePath);
                     const tFile = fileLeaf.getTFile()
 
                     if (!(tFile instanceof TFile)) {
@@ -654,7 +557,7 @@ export class Orchestrator {
                         return { success: false, error: `TFile not found at path: ${filePath}` };
                     }
 
-                    newFileName = this.toSafeFileName(newFileName)
+                    newFileName = sanitizeFileName(newFileName)
 
                     // Rename the physical file
                     const renameResult = await fileEditor.renameFile(this.app, tFile, newFileName);
@@ -1846,12 +1749,10 @@ export class Orchestrator {
 
                 // ---(Virtual Edits)---
                     // Delete fileleaf reference from sourcetagnode
-                    // if(sourceTagNode.getPath() != ""){
                         const removeFromSourceSuccess = sourceTagNode.removeFile(filePath);
                         if (!removeFromSourceSuccess) {
                             console.warn(`Failed to remove file from source tag node: ${sourceFolderTagPath}`);
                         }
-                    // }
                     // Append fileleaf reference to destinationtagnode
                     const addToDestSuccess = destinationTagNode.addFileLeaftoFiles(fileLeaf);
                     if (!addToDestSuccess) {
@@ -3282,12 +3183,6 @@ export class Orchestrator {
                 if (fileMetadata && fileMetadata[key]) {
                     fileStatusList = toStringList(fileMetadata[key]);
                 }
-                // console.log("- fn addLegendToFile")
-                // console.log("fileMetadata")
-                // console.log(fileMetadata)
-                // console.log(JSON.parse(JSON.stringify(fileMetadata)))
-                // console.log("fileMetadata[key]")
-                // console.log(structuredClone(fileMetadata[key]))
                 // Construct prefixed and locked tag paths
                 const prefixedTagPath = `🏠/${tagPath}`;
                 const lockedTagPath = `🔒/ ${tagPath}`;
@@ -3386,16 +3281,6 @@ export class Orchestrator {
                     fileStatusList = toStringList(fileMetadata[key]);
                 }
 
-                // console.log("- fn removeLegendFromFile")
-                // console.log("- fileStatusList")
-                // console.log(fileStatusList)
-                // console.log("- key")
-                // console.log(key)
-
-                // console.log("- fileMetadata before removal")
-                // console.log(fileMetadata)
-                // console.log(JSON.parse(JSON.stringify(fileMetadata)))
-
                 
                 
 
@@ -3426,8 +3311,6 @@ export class Orchestrator {
                 // Write new status list to file
                 const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
-                // console.log("- fileUpdateContent")
-                // console.log(fileUpdateContent)
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
                     this.app,
@@ -3436,10 +3319,6 @@ export class Orchestrator {
                 );
 
 
-                // console.log("- fileMetadata after removal")
-                // console.log(fileMetadata2)
-                // console.log(JSON.parse(JSON.stringify(fileMetadata2)))
-                // console.log("🔵🔴")
                 if (!fileWriteSuccess) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Failed to write to file metadata" };
@@ -3518,13 +3397,6 @@ export class Orchestrator {
                 let successStatus = true
                 let successStatusReason = ""       
                 await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
-                    /*
-                        im modifying the cyclelegendoffile function. here im reading the metadata directly using the processfrontmatter function.
-                        inside it i want to extract the current legend value. 
-                        then calculate the next legend key and removing the old value from the list , append the tagpath to the new key for the next legend.
-                        complete the function
-                    **/ 
-
                 
                     // Extract all 6 fields and check for matches
                     for (const { key, color } of legendKeys) {
@@ -3691,13 +3563,6 @@ export class Orchestrator {
                 let successStatus = true
                 let successStatusReason = ""       
                 await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
-                    /*
-                        im modifying the cyclelegendoffile function. here im reading the metadata directly using the processfrontmatter function.
-                        inside it i want to extract the current legend value. 
-                        then calculate the next legend key and removing the old value from the list , append the tagpath to the new key for the next legend.
-                        complete the function
-                    **/ 
-
                 
                     // Extract all 6 fields and check for matches
                     for (const { key, color } of legendKeys) {
@@ -6084,7 +5949,6 @@ export class Orchestrator {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
 
-                // console.log("- fn readLegendStatusOfFile")
                 if (!this.treeRoot) {
                     console.warn("treeRoot not initialized in readLegendStatusOfFile");
                     if (owner){this.setInconsistencyFlag(false)}
@@ -6116,11 +5980,6 @@ export class Orchestrator {
                     return { color: "", status: "notlocked"  };
                 }
 
-                // console.log("- fileMetadata")
-                // console.log(fileMetadata)
-                // console.log("- prefixedTagPath")
-                // console.log(prefixedTagPath)
-
                 // Key list for all legend colors
                 const legendKeys = [
                     { key: "🏷-Legend-Red", color: "Red" },
@@ -6134,8 +5993,6 @@ export class Orchestrator {
                 // Extract all 6 fields and check for matches
                 for (const { key, color } of legendKeys) {
                     const value = fileMetadata[key];
-                    // console.log("- value of the key ", key)
-                    // console.log(value)
                     if (!value) continue;
 
                     // Convert to array if needed
@@ -6145,10 +6002,6 @@ export class Orchestrator {
                     // Check each element in array
                     for (const element of statusArray) {
                         if (element === prefixedTagPath) {
-                            // console.log("- the matched element")
-                            // console.log(element)
-                            // console.log("- prefixedTagPath")
-                            // console.log(prefixedTagPath)
                             if (owner){this.setInconsistencyFlag(false)}
                             return { color, status: "notlocked" };
                         }
@@ -6341,15 +6194,12 @@ export class Orchestrator {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
 
-                // console.log("frontnd was here")
-
                 if (!this.treeRoot) {
                     console.warn("treeObj not initialized in readLegendStatusOfFolder");
                     if (owner){this.setInconsistencyFlag(false)}
                     return { legend: "", locked: false };
                 }
                 if (!this.app) {
-                    // console.log("hi?")
                     console.warn("app not initialized in readLegendStatusOfFolder");
                     if (owner){this.setInconsistencyFlag(false)}
                     return { legend: "", locked: false };
@@ -6368,7 +6218,6 @@ export class Orchestrator {
                 // Extract SelfLegend property
                 const selfLegendValue = metadata ? metadata["SelfLegend"] : undefined;
 
-                // console.log("selfleg",selfLegendValue )
                 if (selfLegendValue) {
                     // legend = SelfLegend.legend
                     const legend = selfLegendValue.legend || "";
@@ -6764,29 +6613,6 @@ export class Orchestrator {
             console.error("Error in addFileToTagpath:", error);
             return { success: false, error };
         }
-    }
-
-
-    toHashtagSafe(str: string) {
-    return str
-        // Replace spaces with underscores
-        .replace(/\s+/g, '_')
-        // Remove anything not allowed:
-        // - Letters (a-z, A-Z)
-        // - Numbers (0-9)
-        // - Underscore (_)
-        // - Hyphen (-)
-        // - Unicode characters (including emojis)
-        .replace(/[^\p{L}\p{N}_\-\p{Extended_Pictographic}]/gu, '');
-    }
-
-
-    toSafeFileName(name: string) {
-    return name
-        // Remove forbidden characters: [] # ^ | \ / : ?
-        .replace(/[[\]#^|\\/:?]/g, '')
-        // Optional: trim whitespace from start/end
-        .trim();
     }
 
     /**

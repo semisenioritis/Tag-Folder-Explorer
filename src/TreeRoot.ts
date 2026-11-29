@@ -1,5 +1,6 @@
 import { App, TFile, TFolder } from "obsidian";
-import { createHash } from "crypto";
+import { hashTagPath } from "./utils/hash";
+import { normalizeTag } from "./utils/tags";
 import type {
 	ITreeRoot,
 	ITagNode,
@@ -426,9 +427,6 @@ export class TreeRoot implements ITreeRoot {
 						}
 					}
 
-					// Create FileLeaf instance and add to untaggedFiles
-					// const fileLeaf = new FileLeaf(nameOfFile.trim(), pathToFile.trim(), this.app);
-
 					// Retriveing the file from the file map
 					const fileLeaf = this.fileLeafRetriever(pathToFile.trim());
 
@@ -712,9 +710,6 @@ export class TreeRoot implements ITreeRoot {
 		this.treeVersion++;
 		this.cachedSerializedTree.asc = null;
 		this.cachedSerializedTree.desc = null;
-
-		// console.log("test map")
-		// console.log(this.filePathToLeafMap)
 	}
 
 	/**
@@ -900,9 +895,6 @@ export class TreeRoot implements ITreeRoot {
 	 */
 	private async processFile(file: TFile): Promise<void> {
 		try {
-			// Create FileLeaf for this file
-			// const fileLeaf = new FileLeaf(file.basename, file.path, this.app);
-
 			// Retriveing the file from the file map
 			const fileLeaf = this.fileLeafRetriever(file.path.trim());
 
@@ -992,7 +984,6 @@ export class TreeRoot implements ITreeRoot {
 
 		// Add the file to the final node
 		if (currentNode) {
-			// currentNode.createNewFile(fileLeaf.getName(), fileLeaf.getPath());
 			currentNode.addFileLeaftoFiles(fileLeaf);
 		}
 	}
@@ -1055,8 +1046,6 @@ export class TreeRoot implements ITreeRoot {
 				// Check if this tag path already exists in the tree
 				const existingNode = this.getNode(tagPath);
 
-				// console.log(tagPath+"   "+(existingNode) )
-
 				if (existingNode) {
 					// Node already exists, move on
 					continue;
@@ -1094,14 +1083,8 @@ export class TreeRoot implements ITreeRoot {
 				return "";
 			}
 
-			if (tagnodePath.startsWith("#")) {
-				tagnodePath = tagnodePath.slice(1);
-			}
-			function hashPath(path: string) {
-				return createHash("sha256").update(path).digest("hex");
-			}
-
-			const expectedBaseName = hashPath(tagnodePath);
+			tagnodePath = normalizeTag(tagnodePath);
+			const expectedBaseName = hashTagPath(tagnodePath);
 			const actualBaseName = path.parse(filename).name;
 
 			return actualBaseName === expectedBaseName ? tagnodePath : "";

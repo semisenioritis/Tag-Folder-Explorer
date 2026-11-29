@@ -1,5 +1,4 @@
 <script lang="ts">
-	//   import { getrightSidebarData } from '../modelInterface'
 	import type { ControllerInterface } from "../controllerInterface";
 	import type { ModelInterface } from "../modelInterface";
 	import { openTagExplorerInNewTab, openRaindropInSidebar } from "../windows";

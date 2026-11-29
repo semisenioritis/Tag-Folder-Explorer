@@ -30,8 +30,6 @@ export class InputModal extends Modal {
 
 		this.setTitle(this.config.confirmText ?? "");
 
-		// modalTitle.style.marginBottom = "6px";
-
 		// Input field
 		this.inputEl = contentEl.createEl("input", {
 			type: "text",

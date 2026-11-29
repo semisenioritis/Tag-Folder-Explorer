@@ -1,5 +1,5 @@
 import { App } from "obsidian";
-import { createHash } from "crypto";
+import { hashTagPath } from "./utils/hash";
 import type { ITagNode, IFileLeaf, ISerializedTagNode } from "./interfaces";
 import { getVaultBasePath } from "./utils/obsidianShims";
 import type { MetaRecord } from "./types/frontmatter";
@@ -179,9 +179,6 @@ export class TagNode implements ITagNode {
 			if (this.getFile(pathToFile)) {
 				return false; // File already exists
 			}
-
-			// Create FileLeaf instance and add it to this node
-			// const fileLeaf = new FileLeaf(nameOfFile.trim(), pathToFile.trim(), this.app);
 
 			// Rather than creating a new FileLeaf, just retrive it from the filePathToLeafMap
 			const fileLeaf = this.fileLeafRetriever(pathToFile.trim());
@@ -368,11 +365,7 @@ export class TagNode implements ITagNode {
 		// Get the vault's base path from the app
 		const vaultPath = getVaultBasePath(this.app);
 
-		function hashPath(path: string) {
-			return createHash("sha256").update(path).digest("hex");
-		}
-
-		const filename = `${hashPath(this.path)}.json`;
+		const filename = `${hashTagPath(this.path)}.json`;
 
 		// Return absolute path
 		return path.join(vaultPath, ".TagNodeMeta", filename);

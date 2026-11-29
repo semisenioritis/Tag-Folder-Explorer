@@ -1,4 +1,5 @@
 import { App, TFile, WorkspaceLeaf } from "obsidian";
+import { VIEW_TYPE_TAG_EXPLORER } from "./constants";
 
 let currentApp: App | null = null;
 
@@ -27,11 +28,9 @@ export async function openFileInNewTab(pathToFile: string) {
 	if (file instanceof TFile) {
 		// Open the file in a new tab without focusing it (background)
 		await app.workspace.getLeaf("tab").openFile(file, { active: false });
-		// await app.workspace.getLeaf('tab').openFile(file, { active: true });
 	}
 }
 
-const VIEW_TYPE_TAG_EXPLORER = "tag-explorer-view";
 
 export async function openTagExplorerInNewTab(tagPath: string) {
 	const app = getApp();
