@@ -28,9 +28,7 @@ export class InputModal extends Modal {
 
 		const { contentEl } = this;
 
-		contentEl.createEl("h2", {
-			text: this.config.confirmText ?? "",
-		});
+		this.setTitle(this.config.confirmText ?? "");
 
 		// modalTitle.style.marginBottom = "6px";
 
@@ -49,7 +47,7 @@ export class InputModal extends Modal {
 			}
 		});
 
-		const buttonContainer = contentEl.createEl("div");
+		const buttonContainer = contentEl.createDiv();
 
 		buttonContainer.addClass("modal-button-container");
 
@@ -98,11 +96,9 @@ export class ConfirmationModal extends Modal {
 
 		const { contentEl } = this;
 
-		contentEl.createEl("h2", {
-			text: this.config.confirmText ?? "",
-		});
+		this.setTitle(this.config.confirmText ?? "");
 
-		const buttonContainer = contentEl.createEl("div");
+		const buttonContainer = contentEl.createDiv();
 
 		buttonContainer.addClass("modal-button-container");
 
@@ -166,13 +162,11 @@ export class SingleSelectModal extends Modal {
 
 		const { contentEl } = this;
 
-		contentEl.createEl("h2", {
-			text: this.config.title ?? "Select an option",
-		});
+		this.setTitle(this.config.title ?? "Select an option");
 
-		contentEl.createEl("div", {
+		contentEl.createDiv({
 			text: this.config.body ?? "",
-			attr: { style: "margin-bottom: 15px;" },
+			cls: "tag-folder-modal-body",
 		});
 
 		// Select dropdown
@@ -190,7 +184,7 @@ export class SingleSelectModal extends Modal {
 			}
 		});
 
-		const buttonContainer = contentEl.createEl("div");
+		const buttonContainer = contentEl.createDiv();
 
 		buttonContainer.addClass("modal-button-container");
 

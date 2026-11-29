@@ -35,3 +35,6 @@ body.tag-folder-hide-metadata .metadata-property[data-property-key^="🏷-"] {
 	min-height: 100px;
 	resize: vertical;
 }
+.tag-folder-modal-body {
+	margin-bottom: 15px;
+}
