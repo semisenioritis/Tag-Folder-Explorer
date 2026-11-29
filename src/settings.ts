@@ -1,5 +1,5 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
-import TagFolderPlugin from "./main";
+import type TagFolderPlugin from "./main";
 
 export interface TagFolderPluginSettings {
 	folderPathsToSkip: string;
