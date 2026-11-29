@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { inconsistencyFlag } from "../store";
 	import { logger } from "../utils/logger";
+	import { reportResult } from "../utils/notify";
 	import { fade } from "svelte/transition";
 	import TagTreeView from "./TagTreeView.svelte";
 	import MainView from "./MainView.svelte";
@@ -291,7 +292,7 @@
 			if (sourceType === "file") {
 				sourcePath = sourcePath + ".md";
 
-				await controller!.addFileToTagpath(targetPath, sourcePath);
+				reportResult(await controller!.addFileToTagpath(targetPath, sourcePath));
 			}
 		} else {
 			logger.debug(
@@ -300,36 +301,36 @@
 
 			if (sourceType === "file") {
 				if (targetPath == "") {
-					await controller!.removeFileFromFolder(sourceParentPath, sourcePath);
+					reportResult(await controller!.removeFileFromFolder(sourceParentPath, sourcePath));
 				} else {
 					if (ctrlPressed) {
 						if (sourceParentPath == "") {
-							await controller!.moveFileToFolder(
+							reportResult(await controller!.moveFileToFolder(
 								sourceParentPath,
 								targetPath,
 								sourcePath,
-							);
+							));
 						} else {
-							await controller!.copyFileToFolder(
+							reportResult(await controller!.copyFileToFolder(
 								sourceParentPath,
 								targetPath,
 								sourcePath,
-							);
+							));
 						}
 					} else {
-						await controller!.moveFileToFolder(
+						reportResult(await controller!.moveFileToFolder(
 							sourceParentPath,
 							targetPath,
 							sourcePath,
-						);
+						));
 						// probably display a notice that somethign moved from somewhere to somewhere
 					}
 				}
 			} else if (sourceType === "folder") {
 				if (ctrlPressed) {
-					await controller!.recreateFolder(sourcePath, targetPath);
+					reportResult(await controller!.recreateFolder(sourcePath, targetPath));
 				} else {
-					await controller!.moveFolderToFolder(sourceParentPath, targetPath, sourcePath);
+					reportResult(await controller!.moveFolderToFolder(sourceParentPath, targetPath, sourcePath));
 					// probably display a notice that somethign moved from somewhere to somewhere
 				}
 			}

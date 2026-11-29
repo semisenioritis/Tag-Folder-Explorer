@@ -1,14 +1,11 @@
-import { Modal, App, Notice } from "obsidian";
-import { logger } from "./utils/logger";
-import { errorMessage } from "./types/result";
-import { InvalidNameError } from "./utils/nameValidation";
+import { Modal, App } from "obsidian";
+import { reportFailure } from "./utils/notify";
 
 /**
  * Runs a confirm handler for a modal. The handler may be async. The confirm button is disabled while
  * it runs, so a second click cannot start it twice. The modal closes when the handler succeeds. When
  * it fails (throws or rejects) the modal stays open, so the user can fix the input, and a notice
- * shows the reason. A message for an unsafe name is shown as written. Any other failure is shown
- * after "Action failed:".
+ * says why (`reportFailure` chooses the wording).
  */
 async function confirmThenClose(
 	modal: Modal,
@@ -20,13 +17,7 @@ async function confirmThenClose(
 		await handler();
 		modal.close();
 	} catch (error) {
-		if (error instanceof InvalidNameError) {
-			// not a fault: the user typed a name that is not allowed
-			new Notice(error.message);
-		} else {
-			logger.error("Modal action failed:", error);
-			new Notice(`Action failed: ${errorMessage(error)}`);
-		}
+		reportFailure(error);
 		confirmBtn.disabled = false;
 	}
 }

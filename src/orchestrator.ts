@@ -5,7 +5,7 @@ import { FileLeaf } from "./FileLeaf";
 import * as fileEditor from "./fileEditor";
 import type { ITagNode, IFileLeaf } from "./interfaces";
 import { toStringList, type Frontmatter, type MetaRecord } from "./types/frontmatter";
-import { errorMessage, type Result } from "./types/result";
+import { BUSY_ERROR, errorMessage, UserMessageError, type Result } from "./types/result";
 import { parseClipboardPayload, type ClipboardPayload } from "./types/clipboard";
 import { isFileExplorerView } from "./utils/obsidianShims";
 import { checkFileName, checkFolderName, InvalidNameError } from "./utils/nameValidation";
@@ -428,7 +428,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, file: createdFile };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -532,7 +532,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, nodePath: newNodePath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -610,7 +610,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, newPath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -839,7 +839,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, newPath: newFolderTagPath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -976,7 +976,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -1177,7 +1177,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -1272,7 +1272,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -1616,7 +1616,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, newPath: newMainFolderTagPath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -1787,7 +1787,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -1902,7 +1902,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -1963,7 +1963,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -2022,7 +2022,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -2085,7 +2085,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -2153,7 +2153,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -2490,7 +2490,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, newPath: newFolderTagPath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -2856,7 +2856,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, newPath: newFolderTagPath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -3145,7 +3145,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -3238,7 +3238,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -3341,7 +3341,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -3506,7 +3506,7 @@ export class Orchestrator {
                     return { success: false, error: successStatusReason };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
 
         } catch (error) {
@@ -3669,7 +3669,7 @@ export class Orchestrator {
                     return { success: false, error: successStatusReason };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
 
         } catch (error) {
@@ -3773,7 +3773,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
 
         } catch (error) {
@@ -3878,7 +3878,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: false, error: "Legend doesn't exist" };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -3972,7 +3972,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -4071,7 +4071,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -4151,7 +4151,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return successStatus ? { success: true } : { success: false, error: successStatusReason };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -4247,7 +4247,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -4345,7 +4345,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: false, error: "Pinned doesn't exist" };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -4460,7 +4460,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: false, error: "Unexpected state" };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -4581,7 +4581,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: false, error: "Unexpected state" };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -4702,7 +4702,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: false, error: "Unexpected state" };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -4821,7 +4821,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: false, error: "Unexpected state" };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -4918,7 +4918,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: false, error: "Unexpected state" };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5004,7 +5004,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5097,7 +5097,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5170,7 +5170,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return successStatus ? { success: true } : { success: false, error: successStatusReason };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5252,7 +5252,7 @@ export class Orchestrator {
                     return { success: false, error: "Bookmarked is already true" };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5336,7 +5336,7 @@ export class Orchestrator {
                     
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5425,7 +5425,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5496,7 +5496,7 @@ export class Orchestrator {
                     return { success: false, error: "SelfLegend is locked" };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5565,7 +5565,7 @@ export class Orchestrator {
                     return { success: false, error: "SelfLegend is locked" };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5677,7 +5677,7 @@ export class Orchestrator {
                     return { success: false, error: "SelfLegend is locked" };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5787,7 +5787,7 @@ export class Orchestrator {
                     return { success: false, error: "SelfLegend is locked" };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5858,7 +5858,7 @@ export class Orchestrator {
                     return { success: false, error: "SelfLegend is already locked" };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -5921,7 +5921,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -6015,7 +6015,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { color: "" , status: "notlocked" };
             }else {
-                return { color: "", status: "Inconsistency flag is true" }
+                return { color: "", status: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -6432,7 +6432,7 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
@@ -6450,7 +6450,7 @@ export class Orchestrator {
     private requireSuccess(result: Result): void {
         if (!result.success) {
             // A message written for the user (an unsafe name) is passed on unchanged, so the modal shows it as written.
-            throw result.error instanceof InvalidNameError ? result.error : new Error(errorMessage(result.error));
+            throw result.error instanceof UserMessageError ? result.error : new Error(errorMessage(result.error));
         }
     }
 

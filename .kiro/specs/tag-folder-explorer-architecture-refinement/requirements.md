@@ -104,8 +104,8 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 3. WHEN the Svelte view is re-mounted, THE Plugin SHALL await the previous unmount before mounting.
 4. THE Plugin SHALL handle errors in commands and in `activateTagExplorerView`.
 5. THE Plugin modals SHALL accept async callbacks and await them.
-6. IF an operation fails, THEN THE Plugin SHALL show a `Notice` with a short message describing the failure.
-7. IF an operation started from a modal fails, THEN THE modal SHALL follow the stay-open or close policy defined in task A3-05.
+6. IF an operation started by the user fails, THEN THE Plugin SHALL show a `Notice` with a short, specific message that states what failed and why.
+7. IF an operation started from a modal fails, THEN THE modal SHALL stay open and THE Plugin SHALL show a `Notice`, and WHEN the operation succeeds, THE modal SHALL close (policy defined in task A3-05).
 8. WHILE decision D-37 is open, WHEN a note is renamed into an excluded folder outside the Plugin, THE TreeSynchronizer SHALL keep the current behavior (the note stays in the tree, because the delete handler is called with the new path while the path map holds the old path), and the characterization test SHALL record it as current behavior.
 9. WHEN a modal confirm handler is asynchronous, THE modal SHALL disable the confirm button while the handler runs and SHALL close after the handler succeeds (A3-04).
 10. IF a modal confirm handler fails, THEN THE modal SHALL stay open, SHALL enable the confirm button again and SHALL show `Notice("Action failed: <reason>")`.
@@ -120,6 +120,21 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 19. THE Plugin SHALL provide `checkFileName`, `checkFolderName` and `InvalidNameError` in `utils/nameValidation.ts`.
 20. THE `renameFolder` operation SHALL NOT check the name itself, because `moveFolderToFolder` calls `renameFolder` with a generated name and a failed check would leave the move half done.
 21. WHILE decision D-40 is open, THE folder-name check SHALL accept ASCII characters only, aligned with `checkIfTagIsValid`, and widening `checkIfTagIsValid` and `checkFolderName` together SHALL be a separate task if the owner decides so.
+22. THE Plugin SHALL provide `utils/notify.ts` with `notifyInfo(message)`, `notifyError(message, error?)`, `reportFailure(error)` and `reportResult(result)`, and `notify.ts` SHALL be the only module that creates a `Notice`.
+23. WHEN `notifyError` is called with an error, THE notify module SHALL log the error through the logger and then show the `Notice`.
+24. WHEN `reportResult` receives a successful or missing result, THE notify module SHALL show no `Notice`.
+25. THE Plugin SHALL keep the wording of every notice in the `MESSAGES` object in `utils/messages.ts`, except the unsafe-name messages, which stay with the rules in `utils/nameValidation.ts`.
+26. IF the error passed to `reportFailure` is a `UserMessageError` (defined in `types/result.ts`, and `InvalidNameError` is one), THEN THE notify module SHALL show the message as written and SHALL NOT log the error as a fault.
+27. IF the error passed to `reportFailure` is the `BUSY_ERROR` constant (text "Inconsistency flag is true"), THEN THE notify module SHALL show "Another action is still running. Try again in a moment."
+28. IF the error passed to `reportFailure` is any other error, THEN THE notify module SHALL log the error and show "Action failed: <reason>".
+29. THE operations SHALL NOT show notices themselves, so that a read such as `readLegendStatusOfFile`, which the UI calls once per row, cannot flash a notice per row.
+30. THE Plugin SHALL show failure notices in the commands and startup code in `main.ts`, in all modal confirm handlers, in the pin, legend and folder duplication actions of `MainView`, in the drag-and-drop actions of `TagExplorer` and in the saves of `MetadataView`.
+31. IF the user enters an invalid Raindrop link, THEN THE Plugin SHALL show a `Notice`.
+32. WHEN the TreeSynchronizer fails to apply a change made outside the Plugin, THE Plugin SHALL log the failure and SHALL NOT show a `Notice`.
+33. WHEN an operation succeeds, THE Plugin SHALL show no `Notice`, except a one-line summary for a bulk operation.
+34. WHEN task A4-05 wires copy, cut and paste, THE Plugin SHALL add the notices "Nothing to paste" and "Clipboard does not contain tag folder items" to `MESSAGES`, and WHEN task B4-06 runs, `revealFileInNavigation` SHALL return a `Result` and show a `Notice` on failure.
+35. WHEN task B1-02 replaces the lock flag with the OperationLock, THE Plugin SHALL remove `BUSY_ERROR` and the busy branch of `reportFailure`, and WHEN task B5-02 replaces the controller calls, THE Plugin SHALL replace the `reportResult(await controller...)` calls with UiApi calls and SHALL keep `reportFailure`.
+36. THE Manual_Checklist SHALL contain the section "Notices (A3-05)" covering each failure path above.
 
 ### Requirement 5: Characterization tests (A7)
 

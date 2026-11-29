@@ -7,14 +7,16 @@
  * a tag folder name a run of spaces becomes one underscore (a tag cannot contain a space).
  */
 
+import { UserMessageError } from "../types/result";
+
 /** The result of checking a name. `name` is the name to use: trimmed, and for a folder name with spaces turned into underscores. */
 export type NameCheck = { valid: true; name: string } | { valid: false; message: string };
 
 /**
- * An error whose message is written for the user and is shown as it is. A dialog that catches it
- * shows the message without an "Action failed" prefix.
+ * The error for a name that is not allowed. It is a `UserMessageError`: its message is written for
+ * the user and a dialog shows it as it is, without an "Action failed" prefix.
  */
-export class InvalidNameError extends Error {
+export class InvalidNameError extends UserMessageError {
 	constructor(message: string) {
 		super(message);
 		this.name = "InvalidNameError";

@@ -15,10 +15,10 @@ vi.mock("../fileEditor", async (importOriginal) => ({
 import { Orchestrator } from "../orchestrator";
 import { InvalidNameError } from "../utils/nameValidation";
 
-function makeOrchestrator(tree: object = {}) {
+function makeOrchestrator(tree: object = {}, busy = false) {
 	const plugin = {
 		broadcastTreeUpdate: vi.fn(),
-		getTagExplorerInconsistentStateFlag: () => false,
+		getTagExplorerInconsistentStateFlag: () => busy,
 		setTagExplorerInconsistentStateFlag: vi.fn(),
 	};
 	const orchestrator = new Orchestrator({} as never, tree as never, plugin as never);

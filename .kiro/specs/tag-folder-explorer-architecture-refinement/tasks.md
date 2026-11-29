@@ -128,7 +128,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Executed: pull-tags command shows "Open a note first." with no active file, and "Could not move tags into properties." on a `false` result or a thrown error; success shows nothing
     - Executed: command and ribbon call `openTagExplorer()` (`void`, `try/catch`), which shows "Could not open the tag explorer." on failure; `activateTagExplorerView` awaits `revealLeaf`
     - Executed: `initializeTreeSafely()` wraps tree building on both startup paths (layout ready and the `resolved` listener): one Notice "Tag folder explorer could not build the tag tree.", services reset to null, no rejection
-    - Messages are plain `new Notice(...)` for now; task 4.5 (A3-05) moves them into `utils/notify.ts`
+    - Messages were plain `new Notice(...)` here; task 4.5 (A3-05) moved them: the wording now lives in `utils/messages.ts` and the notices go through `utils/notify.ts`
     - Not done by design: `checkCallback` for the pull-tags command; it stays open together with D-30
     - Tests: `src/__tests__/pluginCommands.test.ts` (9 of 12 fail on the old code); the `obsidian` test mock gained a recording `Plugin` and a `Notice` that remembers messages
     - Lint: `no-floating-promises` is now 0 (all 10 fixed across A3-01 to A3-03); total 63 to 33 findings
@@ -148,11 +148,16 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Found but not fixed, now tracked as tasks 7.15 (A4-10, lock flag not released on failure) and 7.16 (A4-11, rename to own name)
     - _Requirements: 4.1, 4.5, 4.9 to 4.21_
 
-  - [ ] 4.5 Add the user feedback policy (A3-05)
-    - Create `src/utils/notify.ts`; show a `Notice` on failure
-    - Reword the "Action failed: Inconsistency flag is true" message here
-    - Define and apply the modal stay-open or close policy
-    - _Requirements: 4.6, 4.7_
+  - [x] 4.5 Add the user feedback policy (A3-05)
+    - Executed: `utils/notify.ts` with `notifyInfo(message)`, `notifyError(message, error?)` (logs the error, then shows the notice), `reportFailure(error)` and `reportResult(result)` (no notice for a success or a missing result); it is the only module that creates a `Notice`
+    - Executed: `utils/messages.ts` holds the wording of every notice in one `MESSAGES` object; unsafe-name messages stay in `utils/nameValidation.ts`
+    - Executed: `UserMessageError` in `types/result.ts` (`InvalidNameError` is one); `reportFailure` shows it as written without logging a fault, maps `BUSY_ERROR` to "Another action is still running. Try again in a moment.", and logs anything else and shows "Action failed: <reason>"
+    - Executed: the 47 operations that returned the text "Inconsistency flag is true" return the `BUSY_ERROR` constant (same text); operations show no notices themselves, because a read such as `readLegendStatusOfFile` is called once per row and would flash a notice per row
+    - Applied in: `main.ts` (pull-tags command, opening the explorer, building the tree), all modal confirm handlers, the pin, legend and folder duplication actions of `MainView`, the seven drag-and-drop calls of `TagExplorer`, the four saves of `MetadataView`, and an invalid Raindrop link
+    - Deliberately not applied: copy, cut and paste (no UI calls them yet; A4-05 adds the notices), `revealFileInNavigation` (no `Result` yet; B4-06), failures of external sync (logged only) and reads
+    - Tests: `notify.test.ts`, `busyRejection.test.ts` (18 operations refuse with `BUSY_ERROR` and touch neither the flag nor the tree) and additions to `modalConfirm.test.ts`; there are no Svelte component tests, the wiring is checked by `svelte-check`, the build and the "Notices (A3-05)" section of `docs/manual-test-checklist.md`
+    - Lint: unchanged at 51 total and 21 non-svelte findings (A3-05 is about behavior, not a lint rule)
+    - _Requirements: 4.6, 4.7, 4.22 to 4.36_
 
 - [ ] 5. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
@@ -180,7 +185,8 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 6.5 Write the manual test checklist (A7-05)
     - Create `docs/manual-test-checklist.md` covering drag and drop, modals, view state restore, popout windows, clipboard and storage restore
-    - _Requirements: 5.7, 5.8_
+    - The "Notices (A3-05)" section already exists in `docs/manual-test-checklist.md`; keep it
+    - _Requirements: 5.7, 5.8, 4.36_
 
   - [ ]* 6.6 Write property test for the `FolderMetadata` round trip
     - **Property 3: FolderMetadata round-trip**
@@ -215,7 +221,8 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 7.5 Validate clipboard payloads on paste (A4-05)
     - Show a `Notice` and leave the tree unchanged on an invalid payload
-    - _Requirements: 6.8_
+    - When wiring copy, cut and paste, add "Nothing to paste" and "Clipboard does not contain tag folder items" to `MESSAGES` in `utils/messages.ts`
+    - _Requirements: 6.8, 4.34_
 
   - [ ] 7.6 Register listeners on the hosting window (A4-06)
     - Cover popout windows; remove on unload
@@ -339,7 +346,8 @@ Rules for every task (Requirement 19.10 to 19.12):
   - [ ] 11.2 Implement `OperationLock` (B1-02)
     - Serial queue, release in `finally`, busy-state subscription, `whenIdle()`; nested calls run inside the parent turn
     - Replace the inconsistency flag and `owner` parameter
-    - _Requirements: 10.1, 10.2, 10.3, 10.5, 20.1_
+    - Also remove `BUSY_ERROR` and the busy branch of `reportFailure`
+    - _Requirements: 10.1, 10.2, 10.3, 10.5, 20.1, 4.35_
 
   - [ ] 11.3 Implement `OperationContext`, `Journal` and `Orchestrator.run` (B1-03)
     - New `batchId` per top-level operation; nested calls inherit it; convert thrown errors to a failed `Result`
@@ -460,7 +468,8 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 14.6 Move workspace helpers to `ui/workspaceHelpers.ts` (B4-06)
     - Inject `app`; remove `window.app`
-    - _Requirements: 14.7_
+    - `revealFileInNavigation` returns a `Result` and shows a `Notice` on failure
+    - _Requirements: 14.7, 4.34_
 
   - [ ] 14.7 Dismantle the old orchestrator (B4-07)
     - Delete `src/orchestrator.ts`; `app/orchestrator.ts` at most about 200 lines
@@ -478,7 +487,8 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 15.2 Migrate Svelte call sites (B5-02)
     - Components import only `UiApi`, `TreeQueries` types, view-model types and `TreeState`
-    - _Requirements: 15.4_
+    - Replace the `reportResult(await controller...)` calls with `UiApi` calls and keep `reportFailure`
+    - _Requirements: 15.4, 4.35_
 
   - [ ] 15.3 Remove the controller and model interface (B5-03)
     - Delete `controllerInterface.ts` and `modelInterface.ts`

@@ -82,3 +82,4 @@ Totals include the 30 `svelte/*` findings from `eslint-plugin-svelte` (added in 
 | A3-02 | 66 | 36 | `no-floating-promises` 6 to 3 (the 3 `unmount()` sites) |
 | A3-03 | 63 | 33 | `no-floating-promises` 3 to 0 (all 10 fixed across A3-01 to A3-03) |
 | A3-04 | 51 | 21 | `no-misused-promises` 12 to 0 |
+| A3-05 | 51 | 21 | no change (this task is about behavior, not a lint rule) |

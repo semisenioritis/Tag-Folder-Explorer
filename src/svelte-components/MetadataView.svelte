@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ControllerInterface } from "../controllerInterface";
-	import { logger } from "../utils/logger";
+	import { MESSAGES } from "../utils/messages";
+	import { notifyError, notifyInfo, reportResult } from "../utils/notify";
 	import type { ModelInterface } from "../modelInterface";
 	import { openTagExplorerInNewTab, openRaindropInSidebar } from "../windows";
 
@@ -165,18 +166,18 @@
 
 		try {
 			if (focusedObjectType === "folder") {
-				await controller.updateFolderDescription(focusedObjectPath, {
+				reportResult(await controller.updateFolderDescription(focusedObjectPath, {
 					description: descriptionValue,
-				});
+				}));
 			} else if (focusedObjectType === "file") {
-				await controller.updateFileDescription(focusedObjectParent, focusedObjectPath, {
+				reportResult(await controller.updateFileDescription(focusedObjectParent, focusedObjectPath, {
 					description: descriptionValue,
-				});
+				}));
 			}
 
 			await recomputeMetadata();
 		} catch (error) {
-			logger.error("Failed to update description:", error);
+			notifyError(MESSAGES.saveDescriptionFailed, error);
 		}
 	}
 
@@ -190,19 +191,18 @@
 				const pattern = /^https:\/\/app\.raindrop\.io\/.+$/;
 
 				if (!pattern.test(urlValidationValue)) {
-					logger.debug("Invalid Raindrop URL");
+					notifyInfo(MESSAGES.invalidRaindropUrl);
 					raindropUrlValue = "";
-					// probably should display a notice on the ui that this is invalid
 					return;
 				}
 
-				await controller.updateFolderRaindropioLink(focusedObjectPath, {
+				reportResult(await controller.updateFolderRaindropioLink(focusedObjectPath, {
 					raindropLink: raindropUrlValue,
-				});
+				}));
 			}
 			await recomputeMetadata();
 		} catch (error) {
-			logger.error("Failed to update raindrop url:", error);
+			notifyError(MESSAGES.saveRaindropLinkFailed, error);
 		}
 	}
 
@@ -211,14 +211,14 @@
 
 		try {
 			if (focusedObjectType === "folder") {
-				await controller.updateFolderLegend(focusedObjectPath, {
+				reportResult(await controller.updateFolderLegend(focusedObjectPath, {
 					legend: legendValue,
-				});
+				}));
 
 			}
 			await recomputeMetadata();
 		} catch (error) {
-			logger.error("Failed to update legend:", error);
+			notifyError(MESSAGES.saveLegendFailed, error);
 		}
 	}
 

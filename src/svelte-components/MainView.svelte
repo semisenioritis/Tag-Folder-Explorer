@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
 	import { logger } from "../utils/logger";
+	import { reportResult } from "../utils/notify";
 	import { Menu } from "obsidian";
 	import type { ISerializedTagNode, frontendFile, frontendFolder } from "../interfaces";
 	import { openFileInNewTab } from "../windows";
@@ -96,7 +97,7 @@
 					.setTitle(`Toggle Pin`)
 					.setIcon("pin")
 					.onClick(async () => {
-						await controller?.cyclePinnedOfFile(item.path, currentPath);
+						reportResult(await controller?.cyclePinnedOfFile(item.path, currentPath));
 
 						const file = mainViewData!.files.find((f) => f.path === item.path);
 						if (file) {
@@ -200,7 +201,7 @@
 					.setTitle(`Toggle Pin`)
 					.setIcon("pin")
 					.onClick(async () => {
-						await controller?.cyclePinnedOfFolder(item.path);
+						reportResult(await controller?.cyclePinnedOfFolder(item.path));
 						recomputeMainView();
 					}),
 			);
@@ -257,7 +258,7 @@
 					.setTitle(`Dulpicate Folder`)
 					.setIcon("folder-plus")
 					.onClick(async () => {
-						await controller!.recreateFolder(item.path, currentPath);
+						reportResult(await controller!.recreateFolder(item.path, currentPath));
 					}),
 			);
 
@@ -385,14 +386,14 @@
 
 	async function handleLegendActionButtonClickFolder(event: MouseEvent, tagPath: string) {
 		event.stopPropagation();
-		const newColor = await controller?.cycleLegendForFolder(tagPath);
+		reportResult(await controller?.cycleLegendForFolder(tagPath));
 
 		// Update local reactive data
 		recomputeMainView();
 	}
 	async function handleLegendActionButtonClickFile(event: MouseEvent, filePath: string) {
 		event.stopPropagation();
-		await controller?.cycleLegendOfFile(filePath, currentPath);
+		reportResult(await controller?.cycleLegendOfFile(filePath, currentPath));
 
 		// Update only this file's cached legend color; avoid full-view recompute
 
@@ -430,7 +431,7 @@
 	async function handlePinnedActionButtonClickFolder(event: MouseEvent, tagPath: string) {
 		event.stopPropagation();
 
-		const newColor = await controller?.cyclePinnedOfFolder(tagPath);
+		reportResult(await controller?.cyclePinnedOfFolder(tagPath));
 
 		// Update local reactive data
 		recomputeMainView();
@@ -438,7 +439,7 @@
 
 	async function handlePinnedActionButtonClickFile(event: MouseEvent, filePath: string) {
 		event.stopPropagation();
-		await controller?.cyclePinnedOfFile(filePath, currentPath);
+		reportResult(await controller?.cyclePinnedOfFile(filePath, currentPath));
 
 		// After the action, re-fetch just this file's pinned status
 		const file = mainViewData!.files.find((f) => f.path === filePath);
