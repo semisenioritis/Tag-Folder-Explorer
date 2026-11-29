@@ -25,7 +25,7 @@ import { DEFAULT_SETTINGS, TagFolderSettingTab } from "./settings";
 import type { TagFolderPluginSettings } from "./settings";
 
 
-class TagExplorerView extends ItemView {
+export class TagExplorerView extends ItemView {
 	component: TagExplorerApi | undefined;
 	plugin: TagFolderPlugin;
 	private currentTreeVersion: number = 0;
@@ -35,6 +35,13 @@ class TagExplorerView extends ItemView {
 		backPaths?: string[];
 		forwardPaths?: string[];
 	} = {};
+	/**
+	 * Renders run one after another. Svelte's unmount() returns a Promise, so without this a second
+	 * render could mount a new component while the old one is still being removed.
+	 */
+	private rendering: Promise<void> = Promise.resolve();
+	/** Set by onClose so a render that was still queued does not mount into a closed view. */
+	private closed = false;
 
 	constructor(leaf: WorkspaceLeaf, plugin: TagFolderPlugin) {
 		super(leaf);
@@ -53,10 +60,12 @@ class TagExplorerView extends ItemView {
 	 * Save the current view state for persistence
 	 */
 	getState() {
+		// While no component exists (before the first render, or while the old one is being
+		// removed) keep the state that was restored, so a layout save cannot write a blank one.
 		const navigationState: NavState = this.component?.getNavigationState() ?? {
-			currentPath: "",
-			backPaths: [],
-			forwardPaths: [],
+			currentPath: this.savedState.currentPath ?? "",
+			backPaths: this.savedState.backPaths ?? [],
+			forwardPaths: this.savedState.forwardPaths ?? [],
 		};
 
 		return {
@@ -83,13 +92,13 @@ class TagExplorerView extends ItemView {
 
 		// Re-render the view if the state changes after the component is already mounted
 		if (this.component) {
-			unmount(this.component);
-			this.component = undefined;
-			this.renderView();
+			await this.renderView();
 		}
 	}
 
 	async onOpen() {
+		this.closed = false;
+
 		// Register this view with the plugin
 		this.plugin.addViewInstance(this);
 
@@ -102,7 +111,7 @@ class TagExplorerView extends ItemView {
 			}),
 		);
 
-		this.renderView();
+		await this.renderView();
 	}
 
 	/**
@@ -150,14 +159,31 @@ class TagExplorerView extends ItemView {
 		}
 	}
 
-	private renderView() {
-		const c = this.contentEl;
-		c.empty();
+	/**
+	 * Queue a render. Renders never overlap, and a render that fails does not stop the ones after it.
+	 */
+	private renderView(): Promise<void> {
+		this.rendering = this.rendering.catch(() => undefined).then(() => this.doRender());
+		return this.rendering;
+	}
 
-		if (this.component) {
-			unmount(this.component);
-			this.component = undefined;
-		}
+	/** Remove the mounted component and wait until Svelte has finished removing it. */
+	private async unmountComponent(): Promise<void> {
+		const old = this.component;
+		if (!old) return;
+		this.component = undefined;
+		await unmount(old);
+	}
+
+	private async doRender(): Promise<void> {
+		if (this.closed) return;
+
+		await this.unmountComponent();
+
+		// The view may have been closed while the old component was being removed.
+		if (this.closed) return;
+
+		this.contentEl.empty();
 
 		// Get initial tree data with version
 		const treeData = this.plugin.treeRoot?.getSortedTree();
@@ -192,12 +218,14 @@ class TagExplorerView extends ItemView {
 	}
 
 	async onClose() {
+		this.closed = true;
+
 		// Unregister this view from the plugin
 		this.plugin.removeViewInstance(this);
 
-		if (this.component) {
-			unmount(this.component);
-		}
+		// Let a render that is already running finish, then remove whatever it mounted.
+		await this.rendering.catch(() => undefined);
+		await this.unmountComponent();
 	}
 }
 

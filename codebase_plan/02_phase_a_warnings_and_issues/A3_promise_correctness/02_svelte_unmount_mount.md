@@ -30,3 +30,9 @@ None visible; removes a rare double mount.
 ## Depends on
 
 A1-07 (typed component handle).
+
+## Result (executed)
+- `renderView` queues renders on a promise chain (a failed render does not block the next). `doRender` awaits `unmount()`, then empties the container, then mounts. `onClose` sets a `closed` flag, waits for any running render, then awaits the unmount. A render queued before close does not mount after it.
+- `getState` falls back to the restored navigation state while no component exists, so a layout save in the short window between unmount and mount cannot write a blank state. This follows from awaiting the unmount, which made that window real.
+- `TagExplorerView` is now exported from `main.ts` so it can be tested. B7-08 moves it to its own file. Tests: `src/__tests__/viewMounting.test.ts` (4 of 8 fail on the old code).
+- `{ outro: false }` was not needed: Svelte 5 plays no outro unless `outro: true` is passed.

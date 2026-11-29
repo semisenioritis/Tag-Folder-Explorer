@@ -79,3 +79,4 @@ Totals include the 30 `svelte/*` findings from `eslint-plugin-svelte` (added in 
 | A2-04 | 108 | 78 | `hardcoded-config-path` to 0 (rollback code removed) |
 | A2-05 | 73 | 43 | `no-console` 45 to 0 |
 | A3-01 | 69 | 39 | `no-floating-promises` 10 to 6 (the 4 sync-handler sites) |
+| A3-02 | 66 | 36 | `no-floating-promises` 6 to 3 (the 3 `unmount()` sites) |
