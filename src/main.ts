@@ -1,4 +1,5 @@
 import { Plugin, ItemView, WorkspaceLeaf } from "obsidian";
+import { logger, configureLogger } from "./utils/logger";
 import type { ViewStateResult } from "obsidian";
 
 import { TreeRoot } from "./TreeRoot";
@@ -187,7 +188,7 @@ class TagExplorerView extends ItemView {
 		}
 		this.component = mounted;
 
-		console.log("Tag Explorer mounted with version:", version);
+		logger.debug("Tag Explorer mounted with version:", version);
 	}
 
 	async onClose() {
@@ -230,9 +231,10 @@ export default class TagFolderPlugin extends Plugin {
 	async onload() {
 		initWorkspaceHelpers(this.app);
 		await this.loadSettings();
+		configureLogger(() => this.settings.debugLogging);
 		this.applyObsMetadataVisibility();
 
-		console.log("Tag Folder Plugin loaded");
+		logger.debug("Tag Folder Plugin loaded");
 
 		this.registerView(VIEW_TYPE_TAG_EXPLORER, (leaf) => new TagExplorerView(leaf, this));
 
@@ -266,7 +268,7 @@ export default class TagFolderPlugin extends Plugin {
 			callback: async () => {
 				const activeFile = this.app.workspace.getActiveFile();
 				if (!activeFile) {
-					console.log("No active file");
+					logger.debug("No active file");
 					return;
 				}
 
@@ -295,8 +297,7 @@ export default class TagFolderPlugin extends Plugin {
 		const orchestrator = new Orchestrator(this.app, this.treeRoot, this);
 		this.controller = new ControllerInterface(orchestrator);
 
-		console.log("Tag tree constructed successfully (metadata cache resolved)");
-		console.log(this.treeRoot);
+		logger.debug("Tag tree constructed successfully (metadata cache resolved)");
 
 		this.model = new ModelInterface(this.treeRoot, this.app);
 
@@ -378,7 +379,7 @@ export default class TagFolderPlugin extends Plugin {
 	}
 
 	onunload() {
-		console.log("Tag Folder Plugin unloaded");
+		logger.debug("Tag Folder Plugin unloaded");
 		activeDocument.body.classList.remove(this.HIDE_OBSIDIAN_METADATA_CLASS);
 
 		// Clean up the tree reference

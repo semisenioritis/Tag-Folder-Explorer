@@ -1,6 +1,7 @@
 <script lang="ts">
 
 	import { openFileInNewTab, openTagExplorerInNewTab } from "../windows";
+	import { logger } from "../utils/logger";
 	import type { ControllerInterface } from "../controllerInterface";
 	import type { ModelInterface } from "../modelInterface";
 	import type { FileData, TagNodeData, SerializedTreeData } from "../interfaces";
@@ -64,7 +65,7 @@
 	export function updateTreeData(newTreeData: unknown, newVersion: number): void {
 		treeData = model!.getleftSidebarTree(treeViewSortFlag).tree as SerializedTreeData;
 		treeVersion = newVersion;
-		console.log("TagTreeView updated to version:", newVersion);
+		logger.debug("TagTreeView updated to version:", newVersion);
 	}
 
 	$effect(() => {
@@ -128,7 +129,7 @@
 			try {
 				event.dataTransfer.dropEffect = "none";
 			} catch (e) {
-				console.error("Failed to parse drag data:", e);
+				logger.error("Failed to parse drag data:", e);
 			}
 		}
 	}
@@ -216,11 +217,8 @@
 
 		// External drag payload from Obsidian file explorer
 		const textUriList = dataTransfer.getData("text/uri-list");
-		console.log(textUriList);
 		const uriPath = parseExternalFilePath(textUriList);
 		if (uriPath && uriPath.length > 0) {
-			console.log(uriPath);
-			console.log("hi");
 			return { type: "file", path: uriPath, parentPath: "", source: "external" };
 		}
 
@@ -260,7 +258,7 @@
 				event.ctrlKey || event.metaKey,
 			);
 		} catch (e) {
-			console.error("Failed to parse drag data:", e);
+			logger.error("Failed to parse drag data:", e);
 		}
 	}
 
@@ -294,7 +292,7 @@
 					);
 				}
 			} catch (e) {
-				console.error("Failed to parse drag data:", e);
+				logger.error("Failed to parse drag data:", e);
 			}
 		}
 	}
@@ -329,7 +327,7 @@
 					);
 				}
 			} catch (e) {
-				console.error("Failed to parse drag data:", e);
+				logger.error("Failed to parse drag data:", e);
 			}
 		}
 	}

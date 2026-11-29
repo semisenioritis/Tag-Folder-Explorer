@@ -655,7 +655,6 @@ export class ControllerInterface {
 	 * @returns Promise with success status and error if failed
 	 */
 	async cycleLegendForFolder(tagPath: string, owner: boolean = true): Promise<Result> {
-		console.log("attempting to call orchestrator");
 		return await this.orchestrator.cycleLegendForFolder(tagPath, owner);
 	}
 
