@@ -48,8 +48,11 @@ export interface AttrEnv {
 /** A vault with one note `n.md` tagged `work`, so the tag folder `work` exists. */
 export async function createAttrEnv(
 	notes: Record<string, FakeNote> = { [FILE]: { frontmatter: { tags: [TAG] } } },
+	/** Runs before the tree is built, for example to put files in `.TagNodeMeta`. */
+	seed?: (vault: FakeVault) => void,
 ): Promise<AttrEnv> {
 	const vault = createFakeVault(notes);
+	seed?.(vault);
 	const tree = await TreeRoot.create(vault.app, settings);
 	let flag = false;
 	const flagWrites: boolean[] = [];

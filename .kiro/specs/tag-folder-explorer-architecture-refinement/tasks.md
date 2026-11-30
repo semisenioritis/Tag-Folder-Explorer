@@ -484,9 +484,16 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Executed: tests in `folderMetaStore.test.ts` (load results, never overwrite a file that was not loaded, `TreeRoot.create` with a failing adapter and the notice)
     - _Requirements: 7.4, 7.11, 7.12, 7.24, 7.25_
 
-  - [ ] 8.5 Handle the async ripple and verify (A5-05)
+  - [x] 8.5 Handle the async ripple and verify (A5-05)
     - Fix callers made async; confirm the hash names match the old `createHash` output against golden files
     - Note: the async callers were fixed in 8.2; this task adds the golden hash files and verifies the names instead of building
+    - Executed: the async ripple was already done in 8.2: the 19 `updateMeta` calls, the 29 property writes and 2 renames in the orchestrator, `writeFolderLegend` and `writeFolderPinned` all await. `no-floating-promises` and `no-misused-promises` report nothing. The reads (`readMeta`, `store.get`, `has`, `allPaths`) stay synchronous. The `TagNode` constructor and `removeChildNode` use the staged calls (D-55)
+    - Executed: golden file `src/__tests__/golden/folderMetadataScenario.txt` was produced by the code from before A5 (commit 2204dc0, Node `fs`) from 18 folder operations (create, description, Raindrop link, legend, pin, lock, bookmark, rename, duplicate, move, recreate, delete, and a second delete of a same-named folder). It holds every file of `.TagNodeMeta` and `.trash/TagNodeMetadata` as text with only the timestamps replaced, so file names, content, key order, 2-space indentation, no trailing newline and the trash content are compared. `storageVerification.test.ts` runs the same operations on the current code and the result is identical
+    - Executed: read-only use writes nothing: a test seeds a vault with metadata files in the old format, builds the tree, reads through the tree, `ModelInterface` and the orchestrator readers, rebuilds the tree, and checks that no `write`, `rename`, `remove` or `mkdir` reached the adapter and every file is byte for byte the same; the spy is shown to work by a real change afterwards
+    - Executed: also tested: empty tag folders (a file and no notes) come back with their metadata; a vault with no `.TagNodeMeta` gets one; delete, move the file back, reload, and the metadata and the file are identical to the original
+    - Executed: the storage section of `docs/manual-test-checklist.md` now lists the items that need a real Obsidian: no rewrite at startup (checked by size and modified time), persistence after reload, restore from the trash, an unreadable file, and the start time on a large vault
+    - Not measured here: the start time with the real Obsidian adapter (A5-04 measured the fake vault only); the owner records it, with the other manual storage items, in the Run record
+    - Left unchecked until the manual storage checks are recorded in the Run record (owner runs them)
     - _Requirements: 7.2, 7.11, 7.13_
 
   - [ ]* 8.6 Write property test for the Web Crypto hash helper
@@ -655,6 +662,7 @@ Rules for every task (Requirement 19.10 to 19.12):
   - [ ] 14.3 Move folder operations to `folderOps` (B4-03)
     - Split into `folderCopyOps` if over about 300 lines
     - Carry lock-related variables, `sourceTagNode`, `fileName` and the unenforced lock checks unchanged into the new modules; do not delete them (D-17)
+    - Found in A5-05, not fixed: `duplicateFolder("b")` on a top-level folder fails with "Failed to retrieve created duplicate node", before and after A5 (recorded in `folderMetadataScenario.txt`); unrelated to storage; investigate and fix here, and update the golden file deliberately if the fix changes it
     - _Requirements: 14.2, 14.10, 14.11, 14.12_
 
   - [ ] 14.4 Move clipboard operations to `clipboardOps` (B4-04)
@@ -781,7 +789,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - Property tests validate the universal correctness properties; unit tests validate examples and edge cases.
 - Requirement 5.9 asks for one execution of the Manual_Checklist in a test vault after task 6.5, recorded in its Run record before task 7.1 starts. That step needs a person and is not a coding task, so it has no task here; it is stated as a gate in the note under task 7. Behavior-changing tasks in A4, A5, A6 and B7 keep the checklist items current (Req 5.15).
 - Checkpoint 5 must pass before Phase A behavior changes start (Requirement 5.10).
-- A5 progress: tasks 8.1, 8.2 and 8.3 are done (D-55 is the default for staged create and remove; D-31 was decided in 8.3); 8.4 and 8.5 are left as verification and test tasks, because the store already loads before the tree build and the async callers are fixed.
+- A5 progress: tasks 8.1 to 8.5 are done (D-55 is the default for staged create and remove; D-31 was decided in 8.3). Nothing is left in A5 except the optional property tests 8.6 and 8.7 and the owner's manual storage checks.
 
 ## Task Dependency Graph
 

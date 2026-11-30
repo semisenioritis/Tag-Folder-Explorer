@@ -135,9 +135,13 @@ Show hidden folders in your file manager to look inside the vault.
 - [ ] After creating a tag folder, `.TagNodeMeta/<64 hex characters>.json` exists with the folder's path, name, dates, description, legend and Raindrop link.
 - [ ] Rename a tag folder: the old file is gone and a new one exists under the new hash, with the metadata kept.
 - [ ] Delete a tag folder: its JSON moves to `.trash/TagNodeMetadata/` in the vault. Move it back and reload: the folder and its metadata return.
-- [ ] Delete, recreate and delete the same folder again: record whether the first trashed copy is overwritten. Expected today: it is overwritten (D-31).
-- [ ] Copy a vault made before A5 into the test setup: its metadata files load unchanged and nothing is rewritten at startup **(after A5)**.
+- [ ] Delete, recreate and delete the same folder again: the trash holds one file for it, the newer one (D-31).
+- [ ] Copy a vault made before A5 into the test setup. Before you open Obsidian, note the size and modified time of every file in `.TagNodeMeta` (or keep a copy of the folder). Open the vault, open the explorer and only look around (open folders, select items, the right panel). Close Obsidian: every file has the same size and modified time, so nothing was rewritten at startup **(after A5)**.
 - [ ] Vault with no `.TagNodeMeta` folder at all: the plugin starts and creates it.
+- [ ] Set a description, a legend color, a pin and a bookmark on a folder, then reload the plugin (**Settings → Community plugins**, switch it off and on): every value is still there.
+- [ ] Delete a tag folder, move its file from `.trash/TagNodeMetadata/` back to `.TagNodeMeta/`, reload the plugin: the folder is back with its description, legend and pin.
+- [ ] Make one file in `.TagNodeMeta` unreadable (for example rename it so its name no longer matches its content) and reload: the plugin starts, the folder shows without its metadata, and the file is not overwritten. If the whole folder cannot be read, one notice appears: "Some folder metadata could not be read ..." **(A5-04)**.
+- [ ] Large vault: note how long the explorer takes to show the tree after start, with and without many folders. Record it in the run record **(A5-05)**.
 
 ## UI and accessibility
 
