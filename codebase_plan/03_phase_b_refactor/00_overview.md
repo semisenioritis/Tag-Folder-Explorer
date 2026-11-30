@@ -2,7 +2,7 @@
 
 ## Goal
 
-Restructure the code base into layers with one-way dependencies, so debugging means looking at one layer, new features land in the right place, and no file is a god object. Phase B starts only after Phase A: the code is typed, lint-clean, tested, and free of Node filesystem access.
+Restructure the code base into layers with one-way dependencies, so debugging means looking at one layer, new features land in the right place, and no file is a god object. Phase B starts only after Phase A (the code is typed, lint-clean, tested, and free of Node filesystem access) and after [Phase C](../05_phase_c_ui_ux/00_overview.md) (the interface is settled and signed off, D-56). Because of Phase C, the B7 tasks for icons and theming are already done, and each B7 split is accepted when the Phase C captures stay pixel-identical.
 
 ## Owner intent preserved
 
@@ -41,7 +41,7 @@ The scanner recommends splitting any file above about 200 to 300 lines. Phase B 
 
 | ID | Sub-phase | Depends on |
 |---|---|---|
-| [B1](B1_composition_root_queue_context/00_overview.md) | Composition root, queue, context, synchronizer | Phase A |
+| [B1](B1_composition_root_queue_context/00_overview.md) | Composition root, queue, context, synchronizer | Phase A, Phase C (C9) |
 | [B2](B2_queries_and_change_events/00_overview.md) | `TreeQueries` and `ChangeBus` | B1 |
 | [B3](B3_attribute_engine/00_overview.md) | Generic attribute engine | B1, A7-03 |
 | [B4](B4_structural_operations/00_overview.md) | Structural operations, modals to UI, orchestrator dismantled | B2, B3 |
