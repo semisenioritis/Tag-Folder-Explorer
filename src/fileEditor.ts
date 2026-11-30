@@ -951,6 +951,60 @@ export function metadataRemoveAllMetadata(app: App, tagPath: string): boolean {
 	}
 }
 
+/** Compares two JSON values, whatever the order of the keys. */
+function sameJson(a: unknown, b: unknown): boolean {
+	if (a === b) return true;
+	if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+	if (Array.isArray(a) !== Array.isArray(b)) return false;
+	const left = a as Record<string, unknown>;
+	const right = b as Record<string, unknown>;
+	const keys = Object.keys(left);
+	if (keys.length !== Object.keys(right).length) return false;
+	return keys.every((key) => key in right && sameJson(left[key], right[key]));
+}
+
+/** A payload that holds only `modified` asks to refresh it, without changing any other value. */
+function isTouch(payload: MetaRecord): boolean {
+	const keys = Object.keys(payload);
+	return keys.length === 1 && keys[0] === "modified";
+}
+
+/** The folder data without `modified`. */
+function withoutModified(data: FolderMetadata): FolderMetadata {
+	const copy = { ...data };
+	delete copy.modified;
+	return copy;
+}
+
+/**
+ * The one place that writes a folder's JSON (D-45). `modified` means "the last time this folder's
+ * data changed", so:
+ * - a write that changes a value also sets `modified` to now, inside the same write;
+ * - a write that would store what is already stored is not done, and `modified` stays;
+ * - a `modified` value that a caller passes next to other keys is ignored;
+ * - `created` is never touched.
+ * @param existing - What is stored now, or null when there is no file yet
+ * @param updated - What should be stored (its `modified` is replaced here)
+ * @param touch - The caller asked only to refresh `modified`
+ */
+function writeFolderJson(
+	app: App,
+	tagPath: string,
+	existing: FolderMetadata | null,
+	updated: FolderMetadata,
+	touch: boolean,
+): void {
+	if (!touch && sameJson(withoutModified(existing ?? {}), withoutModified(updated))) {
+		if (existing || Object.keys(withoutModified(updated)).length === 0) return;
+	}
+	updated.modified = new Date().toISOString();
+	fs.writeFileSync(
+		metadataRecomputeName(app, tagPath),
+		JSON.stringify(updated, null, 2),
+		"utf-8",
+	);
+}
+
 /**
  * Remove a specific property from a metadata JSON file
  * @param app - Obsidian App instance
@@ -976,12 +1030,13 @@ export function metadataRemoveSpecificProperty(
 			return true;
 		}
 
-		// Delete the specific property
-		delete jsonData[frontmatterName];
+		// Nothing to remove: nothing is written
+		if (!(frontmatterName in jsonData)) return true;
 
-		// Compute the filename and write back to file
-		const computedFilename = metadataRecomputeName(app, tagPath);
-		fs.writeFileSync(computedFilename, JSON.stringify(jsonData, null, 2), "utf-8");
+		// Delete the specific property
+		const updatedData = { ...jsonData };
+		delete updatedData[frontmatterName];
+		writeFolderJson(app, tagPath, jsonData, updatedData, false);
 
 		return true;
 	} catch (error) {
@@ -1011,16 +1066,16 @@ export function metadataAddNewProperty(app: App, tagPath: string, jsonObject: Me
 		}
 
 		// Add only new keys that don't already exist
+		const touch = isTouch(jsonObject);
 		const updatedData = { ...existingData };
 		for (const key in jsonObject) {
+			if (key === "modified" && !touch) continue;
 			if (!(key in existingData)) {
 				updatedData[key] = jsonObject[key];
 			}
 		}
 
-		// Compute the filename and write back to file
-		const computedFilename = metadataRecomputeName(app, tagPath);
-		fs.writeFileSync(computedFilename, JSON.stringify(updatedData, null, 2), "utf-8");
+		writeFolderJson(app, tagPath, metadataReadAllFrontmatter(app, tagPath), updatedData, touch);
 
 		return true;
 	} catch (error) {
@@ -1054,15 +1109,15 @@ export function metadataReplaceExistingProperty(
 			return true;
 		}
 
-		// Replace only keys that already exist
+		// Replace the given keys (a key that is not there yet is added)
+		const touch = isTouch(jsonObject);
 		const updatedData = { ...existingData };
 		for (const key in jsonObject) {
+			if (key === "modified" && !touch) continue;
 			updatedData[key] = jsonObject[key];
 		}
 
-		// Compute the filename and write back to file
-		const computedFilename = metadataRecomputeName(app, tagPath);
-		fs.writeFileSync(computedFilename, JSON.stringify(updatedData, null, 2), "utf-8");
+		writeFolderJson(app, tagPath, existingData, updatedData, touch);
 
 		return true;
 	} catch (error) {
@@ -1097,8 +1152,11 @@ export function metadataAppendToProperty(
 		}
 
 		// Process each key in the jsonObject
+		const stored = metadataReadAllFrontmatter(app, tagPath);
+		const touch = isTouch(jsonObject);
 		const updatedData = { ...existingData };
 		for (const key in jsonObject) {
+			if (key === "modified" && !touch) continue;
 			if (key in existingData) {
 				const current = existingData[key] as JsonValue;
 				const incoming = jsonObject[key] as JsonValue;
@@ -1120,9 +1178,7 @@ export function metadataAppendToProperty(
 			}
 		}
 
-		// Compute the filename and write back to file
-		const computedFilename = metadataRecomputeName(app, tagPath);
-		fs.writeFileSync(computedFilename, JSON.stringify(updatedData, null, 2), "utf-8");
+		writeFolderJson(app, tagPath, stored, updatedData, touch);
 
 		return true;
 	} catch (error) {

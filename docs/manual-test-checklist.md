@@ -124,7 +124,7 @@ Use the row menus (right-click, or the row's menu button) and the toolbar button
 - [ ] A note has one legend color per tag folder **(A4-13)**. If the context menu or a button sets a color directly, setting another color replaces the first and setting the same color shows "This note's legend is already <color>". Cycling still goes through the colors one at a time. Open the note's properties: only one `Legend-<color>` list holds that folder.
 - [ ] Description: edit a folder's and a note's description in the right panel. The value persists after a reload.
 - [ ] Raindrop link: enter `https://app.raindrop.io/...`: saved. Enter `https://example.com`: the notice and the field is cleared.
-- [ ] The **Modified** time of a folder moves forward when you pin it, bookmark it or change its legend **(after A4-15)**. Before it, record that only some actions change it.
+- [ ] The **Modified** time of a folder moves forward when its data changes **(A4-15)**: pin it, bookmark it, change its legend color, edit its description or Raindrop link, rename it, or move a folder into it or out of it. The first pin, bookmark or color on a folder counts too. A call that changes nothing (for example saving the same description) leaves it alone, and **Created** never changes. Sorting by **Modified** follows.
 - [ ] Lock, unlock, and the direct color choice for folders have no UI yet and are not tested by hand. The unit tests cover them (A4-12, A4-17).
 - [ ] Cycle a folder to a color, then **Copy** it into another folder (paste or the copy dialog): the copy has no color and the original keeps its color **(A4-12)**. **Move** a colored folder into another folder: it arrives without a color, as its pin does.
 

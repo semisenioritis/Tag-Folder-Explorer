@@ -27,8 +27,14 @@ function seed(content: string): void {
 	writeFileSync(file(), content, "utf-8");
 }
 
+// A4-15: a write that changes a value also sets `modified` (D-45). This helper leaves it out,
+// because folderModified.test.ts tests that rule.
 function stored(): unknown {
-	return JSON.parse(readFileSync(file(), "utf-8"));
+	const { modified: _modified, ...rest } = JSON.parse(readFileSync(file(), "utf-8")) as Record<
+		string,
+		unknown
+	>;
+	return rest;
 }
 
 beforeEach(() => {
@@ -108,7 +114,9 @@ describe("metadataAddNewProperty", () => {
 	it("writes two space indented JSON", () => {
 		seed('{"a":1}');
 		metadataAddNewProperty(vault.app, TAG, { b: 2 });
-		expect(readFileSync(file(), "utf-8")).toBe(JSON.stringify({ a: 1, b: 2 }, null, 2));
+		const text = readFileSync(file(), "utf-8");
+		expect(text).toBe(JSON.stringify(JSON.parse(text), null, 2));
+		expect(Object.keys(JSON.parse(text) as object)).toEqual(["a", "b", "modified"]);
 	});
 });
 

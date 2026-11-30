@@ -396,12 +396,18 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Executed: the two scenarios in `attributeScenarios.ts` now expect the filled-in text and fail on the old code
     - _Requirements: 6.35, 6.45_
 
-  - [ ] 7.20 Refresh a folder's `modified` timestamp on every write (A4-15, D-45)
+  - [x] 7.20 Refresh a folder's `modified` timestamp on every write (A4-15, D-45)
     - Tests first: the 14 call types in the timestamp table assert "refreshed after a successful write, not after a refused or unchanged one"; the first-value rows fail on the current code
     - Add the rule to the `metadata*` write functions of `fileEditor.ts` (`metadataAddNewProperty`, `metadataReplaceExistingProperty`, `metadataAppendToProperty`, `metadataRemoveSpecificProperty`, `metadataRenameFile`), then delete the per-caller `modified` lines (about 20); `created` is never touched; `createNewMeta` writes both with one instant
     - Keep one caller-level test per write path (description, Raindrop link, rename, create file, move, duplicate, recreate)
     - Replace the timestamp table in `attributeProtocol.test.ts` with the new expectations
     - Behavior change: the "Last Mod Time" column moves forward when attributes change; add a Manual_Checklist item
+    - Executed: the rule lives in one function, `writeFolderJson` in `fileEditor.ts`, used by the four `metadata*` write functions that change values. A write that changes a value sets `modified` in the same write. A write that would store what is already stored (same values, key already there, key to remove not there, empty payload on a missing file) is not done. A `modified` value passed next to other keys is ignored. `created` is never touched. `metadataRenameFile` only moves the file; the name and path rewrite after it refreshes `modified`
+    - Executed: a payload that holds only `modified` is kept as an explicit touch. The structural operations (move, copy, rename, create, remove) use it to mark the old and new parent folders. `TagNode.createNewMeta` writes `created` and `modified` as one instant
+    - Executed: the 18 `updateContent["modified"]` lines in the attribute methods and the one in `writeFolderLegend` were removed. The `jsonObject["modified"]` lines of the structural operations stay (touches, or ignored next to real values)
+    - Executed: tests are `folderModified.test.ts` (49 tests: all 14 attribute calls from two starting states, each write function, and the orchestrator paths for description, Raindrop link, rename, move and create). It replaces the "current behavior" table in `attributeProtocol.test.ts`. `folderMetadataFile.test.ts` now ignores `modified` when it compares stored JSON
+    - Executed: the Manual_Checklist item is rewritten (pin, bookmark, color, description, Raindrop link, rename and move move the Modified date; an unchanged save does not; Created never changes; sorting by Modified follows)
+    - Behavior change: the first pin, bookmark or color on a folder moves its Modified date; saving an unchanged description no longer does; a refused call never does. Accepted quirk (D-47): a bookmark remove on a never-bookmarked folder is refused but stores `Bookmarked: false`, a new key, so that first call moves Modified and the second does not
     - _Requirements: 6.36, 6.37, 6.45, 6.46_
 
   - [ ] 7.21 Status readers do not take the flag (A4-16, D-46)
