@@ -121,6 +121,7 @@ Use the row menus (right-click, or the row's menu button) and the toolbar button
 - [ ] Cycle the legend color of a note and of a folder: Red, Orange, Yellow, Green, Blue, Purple, none, and around.
 - [ ] After opening a folder with several pinned or colored notes, **every** row shows its pin or color, not only the first **(after A4-16)**. Before it, record how many rows show.
 - [ ] A note with a legend color under two tag folders keeps a separate color per folder.
+- [ ] A note has one legend color per tag folder **(A4-13)**. If the context menu or a button sets a color directly, setting another color replaces the first and setting the same color shows "This note's legend is already <color>". Cycling still goes through the colors one at a time. Open the note's properties: only one `Legend-<color>` list holds that folder.
 - [ ] Description: edit a folder's and a note's description in the right panel. The value persists after a reload.
 - [ ] Raindrop link: enter `https://app.raindrop.io/...`: saved. Enter `https://example.com`: the notice and the field is cleared.
 - [ ] The **Modified** time of a folder moves forward when you pin it, bookmark it or change its legend **(after A4-15)**. Before it, record that only some actions change it.

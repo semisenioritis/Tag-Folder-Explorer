@@ -376,11 +376,16 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Behavior change: legend writes on folders that already have a color now work; stored data is not rewritten
     - _Requirements: 6.25, 6.26, 6.27, 6.28, 6.29, 6.30, 6.31, 6.45_
 
-  - [ ] 7.18 One legend color per note and tag path (A4-13, D-43)
+  - [x] 7.18 One legend color per note and tag path (A4-13, D-43)
     - Tests first: "two colors" becomes "adding a second color replaces the first"; add "same color is refused" and a note that already holds two colors (the next add or cycle leaves exactly one; no rewrite at load time)
     - In `addLegendToFile` read every `🏷-Legend-<color>` list once, drop the tag path from the other lists and write all changed lists in one `processFrontMatter` call
     - The same color returns "This note's legend is already <color>" before any write; a locked entry still refuses the set
-    - Add one test each for `moveFileToFolder`, `copyFileToFolder` and `duplicateFolder`, which add for a new tag path
+    - Add one test each for the callers that add a legend for a new tag path. Corrected by the A4-13 result: these are `moveFolderToFolder`, `duplicateFolder` and `recreateFolder`. `moveFileToFolder` and `copyFileToFolder` do not carry a legend (move only removes it from the source tag, copy does not touch it)
+    - Add a Manual_Checklist item: set a color directly, set another color, set the same color, then check the note's properties for one `Legend-<color>` list
+    - Executed: `addLegendToFile` pre-checks with a fresh read (a refused call writes nothing), then checks and writes inside one `processFrontMatter` callback. It drops the tag path from every other color list, adds it to the new color, refuses the same color ("This note's legend is already <color>") and refuses a locked entry under any color ("File already has locked tag path: ...", reworded by 7.19)
+    - Executed: `cycleLegendOfFile` and `updateLegendOfFile` also remove the entry from every other color list when they change a color, so a note with two colors from an older version is repaired by the next set, cycle or update. Nothing rewrites notes at load time
+    - Executed: tests are the file legend rows of the scenario table, the new `legendOneColor.test.ts` (12 tests, 9 fail on the old code) and one reader test in `attributeProtocol.test.ts` that was adjusted (it set two colors next to a locked entry)
+    - Known leftover: with two colors on one tag path (old data), the reader shows the first color in the order Red to Purple, while cycle and update start from the last. The next change repairs it
     - _Requirements: 6.32, 6.33, 6.34, 6.43, 6.45_
 
   - [ ] 7.19 Locked legend messages name the tag path (A4-14, D-44)

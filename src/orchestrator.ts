@@ -3258,47 +3258,54 @@ export class Orchestrator {
                 // Construct key as "🏷-Legend-" + legendcolor
                 const key = `🏷-Legend-${legendColor}`;
 
-                // Read status of the key for file metadata
-                const fileMetadata = await fileLeaf.fileMetadata();
-                let fileStatusList: string[] = [];
-                
-                if (fileMetadata && fileMetadata[key]) {
-                    fileStatusList = toStringList(fileMetadata[key]);
-                }
                 // Construct prefixed and locked tag paths
                 const prefixedTagPath = `🏠/${tagPath}`;
                 const lockedTagPath = `🔒/ ${tagPath}`;
 
-                // Check if status list has prefixedtagpath or lockedtagpath
-                if (fileStatusList.includes(prefixedTagPath) ) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: `File already has prefixed tag path: ${prefixedTagPath}` };
+                // One write: the checks and the change happen inside the same callback, so nothing can
+                // change the note between reading and writing (A4-13, D-43).
+                // The other colors' keys are the given color's key with the color name swapped.
+                const keyPrefix = key.slice(0, key.length - legendColor.length);
+                const allColors = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple"];
+                // Why a note is refused, or "" when the color can be set. Applied to the current
+                // properties first (a refused call must not write the note), and again inside the
+                // write itself.
+                const refusalFor = (read: (propertyKey: string) => unknown): string => {
+                    const lists = allColors.map((color) => toStringList(read(keyPrefix + color)));
+                    const ownList = toStringList(read(key));
+                    // A locked entry under any color refuses a set
+                    if ([...lists, ownList].some((list) => list.includes(lockedTagPath))) {
+                        return `File already has locked tag path: ${lockedTagPath}`;
+                    }
+                    if (ownList.includes(prefixedTagPath)) {
+                        return `This note's legend is already ${legendColor}`;
+                    }
+                    return "";
+                };
+
+                const current = await fileLeaf.fileMetadata();
+                let refusal = refusalFor((propertyKey) => current?.[propertyKey]);
+                if (!refusal) {
+                    await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
+                        refusal = refusalFor((propertyKey) => frontmatter[propertyKey]);
+                        if (refusal) return;
+
+                        // One color per tag path: drop the entry from every other color, then add it here
+                        for (const color of allColors) {
+                            if (color === legendColor) continue;
+                            const list = toStringList(frontmatter[keyPrefix + color]);
+                            if (list.includes(prefixedTagPath)) {
+                                frontmatter[keyPrefix + color] = list.filter((item) => item !== prefixedTagPath);
+                            }
+                        }
+                        frontmatter[key] = [...toStringList(frontmatter[key]), prefixedTagPath];
+                    });
                 }
-                
-                if (fileStatusList.includes(lockedTagPath) ) {
+
+                if (refusal) {
                     if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: `File already has locked tag path: ${lockedTagPath}` };
+                    return { success: false, error: refusal };
                 }
-
-                // Add prefixedtagpath to status lists
-                fileStatusList.push(prefixedTagPath);
-
-                
-                // Write new status list to file
-                const fileUpdateContent: MetaRecord = {};
-                fileUpdateContent[key] = fileStatusList;
-                
-                const fileWriteSuccess = await fileEditor.replaceMetadataSection(
-                    this.app,
-                    tFile,
-                    fileUpdateContent
-                );
-
-                if (!fileWriteSuccess) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "Failed to write to file metadata" };
-                }
-
 
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
@@ -3539,6 +3546,14 @@ export class Orchestrator {
                             currKeyListHolder = currKeyListHolder.filter(item => item !== prefixedTagPath);
 
                             frontmatter[currkey] = currKeyListHolder
+                            // A4-13: a note an older version left with two colors keeps only the new one
+                            for (const { key: otherKey } of legendKeys) {
+                                if (otherKey === currkey) continue;
+                                const otherList = toStringList(frontmatter[otherKey]);
+                                if (otherList.includes(prefixedTagPath)) {
+                                    frontmatter[otherKey] = otherList.filter(item => item !== prefixedTagPath);
+                                }
+                            }
 
                             if (nextColor == ""){
                                 // add the return statement or the alternative here
@@ -3702,6 +3717,14 @@ export class Orchestrator {
                             currKeyListHolder = currKeyListHolder.filter(item => item !== prefixedTagPath);
 
                             frontmatter[currkey] = currKeyListHolder
+                            // A4-13: a note an older version left with two colors keeps only the new one
+                            for (const { key: otherKey } of legendKeys) {
+                                if (otherKey === currkey) continue;
+                                const otherList = toStringList(frontmatter[otherKey]);
+                                if (otherList.includes(prefixedTagPath)) {
+                                    frontmatter[otherKey] = otherList.filter(item => item !== prefixedTagPath);
+                                }
+                            }
 
                             if (newColor == ""){
                                 // add the return statement or the alternative here

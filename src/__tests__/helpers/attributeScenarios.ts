@@ -52,16 +52,21 @@ export const scenarios: Scenario[] = [
 		target: "file",
 		steps: [
 			ok("add", { Red: [O] }, "Red"),
-			no("add", ALREADY_OWNED, { Red: [O] }, "Red"),
+			no("add", "This note's legend is already Red", { Red: [O] }, "Red"),
 			ok("remove", {}, "Red"),
 			no("remove", NOT_FOUND_OWNED, {}, "Red"),
 		],
 	},
 	{
-		name: "current behavior (fixed in A4-13): two colors can be set on the same note and tag at once",
+		name: "adding a second color replaces the first, so a note has one color per tag (A4-13)",
 		kind: "legend",
 		target: "file",
-		steps: [ok("add", { Red: [O] }, "Red"), ok("add", { Red: [O], Blue: [O] }, "Blue")],
+		steps: [
+			ok("add", { Red: [O] }, "Red"),
+			ok("add", { Blue: [O] }, "Blue"),
+			no("add", "This note's legend is already Blue", { Blue: [O] }, "Blue"),
+			ok("add", { Red: [O] }, "Red"),
+		],
 	},
 	{
 		name: "cycle goes Red, Orange, Yellow, Green, Blue, Purple, none, and wraps",
@@ -97,6 +102,8 @@ export const scenarios: Scenario[] = [
 			ok("lock", { Red: [L] }, "Red"),
 			no("lock", ALREADY_LOCKED, { Red: [L] }, "Red"),
 			no("add", ALREADY_LOCKED, { Red: [L] }, "Red"),
+			// a locked entry under any color refuses a set (A4-13)
+			no("add", ALREADY_LOCKED, { Red: [L] }, "Blue"),
 			no("remove", HAS_LOCKED, { Red: [L] }, "Red"),
 			// current behavior (fixed in A4-14): this message is a plain string, so the placeholder is not filled in
 			no("cycle", "File has locked tag path: ${lockedTagPath}", { Red: [L] }),
