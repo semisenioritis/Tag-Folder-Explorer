@@ -29,6 +29,29 @@ function isBusy(error: unknown): boolean {
 	return error === BUSY_ERROR || (error instanceof Error && error.message === BUSY_ERROR);
 }
 
+/** What a paste reports about the items it skipped. */
+interface PasteOutcome {
+	invalidFiles?: string[];
+	invalidFolders?: string[];
+}
+
+/**
+ * Like `reportResult`, for a paste. A failure shows its message. A success shows nothing, except a
+ * one-line summary when some items were skipped because they no longer exist or cannot be pasted
+ * into the destination.
+ */
+export function reportPasteResult(result: Result<PasteOutcome> | undefined): void {
+	if (!result) return;
+	if (!result.success) {
+		reportFailure(result.error);
+		return;
+	}
+	const skipped = (result.invalidFiles?.length ?? 0) + (result.invalidFolders?.length ?? 0);
+	if (skipped > 0) {
+		notifyInfo(MESSAGES.pasteSkipped(skipped));
+	}
+}
+
 /**
  * Tell the user that an action they started failed. `error` is a caught value or the `error` of a
  * failed result.

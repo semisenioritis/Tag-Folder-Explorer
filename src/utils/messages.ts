@@ -10,6 +10,20 @@ export const MESSAGES = {
 	moveTagsFailed: "Could not move tags into properties.",
 	openExplorerFailed: "Could not open the tag explorer.",
 	buildTreeFailed: "Tag folder explorer could not build the tag tree.",
+	/** Paste found no tag folder items on the clipboard (it is empty, or holds text from elsewhere). */
+	nothingToPaste: "Nothing to paste.",
+	/** The clipboard holds the plugin's type, but its content is not a payload the plugin wrote. */
+	clipboardNotTagItems: "The clipboard does not contain tag folder items.",
+	clipboardUnreadable: "Could not read the clipboard.",
+	clipboardTooLarge: (max: number): string =>
+		`Too many items to paste. The limit is ${max.toLocaleString("en-US")}.`,
+	/** Every item of the payload was skipped. */
+	pasteNothingValid: "None of the copied items can be pasted here.",
+	/** Some items were skipped and the others were pasted. */
+	pasteSkipped: (count: number): string =>
+		count === 1
+			? "Skipped 1 item that no longer exists or cannot be pasted here."
+			: `Skipped ${count} items that no longer exist or cannot be pasted here.`,
 	/** Shown inside a view that was opened before the tag tree was built. */
 	treeBuilding: "Building tag tree...",
 	/** Shown inside a view when the tag tree could not be built. */

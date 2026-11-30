@@ -90,7 +90,7 @@ Use the row menus (right-click, or the row's menu button) and the toolbar button
 - [ ] Drag a note from Obsidian's own file explorer onto a tag folder: the tag is added.
 - [ ] Reveal: the **Reveal File** menu item shows the note in Obsidian's file explorer.
 - [ ] **Pull all tags from body into metadata** on a note with inline tags: they move into the `tags` property. The command is the only place body tags are read. It is under review (D-30).
-- [ ] Not reachable from the UI today, so not tested by hand: copy, cut and paste of items, and hard delete of a file (it now uses the Obsidian deletion setting, A4-01, and is covered by `hardDeleteFile.test.ts`). The unit tests cover the clipboard validation. When a hard-delete control is added, test it once with each **Files and links → Deleted files** setting.
+- [ ] Not reachable from the UI today, so not tested by hand: copy, cut and paste of items, and hard delete of a file (it now uses the Obsidian deletion setting, A4-01, and is covered by `hardDeleteFile.test.ts`). The unit tests cover the clipboard (`pasteClipboard.test.ts`, A4-05). When a hard-delete control is added, test it once with each **Files and links → Deleted files** setting. When copy, cut and paste controls are added, test paste with an empty clipboard ("Nothing to paste."), with text copied from another application ("Nothing to paste."), after copying notes and then deleting one of them (the others are pasted, and one notice says an item was skipped), and with a note copied in one vault and pasted in another (the notes do not exist there: "None of the copied items can be pasted here.").
 
 ## Naming and dialogs
 

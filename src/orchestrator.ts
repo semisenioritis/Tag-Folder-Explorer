@@ -6,7 +6,8 @@ import * as fileEditor from "./fileEditor";
 import type { ITagNode, IFileLeaf } from "./interfaces";
 import { toStringList, type Frontmatter, type MetaRecord } from "./types/frontmatter";
 import { BUSY_ERROR, errorMessage, UserMessageError, type Result } from "./types/result";
-import { parseClipboardPayload, type ClipboardPayload } from "./types/clipboard";
+import { CLIPBOARD_TYPE, MAX_CLIPBOARD_ITEMS, readClipboardPayload, type ClipboardPayload } from "./types/clipboard";
+import { MESSAGES } from "./utils/messages";
 import { isFileExplorerView } from "./utils/obsidianShims";
 import { checkFileName, checkFolderName, InvalidNameError } from "./utils/nameValidation";
 
@@ -2924,8 +2925,8 @@ export class Orchestrator {
             // Write to clipboard with multiple MIME types
             const clipboardItems = [
                 new ClipboardItem({
-                    'application/x-obsidian-tag-folder-explorer': new Blob([payloadJson], { 
-                        type: 'application/x-obsidian-tag-folder-explorer' 
+                    [CLIPBOARD_TYPE]: new Blob([payloadJson], { 
+                        type: CLIPBOARD_TYPE 
                     }),
                     'application/json': new Blob([payloadJson], { 
                         type: 'application/json' 
@@ -2981,8 +2982,8 @@ export class Orchestrator {
             // Write to clipboard with multiple MIME types
             const clipboardItems = [
                 new ClipboardItem({
-                    'application/x-obsidian-tag-folder-explorer': new Blob([payloadJson], { 
-                        type: 'application/x-obsidian-tag-folder-explorer' 
+                    [CLIPBOARD_TYPE]: new Blob([payloadJson], { 
+                        type: CLIPBOARD_TYPE 
                     }),
                     'application/json': new Blob([payloadJson], { 
                         type: 'application/json' 
@@ -3010,43 +3011,48 @@ export class Orchestrator {
      * 2. For cut mode, move files and folders
      * 3. For copy mode, copy files and recreate folders
      * 
+     * Never throws. An empty or unrelated clipboard, a damaged or oversized payload and a clipboard
+     * that cannot be read all return a failed result with a message for the user. Items that no
+     * longer exist, or that cannot go into the destination, are skipped and listed in the result.
+     *
      * @param destinationTagPath - The tag path where items should be pasted
-     * @param blind - If false, return validation errors; if true, skip invalid items and proceed
-     * @returns Promise with success status, invalid items if any, and error if failed
+     * @returns Promise with success status, the skipped items if any, and the error if failed
      */
     async pasteFilesAndFolders(
         destinationTagPath: string,
-        blind: boolean = false, 
         owner:boolean = true
     ): Promise<Result<{ invalidFiles?: string[]; invalidFolders?: string[] }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
 
-                // Read the clipboard
-                const clipboardItems = await navigator.clipboard.read();
-                
-                let toPaste: ClipboardPayload | null = null;
-
-                // Find item with matching MIME type
-                for (const item of clipboardItems) {
-                    if (item.types.includes('application/x-obsidian-tag-folder-explorer')) {
-                        const blob = await item.getType('application/x-obsidian-tag-folder-explorer');
-                        const text = await blob.text();
-                        toPaste = parseClipboardPayload(text);
-                        break;
-                    }
-                }
-
-                if (!toPaste) {
+                // Read the clipboard. This can be refused (no permission, window not focused).
+                let clipboardItems: ClipboardItems;
+                try {
+                    clipboardItems = await navigator.clipboard.read();
+                } catch (error) {
+                    logger.warn("Could not read the clipboard:", error);
                     if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "No valid clipboard data found" };
+                    return { success: false, error: new UserMessageError(MESSAGES.clipboardUnreadable) };
                 }
 
-                // Extract from toPaste
-                let { files, folders, parent, mode } = toPaste;
+                // Only the plugin's own type is read, and it is checked before anything is used
+                const read = await readClipboardPayload(clipboardItems);
+                if (read.status !== "ok") {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    const message =
+                        read.status === "none" ? MESSAGES.nothingToPaste
+                        : read.status === "invalid" ? MESSAGES.clipboardNotTagItems
+                        : MESSAGES.clipboardTooLarge(MAX_CLIPBOARD_ITEMS);
+                    return { success: false, error: new UserMessageError(message) };
+                }
 
-                // Validate files
+                // Extract from the payload
+                let { files, folders } = read.payload;
+                const { parent, mode } = read.payload;
+
+                // Items that no longer exist, or that cannot go into the destination, are skipped
+                // and listed. The rest is pasted.
                 const invalidFiles: string[] = [];
                 for (const filePath of files) {
                     // Check if file still exists
@@ -3056,11 +3062,10 @@ export class Orchestrator {
                     }
                 }
 
-                // Validate folders
                 const invalidFolders: string[] = [];
                 for (const tagPath of folders) {
-                    // Verify that parent is not an ancestor of destination
-                    if (destinationTagPath.startsWith(tagPath + '/') || 
+                    // A folder cannot be pasted into itself or into one of its own subfolders
+                    if (destinationTagPath.startsWith(tagPath + '/') ||
                         destinationTagPath === tagPath) {
                         invalidFolders.push(tagPath);
                         continue;
@@ -3073,22 +3078,17 @@ export class Orchestrator {
                     }
                 }
 
-                // Handle invalid items
-                if (invalidFiles.length > 0 || invalidFolders.length > 0) {
-                    if (!blind) {
-                        // Return invalid items for frontend modal
-                        if (owner){this.setInconsistencyFlag(false)}
-                        return { 
-                            success: false, 
-                            error: "Some items to paste no longer exist", 
-                            invalidFiles, 
-                            invalidFolders 
-                        };
-                    } else {
-                        // Filter out invalid items
-                        files = files.filter((f: string) => !invalidFiles.includes(f));
-                        folders = folders.filter((f: string) => !invalidFolders.includes(f));
-                    }
+                files = files.filter((f: string) => !invalidFiles.includes(f));
+                folders = folders.filter((f: string) => !invalidFolders.includes(f));
+
+                if (files.length === 0 && folders.length === 0) {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return {
+                        success: false,
+                        error: new UserMessageError(MESSAGES.pasteNothingValid),
+                        invalidFiles,
+                        invalidFolders
+                    };
                 }
 
                 const sourceTagNode = this.treeRoot.getNode(parent)
@@ -3166,6 +3166,10 @@ export class Orchestrator {
                 this.plugin.broadcastTreeUpdate();
 
                 if (owner){this.setInconsistencyFlag(false)}
+                // The skipped items are reported only when there were any
+                if (invalidFiles.length > 0 || invalidFolders.length > 0) {
+                    return { success: true, invalidFiles, invalidFolders };
+                }
                 return { success: true };
             }else {
                 return { success: false, error: BUSY_ERROR }
