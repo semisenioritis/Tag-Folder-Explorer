@@ -410,10 +410,13 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Behavior change: the first pin, bookmark or color on a folder moves its Modified date; saving an unchanged description no longer does; a refused call never does. Accepted quirk (D-47): a bookmark remove on a never-bookmarked folder is refused but stores `Bookmarked: false`, a new key, so that first call moves Modified and the second does not
     - _Requirements: 6.36, 6.37, 6.45, 6.46_
 
-  - [ ] 7.21 Status readers do not take the flag (A4-16, D-46)
+  - [x] 7.21 Status readers do not take the flag (A4-16, D-46)
     - Tests first: flip the parallel-read test in `attributeProtocol.test.ts` (50 notes return 50 real answers) and add a read-while-busy test for notes and folders
     - Default `owner` to `false` for the four legend and pinned readers and remove the flag handling (`setInconsistencyFlag`, busy status) from all six readers; keep the `owner` parameter until B1-02; confirm no controller or `modelInterface` wrapper passes `true`
     - Replace the three busy-flag assertions for readers with "reads ignore the flag"
+    - Executed: the six readers (`readLegendStatusOfFile`, `readPinnedStatusOfFile`, `readBookmarkStatusOfFile` and the three folder readers) no longer check, set or reset the flag and no longer return the busy text; the guard and its busy branch are gone. The `owner` parameter stays as `_owner` (default false, unused) so the internal callers that pass `false` and the controller's bookmark wrappers compile; B1-02 removes it. Checked: nothing passes `true` (controller, `modelInterface`, Svelte files, orchestrator callers)
+    - Executed: tests in `attributeProtocol.test.ts`: the three busy-flag assertions for readers are replaced by "reads ignore the flag"; new tests cover readers started together with `Promise.all` (pinned, legend colors, a locked entry), 50 notes at once giving 50 real answers, a read during a running write giving the old or the new value and never the busy text, and no reader writing the flag with any `owner` value (8 fail on the old code)
+    - Side effect: a reader called inside an operation no longer needs `owner = false` to work and cannot leave the flag set
     - _Requirements: 6.38, 6.45_
 
   - [ ] 7.22 Lock and unlock as safe state transitions (A4-17, D-48)

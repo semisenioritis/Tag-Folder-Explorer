@@ -41,3 +41,9 @@ Fix. Legend colors and pins on all rows show after load, not only on the first r
 ## Depends on
 
 A7-03. Replaced structurally by B1-02 and B2-02 (batched status data).
+
+## Result (done)
+- The six readers (`readLegendStatusOfFile`, `readPinnedStatusOfFile`, `readBookmarkStatusOfFile` and the three folder readers) no longer check, set or reset the flag, and no longer return the busy text. The guard and its busy branch are gone. The `owner` parameter stays in the signature as `_owner` (default false, unused) so the internal callers that pass `false` and the controller's bookmark wrappers compile; B3 removes it.
+- Checked: nothing passes `true` (controller, `modelInterface`, Svelte files, orchestrator callers).
+- Tests (`attributeProtocol.test.ts`): the three busy-flag assertions for readers are replaced by "reads ignore the flag". New: readers started together with `Promise.all` all answer for their own note (pinned, legend colors, a locked entry), 50 notes at once give 50 real answers, a read during a running write gives the old or the new value and never the busy text, and no reader writes the flag with any `owner` value. 8 of these fail on the old code.
+- Side effect for the sync handlers and operations that read first: a reader called inside an operation no longer needs `owner = false` to work, and cannot leave the flag set.
