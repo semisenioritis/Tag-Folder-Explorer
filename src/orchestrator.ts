@@ -3769,6 +3769,80 @@ export class Orchestrator {
 
 
     /**
+     * One lock or unlock of a tag path on a note, for the legend and pinned lists (A4-17, D-48).
+     *
+     * State of a tag path: none, owned (`prefixed`) or locked (`locked`), held in one or more of the
+     * `keys` lists (the legend has one list per color, the pin has one list).
+     * - lock: none gives locked (in `defaultKey`), owned gives locked in the list that held it,
+     *   locked is refused.
+     * - unlock: locked gives owned in the list that held it, owned is refused as already unlocked,
+     *   none is refused as missing.
+     * So lock acts on the color the entry already has, a tag path never ends up both owned and
+     * locked, and an entry that an older version left in two lists ends up in one.
+     * The check runs on the current properties first, so a refused call writes nothing, and again
+     * inside the single write, so nothing can change the note between the check and the change.
+     */
+    private async transitionNoteLock(
+        op: "lock" | "unlock",
+        tFile: TFile,
+        readCurrent: () => Promise<Record<string, unknown> | null>,
+        keys: string[],
+        defaultKey: string,
+        prefixed: string,
+        locked: string,
+        texts: { alreadyLocked: string; alreadyUnlocked: string; missing: string },
+    ): Promise<Result> {
+        const allKeys = keys.includes(defaultKey) ? keys : [...keys, defaultKey];
+
+        const decide = (
+            read: (propertyKey: string) => unknown,
+        ): { error: string } | { changes: Map<string, string[]> } => {
+            const lists = new Map<string, string[]>(
+                allKeys.map((propertyKey) => [propertyKey, toStringList(read(propertyKey))]),
+            );
+            const holding = (entry: string) => allKeys.filter((k) => lists.get(k)!.includes(entry));
+            const ownedIn = holding(prefixed);
+            const lockedIn = holding(locked);
+            const changes = new Map<string, string[]>();
+            const without = (propertyKey: string, entry: string) =>
+                (changes.get(propertyKey) ?? lists.get(propertyKey)!).filter((item) => item !== entry);
+
+            if (op === "lock") {
+                if (lockedIn.length > 0) return { error: texts.alreadyLocked };
+                const target = ownedIn[0] ?? defaultKey;
+                for (const k of ownedIn) changes.set(k, without(k, prefixed));
+                changes.set(target, [...(changes.get(target) ?? lists.get(target)!), locked]);
+                return { changes };
+            }
+
+            if (lockedIn.length === 0) {
+                return { error: ownedIn.length > 0 ? texts.alreadyUnlocked : texts.missing };
+            }
+            const target = lockedIn[0];
+            for (const k of lockedIn) changes.set(k, without(k, locked));
+            if (ownedIn.length === 0) {
+                changes.set(target, [...(changes.get(target) ?? lists.get(target)!), prefixed]);
+            }
+            return { changes };
+        };
+
+        const current = await readCurrent();
+        const first = decide((propertyKey) => current?.[propertyKey]);
+        if ("error" in first) return { success: false, error: first.error };
+
+        let refusal = "";
+        await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
+            const outcome = decide((propertyKey) => frontmatter[propertyKey]);
+            if ("error" in outcome) {
+                refusal = outcome.error;
+                return;
+            }
+            for (const [propertyKey, list] of outcome.changes) frontmatter[propertyKey] = list;
+        });
+        return refusal ? { success: false, error: refusal } : { success: true };
+    }
+
+    /**
      * Add to legend lock for file in folder
      * 
      * Steps:
@@ -3807,59 +3881,31 @@ export class Orchestrator {
                 // Construct key as "🏷-Legend-" + legendcolor
                 const key = `🏷-Legend-${legendColor}`;
 
-                // Read status of the key for file metadata
-                const fileMetadata = await fileLeaf.fileMetadata();
-                let fileStatusList: string[] = [];
-                
-                if (fileMetadata && fileMetadata[key]) {
-                    fileStatusList = toStringList(fileMetadata[key]);
-                }
-
-
                 // Construct prefixed and locked tag paths
                 const prefixedTagPath = `🏠/${tagPath}`;
                 const lockedTagPath = `🔒/ ${tagPath}`;
 
-                // Check if status lists have lockedtagpath
-                if (fileStatusList.includes(lockedTagPath) ) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: `File already has locked tag path: ${lockedTagPath}` };
-                }
-
-                // Check if status lists have prefixedtagpath
-                const fileHasPrefix = fileStatusList.includes(prefixedTagPath);
-
-                if (fileHasPrefix) {
-                    // Remove prefixedtagpath and add lockedtagpath
-                    if (fileHasPrefix) {
-                        fileStatusList = fileStatusList.filter(item => item !== prefixedTagPath);
-                    }
-
-                }
-
-                // Add lockedtagpath to status lists
-                fileStatusList.push(lockedTagPath);
-
-
-                // Write new status list to file
-                const fileUpdateContent: MetaRecord = {};
-                fileUpdateContent[key] = fileStatusList;
-                
-                const fileWriteSuccess = await fileEditor.replaceMetadataSection(
-                    this.app,
+                // D-48: lock and unlock are checked transitions (see transitionNoteLock). One write, no gap
+                // between the check and the change, and a refused call writes nothing.
+                const keyPrefix = key.slice(0, key.length - legendColor.length);
+                const keys = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple"].map((color) => keyPrefix + color);
+                const result = await this.transitionNoteLock(
+                    "lock",
                     tFile,
-                    fileUpdateContent
+                    () => fileLeaf.fileMetadata(),
+                    keys,
+                    key,
+                    prefixedTagPath,
+                    lockedTagPath,
+                    {
+                        alreadyLocked: `File already has locked tag path: ${lockedTagPath}`,
+                        alreadyUnlocked: "Legend is already unlocked",
+                        missing: "Legend doesn't exist",
+                    },
                 );
 
-                if (!fileWriteSuccess) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "Failed to write to file metadata" };
-                }
-
-
-
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: true };
+                return result;
             }else {
                 return { success: false, error: BUSY_ERROR }
             }
@@ -3910,61 +3956,31 @@ export class Orchestrator {
                 // Construct key as "🏷-Legend-" + legendcolor
                 const key = `🏷-Legend-${legendColor}`;
 
-                // Read status of the key for file metadata
-                const fileMetadata = await fileLeaf.fileMetadata();
-                let fileStatusList: string[] = [];
-                
-                if (fileMetadata && fileMetadata[key]) {
-                    fileStatusList = toStringList(fileMetadata[key]);
-                }
-
-
-
                 // Construct prefixed and locked tag paths
                 const prefixedTagPath = `🏠/${tagPath}`;
                 const lockedTagPath = `🔒/ ${tagPath}`;
 
-                // Check if status lists have lockedtagpath
-                const fileHasLocked = fileStatusList.includes(lockedTagPath);
+                // D-48: lock and unlock are checked transitions (see transitionNoteLock). One write, no gap
+                // between the check and the change, and a refused call writes nothing.
+                const keyPrefix = key.slice(0, key.length - legendColor.length);
+                const keys = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple"].map((color) => keyPrefix + color);
+                const result = await this.transitionNoteLock(
+                    "unlock",
+                    tFile,
+                    () => fileLeaf.fileMetadata(),
+                    keys,
+                    key,
+                    prefixedTagPath,
+                    lockedTagPath,
+                    {
+                        alreadyLocked: `File already has locked tag path: ${lockedTagPath}`,
+                        alreadyUnlocked: "Legend is already unlocked",
+                        missing: "Legend doesn't exist",
+                    },
+                );
 
-                if (fileHasLocked ) {
-                    // Unlock it: remove locked, add prefixed
-                    if (fileHasLocked) {
-                        fileStatusList = fileStatusList.filter(item => item !== lockedTagPath);
-                        fileStatusList.push(prefixedTagPath);
-                    }
-
-
-                    // Write new status list to file
-                    const fileUpdateContent: MetaRecord = {};
-                    fileUpdateContent[key] = fileStatusList;
-                    
-                    const fileWriteSuccess = await fileEditor.replaceMetadataSection(
-                        this.app,
-                        tFile,
-                        fileUpdateContent
-                    );
-
-                    if (!fileWriteSuccess) {
-                        if (owner){this.setInconsistencyFlag(false)}
-                        return { success: false, error: "Failed to write to file metadata" };
-                    }
-
-
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-                // Check if has prefixed tag path
-                if (fileStatusList.includes(prefixedTagPath)) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "Legend is already unlocked" };
-                }
-
-                // Doesn't have prefixed or locked
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: false, error: "Legend doesn't exist" };
+                return result;
             }else {
                 return { success: false, error: BUSY_ERROR }
             }
@@ -4285,55 +4301,30 @@ export class Orchestrator {
                 // Key is "🏷-Pinned"
                 const key = "🏷-Pinned";
 
-                // Read status of the key for file metadata
-                const fileMetadata = await fileLeaf.fileMetadata();
-                let fileStatusList: string[] = [];
-                
-                if (fileMetadata && fileMetadata[key]) {
-                    fileStatusList = toStringList(fileMetadata[key]);
-                }
-
-
                 // Construct prefixed and locked tag paths
                 const prefixedTagPath = `🏠/${tagPath}`;
                 const lockedTagPath = `🔒/ ${tagPath}`;
 
-                // Check if status lists have lockedtagpath
-                if (fileStatusList.includes(lockedTagPath) ) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: `File already has locked tag path: ${lockedTagPath}` };
-                }
-
-                // Check if status lists have prefixedtagpath
-                const fileHasPrefix = fileStatusList.includes(prefixedTagPath);
-
-                if (fileHasPrefix ) {
-                    // Remove prefixedtagpath and add lockedtagpath
-                    fileStatusList = fileStatusList.filter(item => item !== prefixedTagPath);
-
-                }
-
-                // Add lockedtagpath to status lists
-                fileStatusList.push(lockedTagPath);
-
-                // Write new status list to file
-                const fileUpdateContent: MetaRecord = {};
-                fileUpdateContent[key] = fileStatusList;
-                
-                const fileWriteSuccess = await fileEditor.replaceMetadataSection(
-                    this.app,
+                // D-48: lock and unlock are checked transitions (see transitionNoteLock). One write, no gap
+                // between the check and the change, and a refused call writes nothing.
+                const keys = [key];
+                const result = await this.transitionNoteLock(
+                    "lock",
                     tFile,
-                    fileUpdateContent
+                    () => fileLeaf.fileMetadata(),
+                    keys,
+                    key,
+                    prefixedTagPath,
+                    lockedTagPath,
+                    {
+                        alreadyLocked: `File already has locked tag path: ${lockedTagPath}`,
+                        alreadyUnlocked: "Pinned is already unlocked",
+                        missing: "Pinned doesn't exist",
+                    },
                 );
 
-                if (!fileWriteSuccess) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "Failed to write to file metadata" };
-                }
-
-
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: true };
+                return result;
             }else {
                 return { success: false, error: BUSY_ERROR }
             }
@@ -4381,57 +4372,30 @@ export class Orchestrator {
                 // Key is "🏷-Pinned"
                 const key = "🏷-Pinned";
 
-                // Read status of the key for file metadata
-                const fileMetadata = await fileLeaf.fileMetadata();
-                let fileStatusList: string[] = [];
-                
-                if (fileMetadata && fileMetadata[key]) {
-                    fileStatusList = toStringList(fileMetadata[key]);
-                }
-
-
-
                 // Construct prefixed and locked tag paths
                 const prefixedTagPath = `🏠/${tagPath}`;
                 const lockedTagPath = `🔒/ ${tagPath}`;
 
-                // Check if status lists have lockedtagpath
-                const fileHasLocked = fileStatusList.includes(lockedTagPath);
+                // D-48: lock and unlock are checked transitions (see transitionNoteLock). One write, no gap
+                // between the check and the change, and a refused call writes nothing.
+                const keys = [key];
+                const result = await this.transitionNoteLock(
+                    "unlock",
+                    tFile,
+                    () => fileLeaf.fileMetadata(),
+                    keys,
+                    key,
+                    prefixedTagPath,
+                    lockedTagPath,
+                    {
+                        alreadyLocked: `File already has locked tag path: ${lockedTagPath}`,
+                        alreadyUnlocked: "Pinned is already unlocked",
+                        missing: "Pinned doesn't exist",
+                    },
+                );
 
-                if (fileHasLocked ) {
-                    // Unlock it: remove locked, add prefixed
-                    fileStatusList = fileStatusList.filter(item => item !== lockedTagPath);
-                    fileStatusList.push(prefixedTagPath);
-
-
-                    // Write new status list to file
-                    const fileUpdateContent: MetaRecord = {};
-                    fileUpdateContent[key] = fileStatusList;
-                    
-                    const fileWriteSuccess = await fileEditor.replaceMetadataSection(
-                        this.app,
-                        tFile,
-                        fileUpdateContent
-                    );
-
-                    if (!fileWriteSuccess) {
-                        if (owner){this.setInconsistencyFlag(false)}
-                        return { success: false, error: "Failed to write to file metadata" };
-                    }
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-                // Check if has prefixed tag path
-                if (fileStatusList.includes(prefixedTagPath)) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "Pinned is already unlocked" };
-                }
-
-                // Doesn't have prefixed or locked
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: false, error: "Pinned doesn't exist" };
+                return result;
             }else {
                 return { success: false, error: BUSY_ERROR }
             }
@@ -4824,74 +4788,15 @@ export class Orchestrator {
                 const pinnedValue = metadata?.[key];
 
 
-                // If Pinned is not present 
-                if (!pinnedValue) {
-                    const updateContent: MetaRecord = {};
-                    updateContent[key] = {
-                        pinned: true,
-                        locked: true
-                    };
-
-                    
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-
-                // If Pinned.locked is true
+                // D-48: lock works unless the folder is already locked. The folder ends up pinned and locked.
                 if (pinnedValue?.locked === true) {
-                    // Make Pinned.pinned true, keep locked true
-                    const updateContent: MetaRecord = {};
-                    updateContent[key] = {
-                        ...pinnedValue,
-                        pinned: true,
-                        locked: true
-                    };
-
-                    
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Folder is already locked" };
                 }
-
-                // If Pinned.locked is false or is not present
-                if (!pinnedValue || pinnedValue.locked === false || pinnedValue.locked === undefined) {
-                    const updateContent: MetaRecord = {};
-                    updateContent[key] = {
-                        ...pinnedValue,
-                        pinned: true,
-                        locked: true
-                    };
-
-                    
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-
+                this.writeFolderPinned(tagPath, metadata !== null, true);
 
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: false, error: "Unexpected state" };
+                return { success: true };
             }else {
                 return { success: false, error: BUSY_ERROR }
             }
@@ -4936,55 +4841,15 @@ export class Orchestrator {
                 const key = "Pinned";
                 const pinnedValue = metadata?.[key];
 
-                // If Pinned is not present
-                if (!pinnedValue) {
-                    const updateContent: MetaRecord = {};
-                    updateContent[key] = {
-                        pinned: true,
-                        locked: false
-                    };
-
-                    
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-                // If Pinned.locked is true
-                if (pinnedValue?.locked === true) {
-                    const updateContent: MetaRecord = {};
-                    updateContent[key] = {
-                        ...pinnedValue,
-                        pinned: true,
-                        locked: false
-                    };
-
-                    
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-                // If Pinned.locked is false
-                if (pinnedValue?.locked === false) {
+                // D-48: unlock works only while the folder is locked, and the folder stays pinned.
+                if (pinnedValue?.locked !== true) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Folder is already unlocked" };
                 }
-
-
+                this.writeFolderPinned(tagPath, true, false);
 
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: false, error: "Unexpected state" };
+                return { success: true };
             }else {
                 return { success: false, error: BUSY_ERROR }
             }
@@ -5503,6 +5368,16 @@ export class Orchestrator {
         const updateContent: MetaRecord = {
             SelfLegend: { legend, locked },
         };
+        if (hasMetadataFile) {
+            fileEditor.metadataReplaceExistingProperty(this.app, tagPath, updateContent);
+        } else {
+            fileEditor.metadataAddNewProperty(this.app, tagPath, updateContent);
+        }
+    }
+
+    /** Writes a folder's `Pinned` value (see writeFolderLegend for why it picks replace or add). */
+    private writeFolderPinned(tagPath: string, hasMetadataFile: boolean, locked: boolean): void {
+        const updateContent: MetaRecord = { Pinned: { pinned: true, locked } };
         if (hasMetadataFile) {
             fileEditor.metadataReplaceExistingProperty(this.app, tagPath, updateContent);
         } else {
