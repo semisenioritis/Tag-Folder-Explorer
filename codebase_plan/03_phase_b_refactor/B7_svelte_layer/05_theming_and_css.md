@@ -1,5 +1,7 @@
 # B7-05 Theming and CSS
 
+> **Phase C note (D-56, D-58):** the tokens, legend palette, prefixed classes, and removal of hard-coded colors and static inline styles are done in [C1](../../05_phase_c_ui_ux/C1_tokens_and_foundations/00_overview.md) and C3 to C8. Here the task reduces to: after the component split, `npm run check:ui` still reports zero and the "Acceptance" greps below pass. Findings and line numbers below describe the code before Phase C.
+
 ## Goal
 
 The UI follows the user's theme, in light and dark, and plugin CSS cannot collide with Obsidian or other plugins.

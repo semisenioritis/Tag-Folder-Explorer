@@ -1,5 +1,7 @@
 # B7-06 Accessibility
 
+> **Phase C note:** Phase C does not change roles, the keyboard model, or screen-reader behavior. It adds visible focus rings (C8-01), a visible selected state, text labels for status, and tooltips (`setTooltip` writes `aria-label`, D-71). Re-check the "Findings" below against the Phase C result before starting.
+
 ## Goal
 
 The tree and the main view are usable with a keyboard and announce their state to assistive technology.

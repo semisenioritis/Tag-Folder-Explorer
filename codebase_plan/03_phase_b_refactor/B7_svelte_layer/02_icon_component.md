@@ -1,5 +1,7 @@
 # B7-02 `Icon` component
 
+> **Phase C note (D-56, D-59):** this task is done in [C2](../../05_phase_c_ui_ux/C2_iconography/00_overview.md) before Phase B. Here it reduces to: confirm no `<svg` is left in the components and move `Icon.svelte` and `iconNames.ts` into `ui/svelte/` with the rest of the split. Findings and line numbers below describe the code before Phase C.
+
 ## Goal
 
 One icon component replaces the hundreds of lines of pasted SVG markup.

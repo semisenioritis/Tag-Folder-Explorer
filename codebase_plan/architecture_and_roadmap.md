@@ -11,6 +11,7 @@ Navigation:
 | [02_phase_a_warnings_and_issues](02_phase_a_warnings_and_issues/00_overview.md) | Phase A: fix warnings and issues in place |
 | [03_phase_b_refactor](03_phase_b_refactor/00_overview.md) | Phase B: restructure the code base |
 | [04_appendix](04_appendix/00_overview.md) | Full bot instance lists, lint reproduction, diagrams |
+| [05_phase_c_ui_ux](05_phase_c_ui_ux/00_overview.md) | Phase C: UI and UX polish. Runs after Phase A and before Phase B (D-56) |
 
 ---
 
@@ -343,7 +344,7 @@ Behavior changes versus today, both following the owner's single-authority princ
 
 ## 5. Roadmap
 
-Phase A fixes warnings and issues in place with minimal structural change. Phase B restructures. Owner decision: **warnings first, refactor after.**
+Phase A fixes warnings and issues in place with minimal structural change. Phase C polishes the look and feel of the interface (colors, icons, layout, states, wording) without changing behavior. Phase B restructures. Owner decisions: **warnings first, then the interface, then the refactor.** The Phase C folder is numbered `05` only to keep existing links valid; it executes between A and B.
 
 | ID | Task group | Main outcome |
 |---|---|---|
@@ -355,6 +356,16 @@ Phase A fixes warnings and issues in place with minimal structural change. Phase
 | [A4](02_phase_a_warnings_and_issues/A4_behavior_affecting_fixes/00_overview.md) | Behavior-affecting fixes | `trashFile`, fresh reads, startup readiness, debounce, popout listeners |
 | [A5](02_phase_a_warnings_and_issues/A5_storage_via_adapter/00_overview.md) | Storage via adapter | `fs`, `path`, `crypto` removed; layout and hash names unchanged |
 | [A6](02_phase_a_warnings_and_issues/A6_release_readiness/00_overview.md) | Release readiness | Manifest, MIT license, README, CI release with attestation |
+| [C0](05_phase_c_ui_ux/C0_baseline_and_design_language/00_overview.md) | Baseline and design language | Test vault, theme matrix, "before" captures, published design language |
+| [C1](05_phase_c_ui_ux/C1_tokens_and_foundations/00_overview.md) | Tokens and foundations | Scoped `--tf-*` tokens, legend palette from Obsidian colors, no global collisions |
+| [C2](05_phase_c_ui_ux/C2_iconography/00_overview.md) | Iconography | One icon component on Obsidian's icon set; no pasted SVG |
+| [C3](05_phase_c_ui_ux/C3_shell_and_toolbars/00_overview.md) | Shell and toolbars | Two surface tiers, native-style buttons, path bar, status line |
+| [C4](05_phase_c_ui_ux/C4_tag_tree/00_overview.md) | Tag tree | File-explorer look, visible current folder |
+| [C5](05_phase_c_ui_ux/C5_main_view/00_overview.md) | Main view | Grid, list, table redrawn; markers; visible selection |
+| [C6](05_phase_c_ui_ux/C6_metadata_panel/00_overview.md) | Metadata panel | Flat, readable sections |
+| [C7](05_phase_c_ui_ux/C7_dialogs_menus_settings_copy/00_overview.md) | Dialogs, menus, settings, copy | Native-pattern dialogs, tidy menu, tooltips, wording |
+| [C8](05_phase_c_ui_ux/C8_interaction_states_motion/00_overview.md) | Interaction states and motion | One state system, restrained motion |
+| [C9](05_phase_c_ui_ux/C9_verification_and_signoff/00_overview.md) | Verification and sign-off | Theme matrix pass, checklist, owner sign-off |
 | [B1](03_phase_b_refactor/B1_composition_root_queue_context/00_overview.md) | Composition root, queue, context | No cycles; queue replaces flag; `OperationContext` |
 | [B2](03_phase_b_refactor/B2_queries_and_change_events/00_overview.md) | `TreeQueries` and `ChangeBus` | One read path; scoped refresh |
 | [B3](03_phase_b_refactor/B3_attribute_engine/00_overview.md) | Attribute engine | About 35 duplicate methods become one engine |
@@ -377,7 +388,20 @@ flowchart LR
   A7 --> A4["A4 Behavior-affecting fixes"]
   A4 --> A5["A5 Storage via adapter"]
   A5 --> A6["A6 Release readiness"]
-  A6 --> B1["B1 Composition root, queue, context"]
+  A6 --> C0["C0 Baseline and design language"]
+  C0 --> C1["C1 Tokens and foundations"]
+  C1 --> C2["C2 Iconography"]
+  C2 --> C3["C3 Shell and toolbars"]
+  C3 --> C4["C4 Tag tree"]
+  C3 --> C5["C5 Main view"]
+  C3 --> C6["C6 Metadata panel"]
+  C3 --> C7["C7 Dialogs, menus, settings, copy"]
+  C4 --> C8["C8 Interaction states and motion"]
+  C5 --> C8
+  C6 --> C8
+  C7 --> C8
+  C8 --> C9["C9 Verification and sign-off"]
+  C9 --> B1["B1 Composition root, queue, context"]
   A7 --> B1
   B1 --> B2["B2 TreeQueries and ChangeBus"]
   B1 --> B3["B3 Attribute engine"]
@@ -399,6 +423,10 @@ Interdependency notes:
 - **A3 before A4.** Promise ordering bugs must be fixed before behavior changes make them harder to observe.
 - **A7 before A4 and A5.** A4 and A5 change behavior and storage access. The tests pin today's observable behavior first.
 - **A5 before B6.** B6 moves the store behind `io/`. The adapter-based implementation is the one that moves.
+- **C runs between A and B (D-56).** Phase B edits the same Svelte files, so the interface is settled first and each B7 split is accepted when the C9 captures stay pixel-identical.
+- **C0 gates C.** The test vault, theme matrix, and baseline exist before any style change.
+- **C1 and C2 before C3 to C7.** Tokens and icons are what the surface tasks consume. C7 needs the `tooltip` action from C3-02.
+- **C9 gates B1.** Phase B starts from the signed-off interface.
 - **B1 before B2 and B3.** Both need the queue, the context, and the composition root.
 - **B3 before B4.** Folder and file operations call the attribute engine for the clean-up steps (for example removing legend and pinned state when a folder is duplicated).
 - **B5 after B4.** `UiApi` is defined by what the operation modules expose.
@@ -417,6 +445,7 @@ Interdependency notes:
 | No Node filesystem access | No `fs`, `path`, `crypto` imports in `src/` |
 | Tests | Vitest unit tests cover the tree, sync diff, attribute logic, path and hash helpers |
 | Manual checklist | `docs/manual-test-checklist.md` executed in a test vault before each release |
+| UI coherence | `npm run check:ui` reports zero; the theme matrix passes in light and dark; owner sign-off on the before and after captures (Phase C) |
 | Release | A tagged build produces `main.js`, `manifest.json`, `styles.css` with attestations and a matching manifest |
 
 ## 7. Open items (carried from the conversation)
