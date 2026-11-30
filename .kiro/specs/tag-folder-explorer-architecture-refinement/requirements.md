@@ -6,7 +6,7 @@ Tag Folder Explorer is a desktop-only Obsidian community plugin (TypeScript, Sve
 
 This feature delivers the plan in `codebase_plan/`. Phase A fixes review warnings and correctness issues in place (A0 to A7). Phase B restructures the code base into layers with one-way dependencies (B1 to B8). The requirements honor the owner decisions in `codebase_plan/00_context_and_decisions/02_decisions_log.md` and the rules in `AGENTS.md`.
 
-Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-30 to D-34, D-37 and D-40) have a stated default behavior below. D-38 and D-39 are decided and are reflected in the requirements below.
+Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-30 to D-34, D-37, D-40 and D-41) have a stated default behavior below. D-38 and D-39 are decided and are reflected in the requirements below.
 
 ## Glossary
 
@@ -149,9 +149,10 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 5. THE Plugin test suite SHALL compare serializer output and a sample vault against golden files in `src/__tests__/golden/`.
 6. FOR ALL valid `FolderMetadata` values, serializing then parsing then serializing SHALL produce an equivalent value (round-trip property).
 7. THE Plugin SHALL provide the Manual_Checklist, covering drag and drop, modals, view state restore, popout windows, clipboard and storage restore.
-8. THE Plugin SHALL record current quirks, including the inverted Ctrl plus empty-parent drag-and-drop branch (D-34) and the rename-into-excluded-folder behavior (D-37), as tests or checklist entries marked as current behavior.
+8. THE Plugin SHALL record current quirks, including the inverted Ctrl plus empty-parent drag-and-drop branch (D-34), the rename-into-excluded-folder behavior (D-37) and the space-in-tag-segment behavior (D-41), as tests or checklist entries marked as current behavior.
 9. WHEN A7 is complete, THE Manual_Checklist SHALL have been executed once in a test vault and the result recorded.
 10. THE A7 tests SHALL run before the A4 and A5 tasks begin.
+11. WHILE decision D-41 is open, THE Plugin SHALL keep the current behavior for tag segments that `addChildNode` rewrites, and the characterization tests (`treeBuild.test.ts`, `syncDiff.test.ts`) SHALL record it as current behavior.
 
 ### Requirement 6: Behavior-affecting fixes (A4)
 
@@ -182,6 +183,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 21. WHEN a folder is renamed to a name that a sibling folder has, THE Plugin SHALL append a number (`name_1`).
 22. WHEN `moveFolderToFolder` calls `renameFolder` with a generated name, THE Plugin SHALL keep the current behavior.
 23. WHEN task A4-11 starts, THE owner SHALL confirm the behavior change of criterion 20, and the defaults SHALL be that a case-only name change stays a new name and that an unchanged name closes the dialog without a notice.
+24. THE owner decision on D-41 SHALL be requested before the A4 tasks that change the read and sync paths start, and IF the owner decides on a fix, THEN the fix SHALL use one shared helper for the segment lookup and SHALL update the pinned tests deliberately.
 
 ### Requirement 7: Folder metadata storage through the vault adapter (A5)
 

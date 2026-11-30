@@ -10,7 +10,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - After each task, `npm run lint`, `npm run check`, `npm test` and `npm run build` pass, except where a task states a known warning.
 - A task that changes behavior states the change and names the covering test or Manual_Checklist item.
 - Each sub-phase overview in `codebase_plan/` records the lint finding count before and after.
-- Open decisions keep their default behavior: D-30 (keep the pull-tags command), D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides).
+- Open decisions keep their default behavior: D-30 (keep the pull-tags command), D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides), D-41 (keep the current behavior for tag segments with a space, which `addChildNode` rewrites but callers look up by the typed name; record it as a test in A7-01 and A7-02; do not fix without the owner's go-ahead).
 - D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Keep it unchanged and do not delete, rename, annotate or refactor it. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 
@@ -165,12 +165,14 @@ Rules for every task (Requirement 19.10 to 19.12):
 - [ ] 6. A7: Characterization tests
   - [ ] 6.1 Write tree build tests (A7-01)
     - Fake vault; cover `TreeRoot.create`, `recomputeTree` and `getSortedTree`
-    - _Requirements: 5.1_
+    - Record the D-41 behavior as current behavior in `treeBuild.test.ts`: a note tagged `my tag/sub tag` disappears from the tree (not even untagged), because `addChildNode` rewrites the segment but `addFileToTagPath` looks it up by the typed name
+    - _Requirements: 5.1, 5.8, 5.11_
 
   - [ ] 6.2 Write sync diff tests (A7-02)
     - Cover create, rename, modify and delete
     - Record the D-37 rename-into-excluded-folder behavior as current behavior
-    - _Requirements: 5.2_
+    - Record the D-41 behavior as current behavior in `syncDiff.test.ts`: a created note tagged `my tag` is filed as untagged and an empty `my_tag` folder appears (`syncExternalFileCreation`)
+    - _Requirements: 5.2, 5.8, 5.11_
 
   - [ ] 6.3 Write table-driven attribute logic tests (A7-03)
     - Cover legend cycle order, pinned and bookmark toggles, and the 🔒 block on cycling
@@ -201,6 +203,9 @@ Rules for every task (Requirement 19.10 to 19.12):
     - **Validates: Requirements 4.14, 4.15, 4.16, 4.21, 5.4**
 
 - [ ] 7. A4: Behavior-affecting fixes
+  - Owner decision D-41, before 7.2 starts: ask the owner whether to fix the tag segment lookup (look up by the rewritten name, or sanitize the segment before lookup, in one shared helper used by `addFileToTagPath` and `syncExternalFileCreation`). If unanswered, keep the current behavior and the pinned tests in `treeBuild.test.ts` and `syncDiff.test.ts`. If the owner decides on a fix, update those tests deliberately. A4 touches the same read and sync paths.
+  - _Requirements: 6.24_
+
   - [ ] 7.1 Use `fileManager.trashFile` for note deletion (A4-01)
     - Behavior change D-19: follows the user's deletion setting; covered by a mock test and a checklist item
     - _Requirements: 6.1, 20.3_
