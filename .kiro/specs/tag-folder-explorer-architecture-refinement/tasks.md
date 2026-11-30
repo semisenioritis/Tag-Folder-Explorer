@@ -388,9 +388,12 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Known leftover: with two colors on one tag path (old data), the reader shows the first color in the order Red to Purple, while cycle and update start from the last. The next change repairs it
     - _Requirements: 6.32, 6.33, 6.34, 6.43, 6.45_
 
-  - [ ] 7.19 Locked legend messages name the tag path (A4-14, D-44)
+  - [x] 7.19 Locked legend messages name the tag path (A4-14, D-44)
     - Tests first: the two scenario expectations become `File has locked tag path: 🔒/ work`
     - Change the two strings in `cycleLegendOfFile` and `updateLegendOfFile` to template literals; grep `orchestrator.ts` for other placeholders inside plain strings, fix real ones and report the count
+    - Executed: `cycleLegendOfFile` and `updateLegendOfFile` now build the refusal with a template literal, so the text is `File has locked tag path: <lockedTagPath>` with the real value (for example `File has locked tag path: 🔒/ work`)
+    - Executed: the grep over `src/*.ts` for `"...${..."` inside plain quotes found exactly two placeholders, these two, and no others (the other hits are template literals that contain an apostrophe)
+    - Executed: the two scenarios in `attributeScenarios.ts` now expect the filled-in text and fail on the old code
     - _Requirements: 6.35, 6.45_
 
   - [ ] 7.20 Refresh a folder's `modified` timestamp on every write (A4-15, D-45)
