@@ -1188,7 +1188,7 @@ export class Orchestrator {
 
     /**
      * 🔴🔴 DEPRECATED (we should not allow the user to delete from inside. i just think its propper dangerous)
-     * Hard delete a file from existence (move to trash)
+     * Hard delete a file from existence (trash it the way the user's "Deleted files" setting says)
      * 
      * Steps:
      * 1. Move physical file to trash
@@ -1231,8 +1231,8 @@ export class Orchestrator {
                         return { success: false, error: `TFile not found at path: ${filePath}` };
                     }
 
-                    // Move physical file to trash
-                    await this.app.vault.trash(tFile, true);
+                    // Move physical file to trash, the way the user's "Deleted files" setting says
+                    await this.app.fileManager.trashFile(tFile);
                 // ---(Physical File Edits End)---
 
                 // ---(Virtual Edits)---

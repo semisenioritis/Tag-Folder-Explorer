@@ -19,31 +19,36 @@ Owner: "The exact issue that you have highlighted was the one I came across. Due
 | `convertBodyTagsToYaml` | 820 | used by `shiftTagsFromBodyToMetadata` (756)? verify |
 | `shiftTagsFromBodyToMetadata` | 756 | **used by the command `pull-tags-into-frontmatter`**: do not delete without a decision |
 
-## Decision needed within this task
+## Decision (D-30, owner): keep the command
 
-The command "Pull all tags from body into metadata" calls `shiftTagsFromBodyToMetadata`. It reads body tags and moves them into YAML. That is the one body-related function that is exposed to users. Options:
+The command **Pull all tags from body into metadata** (pull-tags-into-frontmatter) stays. The owner: it is not heavily tied to the other body-tag functions, it adds the body tags to the metadata without modifying the body, and it is a handy function.
 
-- (a) Keep the command, and reimplement it safely: `vault.process(file, content => ...)` computing tag positions from the **same content string** it edits (find `#tag` tokens outside code blocks and frontmatter using the parsed cache **of that content** is not possible, so use `getFrontMatterInfo(content)` plus a conservative regex excluding fenced code and inline code), then update YAML in the same `process` call. This is safe because offsets come from the content being edited.
-- (b) Remove the command and the function, document that body tags are not supported.
+So the task reimplements it safely instead of removing it:
 
-Plan default: (a), if the owner wants the command; otherwise (b). Ask the owner at the start of this task. The rest of the functions are deleted either way.
+- Read the note's content once (ault.read) and find the tags in the **same string**: skip the frontmatter (getFrontMatterInfo(content)), fenced code blocks, inline code and headings that start with #, and collect #tag tokens that checkIfTagIsValid accepts.
+- Write the missing ones to the 	ags property with processFrontMatter (add only tags that are not there yet, keep the existing order).
+- **Never write the body.** No ault.process, no offsets, no slicing. The note body is byte-identical before and after. This is what makes it safe, and it is a test.
+- Tags the plugin does not accept are skipped, and the existing notice ("Could not move tags into properties.") stays for a failed write.
+- The command name says "Pull ... into metadata" and keeps its id. The owner's description is the spec: it copies, it does not move. Check what the current code does with the body when the task starts. If it removes the tags from the body today, that is a behavior change and is recorded as one (the owner described it as not modifying the body).
+
+The other functions in the table are deleted.
 
 ## Steps
 
 1. Usage check: `knip` or `ts-prune`, plus a search over `src/` for each function name.
-2. Delete the unused ones.
-3. Implement (a) or (b) for the command.
+2. Delete the unused ones (all of the table except the one the command needs, and only until the command no longer uses it).
+3. Reimplement the command as described above, test first (the new tests must fail on the old function if it edits the body).
 4. README (A6-03): "Only tags in the note's YAML properties are used. Inline `#tags` in the note body are ignored."
-5. Manual checklist items: a note with both YAML tags and inline tags shows only the YAML tags; the command (if kept) moves inline tags without corrupting the file, including when run twice in a row.
+5. Manual checklist items: a note with both YAML tags and inline tags shows only the YAML tags; the command copies inline tags into the properties, leaves the body exactly as it was, and does nothing the second time it is run on the same note.
 
 ## Acceptance
 
 - No function slices text with cached offsets.
-- A test of the new `shiftTagsFromBodyToMetadata` (if kept) with fenced code, inline code, headings starting with `#`, and tags in the frontmatter.
+- A test of the new `shiftTagsFromBodyToMetadata` with fenced code, inline code, headings starting with `#`, tags in the frontmatter, a note with no body tags, a second run, and a byte-for-byte check that the body is unchanged.
 
 ## Behavior change
 
-Removal of unsafe code; possible change in the command.
+Removal of unsafe code. The command keeps working and no longer touches the body.
 
 ## Depends on
 

@@ -69,7 +69,6 @@ Use the row menus (right-click, or the row's menu button) and the toolbar button
 - [ ] **Rename Folder** to its own name: record the result. Today it becomes `name_1` **(after A4-11: nothing happens)**.
 - [ ] **Remove File**: the tag is removed from the note, the note is not deleted, and it shows under its other tags or untagged.
 - [ ] **Delete Folder** on a folder with notes: confirmation first, then the tag is removed from the notes and the folder's metadata file moves to `.trash`.
-- [ ] Deleting follows your Obsidian deletion setting **(after A4-01)**. Before it, deleted items go to the system trash.
 - [ ] **Move File To...** and **Copy File To...**: a move changes the tag, a copy adds the second one.
 - [ ] **Move Folder To...**, **Copy Folder To...** and **Dulpicate Folder** (sic, the label has a typo) on a folder with nested children: the whole subtree moves or copies, notes are re-tagged, legend, pinned and bookmark state follow as before.
 - [ ] Drag a note onto a folder: moved. Drag it with **Ctrl**: copied (it stays in its old folder). Drag a folder with Ctrl: recreated (copied).
@@ -78,7 +77,7 @@ Use the row menus (right-click, or the row's menu button) and the toolbar button
 - [ ] Drag a note from Obsidian's own file explorer onto a tag folder: the tag is added.
 - [ ] Reveal: the **Reveal File** menu item shows the note in Obsidian's file explorer.
 - [ ] **Pull all tags from body into metadata** on a note with inline tags: they move into the `tags` property. The command is the only place body tags are read. It is under review (D-30).
-- [ ] Not reachable from the UI today, so not tested by hand: copy, cut and paste of items, and hard delete of a file. The unit tests cover the clipboard validation.
+- [ ] Not reachable from the UI today, so not tested by hand: copy, cut and paste of items, and hard delete of a file (it now uses the Obsidian deletion setting, A4-01, and is covered by `hardDeleteFile.test.ts`). The unit tests cover the clipboard validation. When a hard-delete control is added, test it once with each **Files and links → Deleted files** setting.
 
 ## Naming and dialogs
 

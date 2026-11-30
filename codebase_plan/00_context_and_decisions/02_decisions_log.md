@@ -33,7 +33,7 @@ Status values: **Decided** (owner confirmed), **Default** (proposed by the plan,
 | D-27 | Behavior to preserve | Existing legend and pinned lock behavior (🔒 entries block cycling) stays as is until refined | Decided | Owner |
 | D-28 | Test ordering | A7 (characterization tests) runs after A3 and before A4 | Default | Plan |
 | D-29 | Reformatting | Do not reformat the soon-to-be-deleted `orchestrator.ts`; format surviving and new files | Default | Plan |
-| D-30 | Command "Pull all tags from body into metadata" | **Open.** It uses `shiftTagsFromBodyToMetadata`, the one user-facing body-tag function. Options: (a) keep and reimplement safely, (b) remove the command. Plan default: (a) if the owner wants it | Open | Task A4-09 |
+| D-30 | Command "Pull all tags from body into metadata" | **Decided (owner): keep the command.** It is not tied to the other body-tag functions, and it copies body tags into the properties without changing the body, which is useful. A4-09 deletes the other body-slicing functions and reimplements this command safely: read the note's content once, collect the tags, and write them to the `tags` property with `processFrontMatter`, never editing the body | Decided | Owner |
 | D-31 | Trashed metadata name collisions | **Open (low).** Deleting, recreating, and deleting the same tag folder gives the same name in `.trash/TagNodeMetadata/`. Default: same as today (overwrite). Alternative: timestamp suffix to keep every version | Open | Task A5-03 |
 | D-32 | Next release version and `minAppVersion` | **Open.** Repository manifest says 1.0.1 / 1.7.2; the published release differs. Choose the next version (suggested 1.0.2, or 1.1.0 if Phase A includes visible changes) and confirm the lowest `minAppVersion` the code needs | Open | Task A6-01 |
 | D-33 | Settings API level | **Open (low).** Keep `display()` (allowed below minAppVersion 1.13) or raise the minimum and adopt `getSettingDefinitions()` for settings search. Default: keep `display()` | Open | Task A6-05 |
@@ -56,10 +56,9 @@ Status values: **Decided** (owner confirmed), **Default** (proposed by the plan,
 ## Items the owner has not answered yet
 
 1. ~~**D-17:**~~ Decided: keep the lock-related code as is (see the log row above). Not an open item any more.
-2. **D-30:** Keep (reimplemented safely) or remove the "Pull all tags from body into metadata" command.
-3. **D-32:** Next release version and the real `minAppVersion`.
-4. **D-31, D-33, D-34:** low-impact; defaults apply unless the owner says otherwise.
-5. **D-41:** how to handle tag segments that contain a space (notes can disappear from the tree or be filed as untagged). Decide before A4, which touches the same read and sync paths.
+2. **D-32:** Next release version and the real `minAppVersion`.
+3. **D-31, D-33, D-34:** low-impact; defaults apply unless the owner says otherwise.
+4. **D-41:** how to handle tag segments that contain a space (notes can disappear from the tree or be filed as untagged). Decide before A4, which touches the same read and sync paths.
 
 Each open item is attached to the task that needs it. That task states what to do while the item is open.
 
