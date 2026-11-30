@@ -1,4 +1,5 @@
-import { App, TFile, normalizePath } from "obsidian";
+import { App, TFile, getFrontMatterInfo, normalizePath } from "obsidian";
+import { readFrontmatterFresh } from "./utils/frontmatter";
 import { logger } from "./utils/logger";
 import * as path from "path";
 import * as fs from "fs";
@@ -101,10 +102,9 @@ export async function hasFrontMatter(
 	file: TFile,
 ): Promise<{ hasFrontmatter: boolean; file: TFile }> {
 	try {
-		let hasFrontmatter = false;
-		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
-			hasFrontmatter = frontmatter !== undefined;
-		});
+		// Looks for a properties block in the text. (The old code asked processFrontMatter, whose
+		// callback always receives an object, so it answered true for every note.)
+		const hasFrontmatter = getFrontMatterInfo(await app.vault.read(file)).exists;
 
 		return { hasFrontmatter, file };
 	} catch (error) {
@@ -171,14 +171,7 @@ export async function renameFile(
  */
 export async function readAllFileYaml(app: App, file: TFile): Promise<FileMetadata> {
 	try {
-		let frontmatterData: FileMetadata = {};
-		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
-			if (frontmatter) {
-				const { ...rest } = frontmatter;
-				frontmatterData = parseJsonRecord(JSON.stringify(rest));
-			}
-		});
-		return frontmatterData;
+		return parseJsonRecord(JSON.stringify(await readFrontmatterFresh(app, file)));
 	} catch (error) {
 		logger.error("Error reading frontmatter:", error);
 		return {};
@@ -198,14 +191,8 @@ export async function readSpecificYamlSection(
 	key: string,
 ): Promise<unknown> {
 	try {
-		let value: unknown = undefined;
-		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
-			if (frontmatter && Object.hasOwn(frontmatter, key)) {
-				value = frontmatter[key];
-			}
-		});
-
-		return value;
+		const frontmatter = await readFrontmatterFresh(app, file);
+		return Object.hasOwn(frontmatter, key) ? frontmatter[key] : undefined;
 	} catch (error) {
 		logger.error("Error reading specific frontmatter key:", error);
 		return undefined;
@@ -220,12 +207,7 @@ export async function readSpecificYamlSection(
  */
 export async function extractAllTagsFromYaml(app: App, file: TFile): Promise<string[]> {
 	try {
-		const tags: string[] = [];
-		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
-			tags.push(...getTags(frontmatter));
-		});
-
-		return tags;
+		return getTags(await readFrontmatterFresh(app, file));
 	} catch (error) {
 		logger.error("Error extracting tags from frontmatter:", error);
 		return [];

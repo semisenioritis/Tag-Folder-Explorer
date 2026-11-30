@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { App, FileSystemAdapter, TFile, TFolder } from "obsidian";
+import { stringify } from "yaml";
 
 /**
  * A fake vault for unit tests. Describe the files as a plain object, keyed by vault path:
@@ -27,6 +28,20 @@ export interface FakeVault {
 	files: Map<string, TFile>;
 	/** Paths passed to `fileManager.trashFile`, in order. */
 	trashed: string[];
+	/** Paths passed to `vault.read`, in order (reads that go to disk). */
+	readCalls: string[];
+	/** Paths passed to `fileManager.processFrontMatter`, in order. */
+	processFrontMatterCalls: string[];
+	/** Notes the metadata cache has no entry for (it answers null for them). */
+	uncached: Set<string>;
+	/** From now on the metadata cache answers with the properties as they are at this moment. */
+	staleCache(): void;
+	/** The cache follows the notes again and every note has an entry. */
+	refreshCache(): void;
+	/** The whole note as it is on disk. */
+	diskText(path: string): string;
+	/** Replaces what is on disk with exactly this text (for hand-written or damaged YAML). */
+	setRawText(path: string, text: string): void;
 	/** Set to make the next `trashFile` call reject with this error. */
 	failTrashWith?: Error;
 	/** The temp directory used as the vault base path. */
@@ -54,7 +69,20 @@ export function createFakeVault(notes: Record<string, FakeNote> = {}): FakeVault
 	const files = new Map<string, TFile>();
 	const frontmatter = new Map<string, Record<string, unknown>>();
 	const trashed: string[] = [];
+	const readCalls: string[] = [];
+	const processFrontMatterCalls: string[] = [];
+	const uncached = new Set<string>();
+	let cacheSnapshot: Map<string, Record<string, unknown>> | null = null;
 	const contents = new Map<string, string>();
+	// The note as it is on disk: the properties block (if there are any) and then the body.
+	const rawText = new Map<string, string>();
+	const diskText = (path: string): string => {
+		const raw = rawText.get(path);
+		if (raw !== undefined) return raw;
+		const fm = frontmatter.get(path);
+		const body = contents.get(path) ?? "";
+		return fm && Object.keys(fm).length > 0 ? `---\n${stringify(fm)}---\n${body}` : body;
+	};
 
 	const ensureFolder = (path: string): TFolder => {
 		const existing = folders.get(path);
@@ -93,23 +121,37 @@ export function createFakeVault(notes: Record<string, FakeNote> = {}): FakeVault
 			getRoot: () => root,
 			getAbstractFileByPath: (path: string) => files.get(path) ?? folders.get(path) ?? null,
 			getMarkdownFiles: () => [...files.values()].filter((f) => f.extension === "md"),
-			cachedRead: (file: TFile) => Promise.resolve(contents.get(file.path) ?? ""),
-			read: (file: TFile) => Promise.resolve(contents.get(file.path) ?? ""),
+			// Both return the whole file as it is on disk, frontmatter block included.
+			cachedRead: (file: TFile) => Promise.resolve(diskText(file.path)),
+			read: (file: TFile) => {
+				readCalls.push(file.path);
+				return Promise.resolve(diskText(file.path));
+			},
 			adapter,
 		},
 		metadataCache: {
-			getFileCache: (file: TFile) => ({ frontmatter: frontmatter.get(file.path) }),
+			// Like Obsidian: null when the note has no cache entry yet, and `frontmatter` is
+			// undefined for a note without properties. While the cache is stale it answers
+			// from the snapshot, not from "disk".
+			getFileCache: (file: TFile) => {
+				if (uncached.has(file.path)) return null;
+				const fm = cacheSnapshot
+					? cacheSnapshot.get(file.path)
+					: frontmatter.get(file.path);
+				return { frontmatter: fm && Object.keys(fm).length > 0 ? fm : undefined };
+			},
 		},
 		fileManager: {
 			// Same contract as Obsidian: the callback may mutate the frontmatter in place.
 			processFrontMatter: (file: TFile, fn: (fm: Record<string, unknown>) => void) => {
+				processFrontMatterCalls.push(file.path);
 				const fm = frontmatter.get(file.path) ?? {};
 				frontmatter.set(file.path, fm);
 				fn(fm);
 				return Promise.resolve();
 			},
-			// Records the call and removes the note, like a real trash. ault.trash is deliberately absent:
-			// code that calls it instead of this fails.
+			// Records the call and removes the note, like a real trash. The vault's own trash method is
+			// deliberately absent: code that calls it instead of this fails.
 			trashFile: (file: TFile) => {
 				if (handle.failTrashWith) return Promise.reject(handle.failTrashWith);
 				trashed.push(file.path);
@@ -125,6 +167,20 @@ export function createFakeVault(notes: Record<string, FakeNote> = {}): FakeVault
 		frontmatter,
 		files,
 		trashed,
+		readCalls,
+		processFrontMatterCalls,
+		uncached,
+		staleCache: () => {
+			cacheSnapshot = new Map([...frontmatter].map(([p, fm]) => [p, structuredClone(fm)]));
+		},
+		refreshCache: () => {
+			cacheSnapshot = null;
+			uncached.clear();
+		},
+		diskText,
+		setRawText: (path, text) => {
+			rawText.set(path, text);
+		},
 		basePath,
 		dispose: () => rmSync(basePath, { recursive: true, force: true }),
 	};

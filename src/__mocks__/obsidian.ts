@@ -1,3 +1,5 @@
+import { parse as parseYamlText } from "yaml";
+
 // Minimal stand-in for the "obsidian" module, used only by unit tests (see vitest.config.ts).
 // The real package ships types only. Add symbols here when a module under test needs them.
 // TFile and TFolder are real classes because the plugin code uses `instanceof` on them.
@@ -111,7 +113,8 @@ export function getFrontMatterInfo(content: string): {
 	return { exists: true, frontmatter: match[1] ?? "", contentStart: match[0].length };
 }
 
-export function parseYaml(_yaml: string): unknown {
-	// Not needed yet. A real YAML reader is added here when A4-02 tests the fresh-read path.
-	throw new Error("parseYaml is not implemented in the test mock");
+export function parseYaml(yaml: string): unknown {
+	// A real YAML parser, so the fresh-read path is tested on real block YAML. Obsidian's own
+	// parseYaml is a different library: compare the two once by hand (manual checklist).
+	return parseYamlText(yaml);
 }
