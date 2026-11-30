@@ -109,49 +109,101 @@ The process for extracting tags from the body and syncing them into frontmatter 
 - Eliminated N+1 I/O issue
 - Reduced merge complexity from O(n^2) to near O(n)
 
-
 ## Installation
-
-### Manual Installation
 
 > ⚠️ **Warning**
-> This plugin is currently under development. If you want to test it out, make sure to keep a backup copy of your vault. Although the chance of the plugin corrupting your files is incredibly low, it is never absolutely zero.
-## Installation
+> This plugin is under development. Keep a backup copy of your vault before you try it. The chance of the plugin corrupting your files is very low, but it is never zero.
 
-You can either clone/download the repository manually **or download the latest pre-built files from the Releases page**.
+The plugin works on desktop only. It does not load on mobile.
 
-### Option 1: Using a Release (recommended)
-1. Go to the **Releases** page and download the files `main.js`, `styles.css`, and `manifest.json` under Assets.
-2. Navigate into your vault’s `.obsidian/plugins/` folder.
-3. Create a new folder named `tag-folder-explorer` inside `.obsidian/plugins/`.
-4. Move the downloaded files into the `tag-folder-explorer` directory you created.
-5. Open Obsidian, go to **Settings → Community plugins**.
-6. Disable Safe Mode (if enabled).
-7. Enable the **sample** plugin.
-8. Reload Obsidian.
+### From the Community plugins list
 
-### Option 2: Manual Installation (from source)
-1. Download the zip file of this repository directly or from the releases page or clone it locally.
-2. In your Obsidian vault, navigate to the `.obsidian/plugins/` folder (create it if it doesn't exist).
-3. Create a new folder named `tag-folder-explorer` inside `.obsidian/plugins/`.
-4. Locate the `dist/` folder from the downloaded zip/repo.
-5. Copy `main.js`, `styles.css`, and `manifest.json` from it.
-6. Paste these files into the `tag-folder-explorer` directory you created.
-7. Open Obsidian, go to **Settings → Community plugins**.
-8. Disable Safe Mode (if enabled).
-9. Enable the **sample** plugin.
-10. Reload Obsidian.
+After the plugin is approved for the community directory:
 
+1. Go to **Settings → Community plugins** and turn off Restricted mode.
+2. Select **Browse**, search for **Tag Folder Explorer**, and select **Install**.
+3. Select **Enable**.
+
+### From a release
+
+1. Go to the **Releases** page and download `main.js`, `manifest.json` and `styles.css` from the assets.
+2. In your vault, create the folder `.obsidian/plugins/tag-folder-explorer/`.
+3. Move the three files into that folder.
+4. Go to **Settings → Community plugins**, turn off Restricted mode, and enable **Tag Folder Explorer**.
+
+### From source
+
+1. Clone or download this repository.
+2. Run `npm install`, then `npm run build`. This creates `main.js` in the repository root.
+3. Copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/tag-folder-explorer/`.
+4. Enable the plugin under **Settings → Community plugins**.
+
+## Usage
+
+- Open the explorer with the ribbon icon (**Open tag explorer**) or the command **Launch tag file explorer**. Each time you open it, it opens in a new tab.
+- **Left sidebar:** the tag tree, plus lists of untagged files, empty folders, all files and all folders.
+- **Main view:** the contents of the selected folder, shown as blocks, a list, or a details table.
+- **Right sidebar:** the description, legend colors and Raindrop.io link of the selected folder, and the properties of the selected note.
+- **Context menu:** right-click a file or folder to pin it, copy or move it, reveal it in the file explorer, rename it, or remove it from the folder. "Remove" takes the folder's tag off the note. It does not delete the note.
+- **Drag and drop:** drag items between the tree and the main view. Hold `Ctrl` (`Cmd` on Mac) to keep the old tag as well.
+- **Legend colors:** each file or folder can have one of six colors (Red, Orange, Yellow, Green, Blue, Purple). The meaning of each color is yours to define in the parent folder's properties.
+
+## Settings
+
+Open **Settings → Tag Folder Explorer**.
+
+| Setting | What it does |
+|---|---|
+| **Folders to skip in tree** | Folders in your vault that are left out of the tree. Enter one path per line, for example `Subject/Maths`. An entry skips that folder and everything inside it. Changes apply a moment after you stop typing. |
+| **Show metadata created by Obsidian** | When off, the properties that start with `🏷-` (the plugin's own legend, pin and bookmark entries) are hidden in the Properties view. |
+| **Metadata fields to skip while rendering sidebar** | Property names, one per line, that the right sidebar does not show. |
+| **Enable debug logging** | Writes diagnostic messages to the developer console. Leave it off unless you are troubleshooting. |
+
+## Which tags are used
+
+Only tags in a note's YAML properties (`tags`) are used. Inline `#tags` in the note body are ignored, so a note whose only tags are inline appears as untagged.
+
+The command **Pull all tags from body into metadata** copies the inline tags of the active note into its `tags` property. It does not change the body of the note, and running it again adds nothing new.
+
+## Files the plugin creates
+
+- **`.TagNodeMeta/`** in the vault root. It holds one JSON file per tag folder with the folder's description, legend colors, pin, bookmark and Raindrop.io link. File names are the SHA-256 hash of the tag path, for example `<hash>.json`. The folder is hidden so the vault stays clean, and each folder has its own file so it can be deleted and restored on its own.
+- **`.trash/TagNodeMetadata/`**. When you delete a tag folder, its JSON file moves here. To undo, move the file back into `.TagNodeMeta/` and reload the plugin. If you delete a folder with the same name twice, the trash keeps only the newest file.
+- **Properties in your notes.** The plugin writes `tags`, and for legend, pin and bookmark it writes properties that start with `🏷-`: `🏷-Legend-<Color>`, `🏷-Pinned` and `🏷-Bookmarked`. The list values contain the tag paths they apply to.
+- **`data.json`** in the plugin folder, for the settings above.
+
+The plugin reads the contents of `.TagNodeMeta/` when it loads. If you edit those files outside Obsidian, reload the plugin afterwards.
+
+## Clipboard
+
+The plugin can copy, cut and paste tag folder items through the system clipboard. No menu or button calls these actions yet, so you cannot trigger them from the interface today. When they are used, they work as follows. Copy and cut write a JSON payload with the tag paths and note paths of the selected items under the type `application/x-obsidian-tag-folder-explorer`, and a plain-text list of the same paths. Paste reads only that custom type, checks it, and skips items that no longer exist. Nothing is sent over the network.
+
+## Network use
+
+The plugin makes no network requests of its own. The Raindrop.io link field only opens the link you typed in Obsidian's core Web viewer.
+
+## Known limits
+
+- Desktop only.
+- Only YAML tags are used (see above).
+- On a very large vault, the first build of the tree takes a moment after Obsidian starts. Until it is ready, the explorer shows "Building tag tree...".
+- Changes to `.TagNodeMeta/` made outside Obsidian need a plugin reload.
 
 ## Development
 
-If you'd like to build the plugin locally:
+1. Clone this repository into your vault's plugins folder (`<Vault>/.obsidian/plugins/tag-folder-explorer/`).
+2. Run `npm install`.
+3. Run `npm run dev` for watch mode, or `npm run build` for a production build.
+4. Run the checks:
+   - `npm run lint` runs ESLint with the Obsidian plugin rules.
+   - `npm run check` runs the TypeScript and Svelte type checks.
+   - `npm test` runs the unit tests.
+   - `npm run check:versions` checks that `manifest.json`, `package.json` and `versions.json` agree.
+5. Before a release, run through [docs/manual-test-checklist.md](docs/manual-test-checklist.md) in a test vault.
+6. (Optional) Use the [Hot-Reload plugin](https://github.com/pjeby/hot-reload) to refresh Obsidian when the source changes.
 
-1. Clone this repository into your vault's plugins folder (`<Vault>/.obsidian/plugins/tag-folder-explorer/`). Obsidian will automatically pick up the output `main.js` from the root directory.
-2. Run `npm install` to install dependencies.
-3. Run `npm run dev` to start compilation in watch mode (or `npm run build` to create a production build).
-4. (Optional) Use the [Hot-Reload plugin](https://github.com/pjeby/hot-reload) to automatically refresh Obsidian when the source code changes.
+Design notes: [architecture](docs/architecture.md), [lock design](docs/lock-design.md) and [rollback design](docs/rollback-design.md).
 
 ## License
 
-MIT License. See [LICENSE](LICENSE) for more details.
+MIT License. See [LICENSE](LICENSE) for more details. Author: semisenioritis.

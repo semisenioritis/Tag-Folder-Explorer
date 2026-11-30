@@ -1,0 +1,195 @@
+createFolderInFolder("a", "new") -> true
+updateFolderDescription("a", {"description":"desc a"}) -> true
+updateFolderRaindropioLink("a", {"raindropLink":"https://app.raindrop.io/x"}) -> true
+cycleLegendForFolder("a") -> true
+cycleLegendForFolder("a") -> true
+cyclePinnedOfFolder("a") -> true
+addPinnedLockToFolder("a") -> true
+cycleBookmarkOfFolder("b") -> true
+cyclePinnedOfFolder("b") -> true
+renameFolder("a/new", "renamed") -> true
+duplicateFolder("b") -> false Failed to retrieve created duplicate node
+moveFolderToFolder("a", "b", "a/x") -> true
+recreateFolder("a/y", "b") -> true
+removeFolderFromFolder("b/y") -> true
+createFolderInFolder("", "top") -> true
+removeFolderFromFolder("top") -> true
+createFolderInFolder("", "top") -> true
+removeFolderFromFolder("top") -> true
+=== .TagNodeMeta
+--- 3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d.json
+{
+  "path": "b",
+  "name": "b",
+  "created": "<ts>",
+  "modified": "<ts>",
+  "description": "",
+  "legend": {
+    "Red": "",
+    "Orange": "",
+    "Yellow": "",
+    "Green": "",
+    "Blue": "",
+    "Purple": ""
+  },
+  "raindropLink": "",
+  "Bookmarked": true,
+  "Pinned": {
+    "pinned": true,
+    "locked": false
+  }
+}
+<end>
+--- 4f8c457a491a077d2956047f530d3367c43357820db8141af4c0493f166a6d63.json
+{
+  "path": "a/renamed",
+  "name": "renamed",
+  "created": "<ts>",
+  "modified": "<ts>",
+  "description": "",
+  "legend": {
+    "Red": "",
+    "Orange": "",
+    "Yellow": "",
+    "Green": "",
+    "Blue": "",
+    "Purple": ""
+  },
+  "raindropLink": ""
+}
+<end>
+--- 5d9e8d0039d6c5445b0e34e491f68ce23c62141c1cc8d9529785ce696651f983.json
+{
+  "path": "b/x",
+  "name": "x",
+  "created": "<ts>",
+  "modified": "<ts>",
+  "description": "",
+  "legend": {
+    "Red": "",
+    "Orange": "",
+    "Yellow": "",
+    "Green": "",
+    "Blue": "",
+    "Purple": ""
+  },
+  "raindropLink": ""
+}
+<end>
+--- 74bf6daef0c8b4f8cdba0f626389263961ee5fed9fa3af83a2afde69f2aa9f5e.json
+{
+  "path": "b_1",
+  "name": "b_1",
+  "created": "<ts>",
+  "modified": "<ts>",
+  "description": "",
+  "legend": {
+    "Red": "",
+    "Orange": "",
+    "Yellow": "",
+    "Green": "",
+    "Blue": "",
+    "Purple": ""
+  },
+  "raindropLink": ""
+}
+<end>
+--- a18bbdaf497c52e6ffd995a7ce5154ba132bc3f52f4a24731858baa1da196346.json
+{
+  "path": "top_1",
+  "name": "top_1",
+  "created": "<ts>",
+  "modified": "<ts>",
+  "description": "",
+  "legend": {
+    "Red": "",
+    "Orange": "",
+    "Yellow": "",
+    "Green": "",
+    "Blue": "",
+    "Purple": ""
+  },
+  "raindropLink": ""
+}
+<end>
+--- ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb.json
+{
+  "path": "a",
+  "name": "a",
+  "created": "<ts>",
+  "modified": "<ts>",
+  "description": "desc a",
+  "legend": {
+    "Red": "",
+    "Orange": "",
+    "Yellow": "",
+    "Green": "",
+    "Blue": "",
+    "Purple": ""
+  },
+  "raindropLink": "https://app.raindrop.io/x",
+  "SelfLegend": {
+    "legend": "Orange",
+    "locked": false
+  },
+  "Pinned": {
+    "pinned": true,
+    "locked": true
+  }
+}
+<end>
+--- cd06f2411168826a49e9114d3380b5108267f9ea25c68a77a7c62659494f097b.json
+{
+  "path": "a/y",
+  "name": "y",
+  "created": "<ts>",
+  "modified": "<ts>",
+  "description": "",
+  "legend": {
+    "Red": "",
+    "Orange": "",
+    "Yellow": "",
+    "Green": "",
+    "Blue": "",
+    "Purple": ""
+  },
+  "raindropLink": ""
+}
+<end>
+=== .trash/TagNodeMetadata
+--- 2663761f45fba901d064a86d91ef524197cbce65cd5633393a009e56e35cb874.json
+{
+  "path": "b/y",
+  "name": "y",
+  "created": "<ts>",
+  "modified": "<ts>",
+  "description": "",
+  "legend": {
+    "Red": "",
+    "Orange": "",
+    "Yellow": "",
+    "Green": "",
+    "Blue": "",
+    "Purple": ""
+  },
+  "raindropLink": ""
+}
+<end>
+--- 28720365c5e7476a011e4f43ac003ee5f16247a263b9d623aa85ed311d73bf39.json
+{
+  "path": "top",
+  "name": "top",
+  "created": "<ts>",
+  "modified": "<ts>",
+  "description": "",
+  "legend": {
+    "Red": "",
+    "Orange": "",
+    "Yellow": "",
+    "Green": "",
+    "Blue": "",
+    "Purple": ""
+  },
+  "raindropLink": ""
+}
+<end>
