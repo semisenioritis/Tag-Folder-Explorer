@@ -41,3 +41,11 @@ Whether to raise `minAppVersion` to 1.13 and adopt `getSettingDefinitions()` / `
 ## Depends on
 
 A2-03, A2-05.
+
+## Result (done)
+- **D-33 default applied:** the tab keeps display() and minAppVersion stays 1.7.2, so settings-tab/prefer-setting-definitions stays as one accepted lint finding (the API needs 1.13). Revisit when the minimum is raised for another reason.
+- The A2 substitutions and the debug setting were already in place (A2-01, A2-03, A2-04, A2-05).
+- New 
+ormalizeSettings(raw) in settings.ts: a missing or wrong-typed field gets its default, unknown fields are dropped, and the result is always a new object. loadSettings uses it. The plugin's initial settings is a copy of DEFAULT_SETTINGS, so the shared defaults can no longer be mutated.
+- Tests: src/__tests__/settings.test.ts.
+

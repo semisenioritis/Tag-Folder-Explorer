@@ -48,3 +48,8 @@ Pin third-party actions to a commit SHA, or at least a major version, per supply
 ## Depends on
 
 A6-01 (versions agree), A0-03 (`npm run build`), A7 (tests run in CI).
+
+## Status
+**Skipped (owner decision).** No workflow was written in Phase A. The findings it addresses (release manifest drift, missing attestations) stay open. The version guard from A6-01 (
+pm run check:versions) exists and can be wired into CI whenever this task is picked up.
+
