@@ -21,7 +21,7 @@ Content, from the owner:
 
 - Intent: "if certain files are pinned or have a legend in a folder, then they should not be unpinned or have their legend data changed."
 - Current behavior (to keep, tested in A7-03): entries `🏠/<tagPath>` (owned) and `🔒/ <tagPath>` (locked) in file properties; folder `SelfLegend.locked` and `Pinned.locked`; cycling and changes refuse when locked; error text "File is locked, cannot toggle: ...", "SelfLegend is locked".
-- Known gaps for the refinement: lock methods overwrite `SelfLegend` without reading the existing value (`orchestrator.ts` about L6141); move, duplicate, recreate, and remove-folder compute prefixed and locked strings and never use them (L1143 to 1144, 1549 to 1550, 1780 to 1781, 2342 to 2343, 2694 to 2695), which suggests the intent that locked items should block or carry over when moved or removed; the semantics when a file with a lock is removed from the folder; hard delete of a locked file.
+- Known gaps for the refinement: the folder legend lock and unlock methods did not work when `SelfLegend` already existed (fixed in A4-12, D-42); move, duplicate, recreate, and remove-folder compute prefixed and locked strings and never use them (L1143 to 1144, 1549 to 1550, 1780 to 1781, 2342 to 2343, 2694 to 2695), which suggests the intent that locked items should block or carry over when moved or removed; the semantics when a file with a lock is removed from the folder; hard delete of a locked file.
 - Status: owner said "keep it for now, we will refine it later".
 
 ## `docs/manual-test-checklist.md`

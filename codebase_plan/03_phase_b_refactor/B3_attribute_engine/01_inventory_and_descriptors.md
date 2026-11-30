@@ -51,7 +51,7 @@ The exact fields come from the table in step 1.
 
 For each, record: preserve with a test, or change with a decision-log entry.
 
-1. Lock methods write `SelfLegend` without reading the old value (about L6141), dropping the stored legend color. Decision needed (owner will refine locking later; preserve and record).
+1. Folder legend lock and unlock: the old code skipped the write when `SelfLegend` existed. Fixed in A4-12 (D-42), so the engine implements the fixed rules: lock and unlock flip `locked` only and keep the color. The same applies to the other behavior fixes of A4-12 to A4-16 (D-42 to D-46): the engine reproduces the fixed behavior, not the old one.
 2. `cycleLegendOfFile` has its own color search loop (3543 to 3568) instead of an index into one list; confirm they are equivalent.
 3. `updateLegendForFolder` declares an unused `colorList` and uses `newColor` as given.
 4. The error strings differ slightly between methods (for example "File already has prefixed tag path" versus "File is locked, cannot toggle"); the UI may display them. Keep them as they are.

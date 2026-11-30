@@ -23,6 +23,12 @@ A1 to A3 preserve behavior. A4 does not. Isolating these changes keeps the diff 
 | 09 | [Remove body-tag functions](09_remove_body_tag_functions.md) | Unsafe body slicing code deleted; YAML-only scope documented | Owner point 5, D-02 |
 | 10 | [Release the lock flag on every failure](10_release_lock_flag_on_every_failure.md) | A failed folder rename or file removal no longer leaves the UI locked | Bug found in A3-04 follow-up |
 | 11 | [Rename a folder to its own name](11_rename_folder_to_its_own_name.md) | Renaming a folder to its current name does nothing instead of renaming it to `name_1` | Found in A3-04 follow-up, owner to confirm |
+| 12 | [Folder legend: set, clear, lock, unlock](12_folder_legend_replace_and_lock.md) | Folder legend writes that were silently skipped now work; same-color and nothing-to-clear are refused with a message | D-42, found in A7-03 |
+| 13 | [One legend color per note](13_one_legend_color_per_note.md) | Setting a color replaces the old one; the same color is refused | D-43, found in A7-03 |
+| 14 | [Locked legend messages](14_locked_legend_messages.md) | The refusal text shows the tag path instead of `${lockedTagPath}` | D-44, found in A7-03 |
+| 15 | [Folder `modified` timestamp](15_folder_modified_timestamp.md) | `modified` is set in one place on every successful write of a folder's JSON | D-45, found in A7-03 |
+| 16 | [Status readers do not take the flag](16_status_readers_do_not_take_the_flag.md) | Legend and pin colors show on every row, not only the first | D-46, found in A7-03 |
+| 17 | [Lock and unlock state machine](17_lock_and_unlock_state_machine.md) | Every lock and unlock is a checked transition; refused calls write nothing; no unrecoverable state | D-48, found in A7-03 |
 
 ## Exit criteria
 
@@ -36,5 +42,5 @@ A7 (tests exist), A3 (promise ordering fixed).
 
 ## Not in A4
 
-- Reads stop taking the global lock, and operations queue instead of being rejected. These need the queue and are in B1-02.
+- Operations queue instead of being rejected. This needs the queue and is in B1-02. (The status readers stop taking the flag earlier, in A4-16.)
 - Storage via adapter is A5.

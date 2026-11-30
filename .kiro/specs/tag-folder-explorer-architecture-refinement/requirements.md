@@ -8,6 +8,8 @@ This feature delivers the plan in `codebase_plan/`. Phase A fixes review warning
 
 Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-30 to D-34, D-37, D-40 and D-41) have a stated default behavior below. D-38 and D-39 are decided and are reflected in the requirements below.
 
+D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tasks A4-12 to A4-17) and are reflected in the requirements below.
+
 ## Glossary
 
 - **Plugin**: The Tag Folder Explorer Obsidian plugin.
@@ -153,6 +155,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 9. WHEN A7 is complete, THE Manual_Checklist SHALL have been executed once in a test vault and the result recorded.
 10. THE A7 tests SHALL run before the A4 and A5 tasks begin.
 11. WHILE decision D-41 is open, THE Plugin SHALL keep the current behavior for tag segments that `addChildNode` rewrites, and the characterization tests (`treeBuild.test.ts`, `syncDiff.test.ts`) SHALL record it as current behavior.
+12. THE A7-03 attribute table SHALL record the legend, pinned and lock findings (including the folder legend writes that are skipped and the second legend color on one note) as current behavior, and the tasks A4-12 to A4-17 SHALL be the only changes that flip those scenarios, each flip made deliberately.
 
 ### Requirement 6: Behavior-affecting fixes (A4)
 
@@ -184,6 +187,29 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 22. WHEN `moveFolderToFolder` calls `renameFolder` with a generated name, THE Plugin SHALL keep the current behavior.
 23. WHEN task A4-11 starts, THE owner SHALL confirm the behavior change of criterion 20, and the defaults SHALL be that a case-only name change stays a new name and that an unchanged name closes the dialog without a notice.
 24. THE owner decision on D-41 SHALL be requested before the A4 tasks that change the read and sync paths start, and IF the owner decides on a fix, THEN the fix SHALL use one shared helper for the segment lookup and SHALL update the pinned tests deliberately.
+25. WHEN a folder legend color is set and the folder already has a color, THE Orchestrator SHALL replace the stored color with the new color (A4-12, D-42).
+26. IF the folder `SelfLegend` is locked, THEN THE Orchestrator SHALL refuse a set, a clear and a cycle of the folder legend with the message "SelfLegend is locked" and SHALL write nothing.
+27. IF the color to set equals the stored folder legend color, THEN THE Orchestrator SHALL refuse the call with the message "This folder's legend is already <color>" and SHALL write nothing.
+28. IF a folder legend clear is requested and the folder has no legend color, THEN THE Orchestrator SHALL refuse the call with the message "This folder has no legend color to remove" and SHALL write nothing.
+29. WHEN a folder legend lock is requested and `SelfLegend.locked` is false or missing, THE Orchestrator SHALL set `locked` to true and keep the stored color, and IF `locked` is already true, THEN THE Orchestrator SHALL refuse the call with the message "SelfLegend is already locked".
+30. WHEN a folder legend unlock is requested and `SelfLegend.locked` is true, THE Orchestrator SHALL set `locked` to false and keep the stored color, and IF `locked` is not true, THEN THE Orchestrator SHALL refuse the call with the message "SelfLegend is already unlocked".
+31. WHEN `removeFolderFromFolder`, `moveFolderToFolder`, `duplicateFolder` or `recreateFolder` calls a folder legend operation that is refused, THE Orchestrator SHALL continue the parent operation and SHALL NOT abort because of the refusal message, and a test SHALL cover each of the four callers (A4-12).
+32. WHEN a legend color is set on a note for a tag path, THE Orchestrator SHALL remove the entry for that tag path from every other color list of the note and add it to the new color list in one `processFrontMatter` call, so that the note holds at most one color per tag path (A4-13, D-43).
+33. IF the color to set is already the color of the note for that tag path, THEN THE Orchestrator SHALL refuse the call with the message "This note's legend is already <color>" and SHALL write nothing.
+34. THE Plugin SHALL NOT rewrite a note that already holds two colors for one tag path at startup or load time, and WHEN the next set or cycle of the legend runs on that tag path, THE Orchestrator SHALL leave exactly one color.
+35. IF a legend cycle or update of a note is refused because the tag path is locked, THEN THE Orchestrator SHALL return the message `File has locked tag path: 🔒/ <tagPath>` with the actual tag path, and the Plugin source SHALL contain no `${...}` placeholder inside a plain (non-template) string (A4-14, D-44).
+36. WHEN a successful write changes the JSON of a tag folder, THE FolderMetaStore write layer SHALL set `modified` to the current time in the same write, and THE callers SHALL NOT set `modified` themselves (A4-15, D-45).
+37. IF a write to the JSON of a tag folder is refused or would store the values already stored, THEN THE write layer SHALL NOT write and SHALL NOT change `modified`, and THE write layer SHALL NOT change `created` on any write.
+38. THE status readers for legend, pinned and bookmark of notes and folders SHALL NOT take, set or read the shared flag and SHALL NOT return the busy text, so that reading the statuses of 50 notes at once returns 50 real values, including while a write runs (A4-16, D-46).
+39. WHEN a lock or unlock is requested for a note legend, note pinned entry, folder legend or folder pinned state, THE Orchestrator SHALL check the current state and apply the transition in one step, following the state tables in `A4_behavior_affecting_fixes/17_lock_and_unlock_state_machine.md` (A4-17, D-48).
+40. IF a lock or unlock request does not fit the current state, THEN THE Orchestrator SHALL refuse it with a message and leave the stored data byte-identical, with `modified` unchanged.
+41. THE Orchestrator SHALL keep at most one entry per tag path across all legend colors of a note, and SHALL NOT hold an owned entry and a locked entry for one tag path at the same time.
+42. WHEN a lock is followed by an unlock on the same note or folder, THE Orchestrator SHALL return the note or folder to its previous state, including the legend color.
+43. WHEN a lock or unlock changes a note, THE Orchestrator SHALL read the current list and write the new list inside one `processFrontMatter` callback.
+44. THE Plugin SHALL keep these accepted quirks as current behavior (D-47): a bookmark remove on an unbookmarked folder returns "already false" and leaves `false` stored, and empty lists left in a note's YAML after the last entry is removed stay in place.
+45. THE tests for A4-12 to A4-17 SHALL be written and failing on the current code before each fix, and `lockStateMachine.test.ts` SHALL cover every cell of the state tables and one seeded randomized sequence that checks the invariants.
+46. THE task A4-15 SHALL be done before or together with A4-12 and A4-17, and the tasks A4-12, A4-13 and A4-17 SHALL be done together, because they change the same methods.
+47. THE Plugin SHALL NOT build the lock user interface in this feature, and SHALL keep the D-17 lock code, including variables that look unused, without deleting or renaming it.
 
 ### Requirement 7: Folder metadata storage through the vault adapter (A5)
 
@@ -220,7 +246,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 7. THE Release_Workflow SHALL build `main.js`, `manifest.json` and `styles.css` from a tag that equals the `manifest.json` version without a leading `v`.
 8. THE Release_Workflow SHALL attach GitHub artifact attestations for `main.js` and `styles.css`.
 9. WHILE decision D-33 is open, THE Plugin settings tab SHALL keep the `display()` method.
-10. THE Plugin SHALL provide `docs/rollback-design.md`, `docs/lock-design.md` and the Manual_Checklist, where `docs/lock-design.md` already exists from task A2-01 and task A6-06 reviews and extends it.
+10. THE Plugin SHALL provide `docs/rollback-design.md`, `docs/lock-design.md` and the Manual_Checklist, where `docs/lock-design.md` already exists from task A2-01 and task A6-06 reviews and extends it, records the lock state tables of A4-17, and records that the "overwrites SelfLegend" gap (D-35) was corrected by A4-12 (D-42).
 11. WHEN the Release_Workflow completes, THE release assets SHALL equal the output of `npm run build`.
 12. THE Plugin SHALL provide sensible defaults and validation for every setting.
 
@@ -252,7 +278,7 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 6. WHEN a top-level operation starts, THE Orchestrator SHALL open an OperationContext with a new `batchId`.
 7. WHEN an operation calls another operation, THE nested operation SHALL inherit the `batchId` of its parent context.
 8. THE Orchestrator SHALL send each completed operation to the Journal, grouped by `batchId`.
-9. THE reads served by TreeQueries SHALL run without taking the OperationLock.
+9. THE reads served by TreeQueries SHALL run without taking the OperationLock, and WHEN task B1-02 removes the flag, THE Plugin SHALL also remove the `owner` parameter that the status readers still carry after A4-16.
 10. THE backend SHALL NOT import `svelte/store` or the Plugin class (D-11).
 11. THE UI layer SHALL mirror the OperationLock busy state into a Svelte readable through a `lockStatus` adapter.
 12. THE Orchestrator SHALL convert thrown errors to a failed `Result`.
@@ -292,13 +318,14 @@ Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in 
 #### Acceptance Criteria
 
 1. THE Attribute_Engine SHALL support the kinds legend, pinned and bookmark, the targets file and folder, and the operations add, remove, cycle, lock and unlock, driven by descriptors.
-2. THE Attribute_Engine SHALL pass the A7 table-driven tests without changes to the table.
+2. THE Attribute_Engine SHALL pass the A7 table-driven tests as the table stands after the tasks A4-12 to A4-17, with no further change to the table.
 3. WHILE a 🔒 entry exists for a legend or pinned attribute, THE Attribute_Engine SHALL block cycling of that attribute (D-27).
-4. THE Attribute_Engine SHALL overwrite `SelfLegend` on lock and unlock without reading the old value, as today, SHALL preserve the unused `metadata` read in the lock methods (D-17), and SHALL document this quirk in `docs/lock-design.md` (D-35).
+4. THE Attribute_Engine SHALL implement the fixed lock rules, where lock and unlock change `locked` only and keep the color (D-42, D-48), SHALL preserve the unused `metadata` variables in the lock methods until the lock refinement (D-17), and SHALL document the lock state tables in `docs/lock-design.md`.
 5. THE Attribute_Engine SHALL construct the 🏠 and 🔒 strings in one place.
 6. THE Plugin SHALL delete the old legend, pinned and bookmark methods from `orchestrator.ts`.
 7. THE Attribute_Engine and descriptors SHALL total at most about 600 lines, in files of at most about 300 lines each.
 8. WHEN an attribute operation succeeds, THE Attribute_Engine SHALL write the physical edit before the virtual Tree edit.
+9. THE Attribute_Engine SHALL reproduce the behavior fixed by A4-12 to A4-16 (folder legend rules, one color per note, locked-legend message, `modified` rule and readers without the flag), and the folder JSON that THE Attribute_Engine writes SHALL equal the JSON that the Orchestrator writes after A4-12 to A4-16 for the same calls.
 
 ### Requirement 14: Structural operations (B4)
 

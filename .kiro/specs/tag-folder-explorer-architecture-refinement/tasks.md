@@ -12,7 +12,8 @@ Rules for every task (Requirement 19.10 to 19.12):
 - Each sub-phase overview in `codebase_plan/` records the lint finding count before and after.
 - Open decisions keep their default behavior: D-30 (keep the pull-tags command), D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides), D-41 (keep the current behavior for tag segments with a space, which `addChildNode` rewrites but callers look up by the typed name; record it as a test in A7-01 and A7-02; do not fix without the owner's go-ahead).
 - D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
-- D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Keep it unchanged and do not delete, rename, annotate or refactor it. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
+- D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Do not delete, rename, annotate or refactor the unused variables and the unenforced lock checks. The lock code is fixed, not deleted: A4-12 and A4-17 change what it does (tasks 7.17 and 7.22). The lock user interface is still not built. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
+- D-42 to D-48 are decided (D-35 is superseded by D-42): the folder legend set, clear, lock and unlock really write (A4-12); a note holds one legend color per tag path (A4-13); the locked-legend message names the tag path (A4-14); `modified` is set in one place, the write layer (A4-15); the status readers do not take the flag (A4-16); lock and unlock are checked state transitions (A4-17, D-48). The D-47 quirks stay as current behavior and have no task: a bookmark remove on an unbookmarked folder returns "already false", and empty lists stay in a note's YAML. The A7-03 table changes only through A4-12 to A4-17 (Req 5.12).
 
 ## Tasks
 
@@ -175,9 +176,11 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 5.2, 5.8, 5.11_
 
   - [ ] 6.3 Write table-driven attribute logic tests (A7-03)
-    - Cover legend cycle order, pinned and bookmark toggles, and the 🔒 block on cycling
-    - Do not change the table later (Req 13.2)
-    - _Requirements: 5.3_
+    - Cover legend cycle order, pinned and bookmark toggles, and the 🔒 block on cycling, for files and folders
+    - Files: `attributeScenarios.ts` (the table), `attributeProtocol.test.ts` and the helpers in `attributeHarness.ts`
+    - Record the findings as current behavior: the add-only write is skipped once `SelfLegend` exists (folder legend set, clear, lock and unlock do nothing), two colors can sit on one note and tag path, the locked-legend message shows the literal `${lockedTagPath}`, the first value on a folder leaves `modified` untouched, the status readers take the flag, and the folder pinned lock writes on its refused path
+    - The table changes only through A4-12 to A4-17, each flip made deliberately (Req 5.12, 13.2)
+    - _Requirements: 5.3, 5.12_
 
   - [ ] 6.4 Write path, hash and parsing tests with golden files (A7-04)
     - Cover `hashTagPath`, `checkIfTagIsValid`, `checkFileName`, `checkFolderName`, tag normalization and `getTags`; the name tests already exist in `nameValidation.test.ts`
@@ -277,11 +280,63 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Add a Manual_Checklist item
     - _Requirements: 6.20, 6.21, 6.22, 6.23_
 
-  - [ ]* 7.17 Write property tests for rename and lock release
+  - Ordering and rules for 7.17 to 7.22 (A4-12 to A4-17, D-42 to D-48): all depend on 6.3 (A7-03). Do 7.20 before or together with 7.17 and 7.22, so those tests can assert `modified`. Do 7.17, 7.18 and 7.22 in one sitting, because they change the same methods. D-17 still applies: change what the lock code does, and do not delete or rename the unused variables. The D-47 quirks stay as current behavior and have no task. The lock UI is not built.
+  - _Requirements: 6.45, 6.46, 6.47_
+
+  - [ ] 7.17 Folder legend: set, clear, lock and unlock really write (A4-12, D-42)
+    - Tests first, run on the current code and watch them fail: in `attributeScenarios.ts` replace the "current behavior" folder legend scenarios with the new rules (set replaces, same color refused, clear works, lock then unlock keeps the color, lock refused while locked, unlock refused while unlocked)
+    - Read `SelfLegend` first and write with `metadataReplaceExistingProperty` (or `metadataAddNewProperty` only when the key is missing); keep the lock protocol as it is
+    - Exact messages: "This folder's legend is already <color>", "This folder has no legend color to remove", "SelfLegend is locked", "SelfLegend is already locked", "SelfLegend is already unlocked"; a refused call writes nothing
+    - Callers: `removeFolderFromFolder`, `moveFolderToFolder`, `duplicateFolder` and `recreateFolder` continue when a legend call is refused; one test per caller; do not change what they decide (D-17)
+    - Add a Manual_Checklist item: set a color on a folder that has one, set the same color, clear, lock, unlock
+    - _Requirements: 6.25, 6.26, 6.27, 6.28, 6.29, 6.30, 6.31, 6.45_
+
+  - [ ] 7.18 One legend color per note and tag path (A4-13, D-43)
+    - Tests first: "two colors" becomes "adding a second color replaces the first"; add "same color is refused" and a note that already holds two colors (the next add or cycle leaves exactly one; no rewrite at load time)
+    - In `addLegendToFile` read every `🏷-Legend-<color>` list once, drop the tag path from the other lists and write all changed lists in one `processFrontMatter` call
+    - The same color returns "This note's legend is already <color>" before any write; a locked entry still refuses the set
+    - Add one test each for `moveFileToFolder`, `copyFileToFolder` and `duplicateFolder`, which add for a new tag path
+    - _Requirements: 6.32, 6.33, 6.34, 6.43, 6.45_
+
+  - [ ] 7.19 Locked legend messages name the tag path (A4-14, D-44)
+    - Tests first: the two scenario expectations become `File has locked tag path: 🔒/ work`
+    - Change the two strings in `cycleLegendOfFile` and `updateLegendOfFile` to template literals; grep `orchestrator.ts` for other placeholders inside plain strings, fix real ones and report the count
+    - _Requirements: 6.35, 6.45_
+
+  - [ ] 7.20 Refresh a folder's `modified` timestamp on every write (A4-15, D-45)
+    - Tests first: the 14 call types in the timestamp table assert "refreshed after a successful write, not after a refused or unchanged one"; the first-value rows fail on the current code
+    - Add the rule to the `metadata*` write functions of `fileEditor.ts` (`metadataAddNewProperty`, `metadataReplaceExistingProperty`, `metadataAppendToProperty`, `metadataRemoveSpecificProperty`, `metadataRenameFile`), then delete the per-caller `modified` lines (about 20); `created` is never touched; `createNewMeta` writes both with one instant
+    - Keep one caller-level test per write path (description, Raindrop link, rename, create file, move, duplicate, recreate)
+    - Replace the timestamp table in `attributeProtocol.test.ts` with the new expectations
+    - Behavior change: the "Last Mod Time" column moves forward when attributes change; add a Manual_Checklist item
+    - _Requirements: 6.36, 6.37, 6.45, 6.46_
+
+  - [ ] 7.21 Status readers do not take the flag (A4-16, D-46)
+    - Tests first: flip the parallel-read test in `attributeProtocol.test.ts` (50 notes return 50 real answers) and add a read-while-busy test for notes and folders
+    - Default `owner` to `false` for the four legend and pinned readers and remove the flag handling (`setInconsistencyFlag`, busy status) from all six readers; keep the `owner` parameter until B1-02; confirm no controller or `modelInterface` wrapper passes `true`
+    - Replace the three busy-flag assertions for readers with "reads ignore the flag"
+    - _Requirements: 6.38, 6.45_
+
+  - [ ] 7.22 Lock and unlock as safe state transitions (A4-17, D-48)
+    - Tests first: add `lockStateMachine.test.ts` with every state and operation of the four tables in the design (note legend, note pinned, folder legend, folder pinned): new state, outcome, error text, and byte-identical data with `modified` untouched after a refused call
+    - Add the concurrency test for notes (a `lock` and a second change started without an await between them; neither overwrites the other's list) and one randomized sequence test with a fixed seed that checks the invariants
+    - Implement inside the current methods, with no new files: one `processFrontMatter` callback for notes, one read-check-write for folders; fix the refused-path write of `addPinnedLockToFolder`, the pin created by `removePinnedLockFromFolder`, and the two entries left by `addLegendLockToFile`
+    - Lock then unlock returns the note or folder to its previous state, color included; flip the "current behavior" lock scenarios in A7-03; keep the unused `metadata` variables of the lock methods (D-17)
+    - _Requirements: 6.39, 6.40, 6.41, 6.42, 6.43, 6.45, 6.46, 6.47_
+
+  - [ ]* 7.23 Write property tests for rename and lock release
     - **Property 22: Renaming a folder to its own name changes nothing**
     - **Validates: Requirements 6.20**
     - **Property 23: A failed operation does not block the next one**
     - **Validates: Requirements 6.18, 6.19, 10.2**
+
+  - [ ]* 7.24 Write property test for the lock state machine
+    - **Property 24: Lock state machine invariants**
+    - **Validates: Requirements 6.39, 6.40, 6.41, 6.42, 6.43, 13.4**
+
+  - [ ]* 7.25 Write property test for one legend color per note and tag path
+    - **Property 25: One legend color per note and tag path**
+    - **Validates: Requirements 6.32, 6.33, 6.34**
 
 - [ ] 8. A5: Storage via the vault adapter
   - [ ] 8.1 Implement `FolderMetaStore` (A5-01)
@@ -336,6 +391,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 9.6 Write the design docs (A6-06)
     - Write `docs/rollback-design.md`; `docs/lock-design.md` already exists (A2-01), so review and extend it
+    - The `docs/lock-design.md` review records the A4-17 state tables and notes that the D-35 description ("overwrites `SelfLegend`") was corrected by A4-12 (D-42)
     - Link the Manual_Checklist
     - _Requirements: 8.10_
 
@@ -351,8 +407,9 @@ Rules for every task (Requirement 19.10 to 19.12):
   - [ ] 11.2 Implement `OperationLock` (B1-02)
     - Serial queue, release in `finally`, busy-state subscription, `whenIdle()`; nested calls run inside the parent turn
     - Replace the inconsistency flag and `owner` parameter
+    - Remove the `owner` parameter that the status readers still carry (they stopped taking the flag in A4-16)
     - Also remove `BUSY_ERROR` and the busy branch of `reportFailure`
-    - _Requirements: 10.1, 10.2, 10.3, 10.5, 20.1, 4.35_
+    - _Requirements: 10.1, 10.2, 10.3, 10.5, 10.9, 20.1, 4.35_
 
   - [ ] 11.3 Implement `OperationContext`, `Journal` and `Orchestrator.run` (B1-03)
     - New `batchId` per top-level operation; nested calls inherit it; convert thrown errors to a failed `Result`
@@ -423,7 +480,8 @@ Rules for every task (Requirement 19.10 to 19.12):
 - [ ] 13. B3: Generic attribute engine
   - [ ] 13.1 Inventory the methods and write descriptors (B3-01)
     - `operations/attributeDescriptors.ts` for legend, pinned and bookmark
-    - _Requirements: 13.1_
+    - The descriptors carry the four lock state tables as data (`transitions`: note legend, note pinned, folder legend, folder pinned); the behavior fixed in A4-12 to A4-16 is the baseline
+    - _Requirements: 13.1, 13.2, 13.9_
 
   - [ ] 13.2 Implement the engine (B3-02)
     - `attributeService.ts`: add, remove, cycle, lock, unlock, read; build 🏠 and 🔒 strings in one place; physical edit before virtual edit
@@ -431,19 +489,23 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 13.3 Implement file attributes (B3-03)
     - `attributeFile.ts`
-    - _Requirements: 13.1, 13.7, 13.8_
+    - Keep one legend color per tag path (D-43) and do the check and the write in a single `processFrontMatter` callback (D-48)
+    - _Requirements: 13.1, 13.4, 13.7, 13.8, 13.9_
 
   - [ ] 13.4 Implement folder attributes (B3-04)
-    - `attributeFolder.ts`; overwrite `SelfLegend` on lock and unlock as today and document it in `docs/lock-design.md`
-    - Preserve the unused `metadata` read in the lock methods (D-17)
-    - _Requirements: 13.1, 13.4, 13.7_
+    - `attributeFolder.ts`; implement the fixed rules: lock and unlock flip `locked` only and keep the color (D-42, D-48), with the check and the write as one read-check-write on the store cache
+    - Keep the unused `metadata` variables in the lock methods (D-17)
+    - Document the lock state tables in `docs/lock-design.md`
+    - The folder JSON written equals the JSON the Orchestrator writes after A4-12 to A4-16 for the same calls
+    - _Requirements: 13.1, 13.4, 13.7, 13.9_
 
   - [ ] 13.5 Migrate callers and delete old methods (B3-05)
-    - The A7-03 table passes unchanged; engine files total at most about 600 lines
-    - _Requirements: 13.2, 13.6, 13.7_
+    - The A7-03 table passes as updated by A4-12 to A4-17, with no further change; engine files total at most about 600 lines
+    - _Requirements: 13.2, 13.6, 13.7, 13.9_
 
   - [ ]* 13.6 Write property test for locked attributes
     - **Property 18: A locked attribute never changes under cycle**
+    - Holds together with Property 24 (task 7.24), which covers every other operation on a locked entry
     - **Validates: Requirements 13.3**
 
 - [ ] 14. B4: Structural operations
@@ -625,53 +687,59 @@ Rules for every task (Requirement 19.10 to 19.12):
     { "id": 32, "tasks": ["7.10", "7.11", "7.12", "7.13", "7.14"] },
     { "id": 33, "tasks": ["7.15"] },
     { "id": 34, "tasks": ["7.16"] },
-    { "id": 35, "tasks": ["7.17"] },
-    { "id": 36, "tasks": ["8.1"] },
-    { "id": 37, "tasks": ["8.2"] },
-    { "id": 38, "tasks": ["8.3"] },
-    { "id": 39, "tasks": ["8.4"] },
-    { "id": 40, "tasks": ["8.5"] },
-    { "id": 41, "tasks": ["8.6", "8.7"] },
-    { "id": 42, "tasks": ["9.1"] },
-    { "id": 43, "tasks": ["9.2", "9.4", "9.5", "9.6"] },
-    { "id": 44, "tasks": ["9.3"] },
-    { "id": 45, "tasks": ["11.2", "11.3"] },
-    { "id": 46, "tasks": ["11.1", "11.6", "11.7", "11.8"] },
-    { "id": 47, "tasks": ["11.4"] },
-    { "id": 48, "tasks": ["11.5", "11.9", "11.10", "11.11"] },
-    { "id": 49, "tasks": ["12.1", "12.3"] },
-    { "id": 50, "tasks": ["12.2"] },
-    { "id": 51, "tasks": ["12.4", "12.5", "12.6", "12.7"] },
-    { "id": 52, "tasks": ["13.1"] },
-    { "id": 53, "tasks": ["13.2"] },
-    { "id": 54, "tasks": ["13.3", "13.4"] },
-    { "id": 55, "tasks": ["13.5"] },
-    { "id": 56, "tasks": ["13.6"] },
-    { "id": 57, "tasks": ["14.1"] },
-    { "id": 58, "tasks": ["14.2"] },
-    { "id": 59, "tasks": ["14.3"] },
-    { "id": 60, "tasks": ["14.4"] },
-    { "id": 61, "tasks": ["14.5", "14.6"] },
-    { "id": 62, "tasks": ["14.7"] },
-    { "id": 63, "tasks": ["14.8"] },
-    { "id": 64, "tasks": ["15.1"] },
-    { "id": 65, "tasks": ["15.2"] },
-    { "id": 66, "tasks": ["15.3"] },
-    { "id": 67, "tasks": ["16.1", "16.2"] },
-    { "id": 68, "tasks": ["16.3"] },
-    { "id": 69, "tasks": ["16.4"] },
-    { "id": 70, "tasks": ["16.5"] },
-    { "id": 71, "tasks": ["16.6"] },
-    { "id": 72, "tasks": ["17.1", "17.7"] },
-    { "id": 73, "tasks": ["17.2", "17.8"] },
-    { "id": 74, "tasks": ["17.3"] },
-    { "id": 75, "tasks": ["17.4"] },
-    { "id": 76, "tasks": ["17.5"] },
-    { "id": 77, "tasks": ["17.6"] },
-    { "id": 78, "tasks": ["18.1"] },
-    { "id": 79, "tasks": ["18.2"] },
-    { "id": 80, "tasks": ["18.3"] },
-    { "id": 81, "tasks": ["18.4"] }
+    { "id": 35, "tasks": ["7.20"] },
+    { "id": 36, "tasks": ["7.17"] },
+    { "id": 37, "tasks": ["7.18"] },
+    { "id": 38, "tasks": ["7.19"] },
+    { "id": 39, "tasks": ["7.21"] },
+    { "id": 40, "tasks": ["7.22"] },
+    { "id": 41, "tasks": ["7.23", "7.24", "7.25"] },
+    { "id": 42, "tasks": ["8.1"] },
+    { "id": 43, "tasks": ["8.2"] },
+    { "id": 44, "tasks": ["8.3"] },
+    { "id": 45, "tasks": ["8.4"] },
+    { "id": 46, "tasks": ["8.5"] },
+    { "id": 47, "tasks": ["8.6", "8.7"] },
+    { "id": 48, "tasks": ["9.1"] },
+    { "id": 49, "tasks": ["9.2", "9.4", "9.5", "9.6"] },
+    { "id": 50, "tasks": ["9.3"] },
+    { "id": 51, "tasks": ["11.2", "11.3"] },
+    { "id": 52, "tasks": ["11.1", "11.6", "11.7", "11.8"] },
+    { "id": 53, "tasks": ["11.4"] },
+    { "id": 54, "tasks": ["11.5", "11.9", "11.10", "11.11"] },
+    { "id": 55, "tasks": ["12.1", "12.3"] },
+    { "id": 56, "tasks": ["12.2"] },
+    { "id": 57, "tasks": ["12.4", "12.5", "12.6", "12.7"] },
+    { "id": 58, "tasks": ["13.1"] },
+    { "id": 59, "tasks": ["13.2"] },
+    { "id": 60, "tasks": ["13.3", "13.4"] },
+    { "id": 61, "tasks": ["13.5"] },
+    { "id": 62, "tasks": ["13.6"] },
+    { "id": 63, "tasks": ["14.1"] },
+    { "id": 64, "tasks": ["14.2"] },
+    { "id": 65, "tasks": ["14.3"] },
+    { "id": 66, "tasks": ["14.4"] },
+    { "id": 67, "tasks": ["14.5", "14.6"] },
+    { "id": 68, "tasks": ["14.7"] },
+    { "id": 69, "tasks": ["14.8"] },
+    { "id": 70, "tasks": ["15.1"] },
+    { "id": 71, "tasks": ["15.2"] },
+    { "id": 72, "tasks": ["15.3"] },
+    { "id": 73, "tasks": ["16.1", "16.2"] },
+    { "id": 74, "tasks": ["16.3"] },
+    { "id": 75, "tasks": ["16.4"] },
+    { "id": 76, "tasks": ["16.5"] },
+    { "id": 77, "tasks": ["16.6"] },
+    { "id": 78, "tasks": ["17.1", "17.7"] },
+    { "id": 79, "tasks": ["17.2", "17.8"] },
+    { "id": 80, "tasks": ["17.3"] },
+    { "id": 81, "tasks": ["17.4"] },
+    { "id": 82, "tasks": ["17.5"] },
+    { "id": 83, "tasks": ["17.6"] },
+    { "id": 84, "tasks": ["18.1"] },
+    { "id": 85, "tasks": ["18.2"] },
+    { "id": 86, "tasks": ["18.3"] },
+    { "id": 87, "tasks": ["18.4"] }
   ]
 }
 ```

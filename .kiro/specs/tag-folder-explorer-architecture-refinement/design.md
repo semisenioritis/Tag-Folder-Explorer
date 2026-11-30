@@ -31,6 +31,7 @@ Today a 7305-line `Orchestrator`, a 966-line `ControllerInterface`, a 1706-line 
 | Interfaces only where two implementations or a test double exist | Removes the 805-line mirror `interfaces.ts` | Req 16.6 |
 | Desktop only stays | Owner's storage design | D-05 |
 | Names are checked, never cleaned | An unsafe name cannot leave a rename or create half done; the user sees which characters are refused | D-38, D-39 |
+| Lock and unlock are checked state transitions; one legend color per note and tag path; `modified` set in the write layer; readers never take the flag | A refused call writes nothing, unlock restores the previous state, parallel row reads return real values. The lock UI stays unbuilt (D-17) | D-42 to D-48 |
 
 ### Research summary
 
@@ -115,8 +116,8 @@ Phase A keeps the current structure. Each sub-phase records the lint count befor
 | A1 | Create `src/types/` (`frontmatter.ts`, `folderMetadata.ts`, `result.ts`, `clipboard.ts`, `nav.ts`, `obsidianShims.ts`, view models). Type `processFrontMatter` callbacks, parse JSON through `parseFolderMetadata(unknown): FolderMetadata`, return `Result<T>` everywhere. Prefer guards and `unknown` narrowing to `as` |
 | A2 | Mechanical edits: unused imports and variables (D-17 lock-related code stays unchanged as documented lint exceptions), escapes, `activeDocument`, `activeWindow`, `createEl`, `app.vault.configDir`, sentence-case labels with unchanged IDs, delete rollback and test handlers, one copy of hash and path helpers (the file-name sanitisers were removed later in A3, see D-38 and D-39), `logger` utility, `import type` |
 | A3 | Await or handle every promise; synchronizer completes tree update before broadcast (executed in A3-01; the rename-into-excluded-folder miss is recorded as D-37 and left unchanged); await unmount before mount (executed in A3-02: render queue, `closed` flag on close, `getState` falls back to the restored navigation state while no component exists); commands and `activateTagExplorerView` handle errors with a Notice, and `initializeTreeSafely()` guards both startup paths (executed in A3-03, user notices in A3-05); modals take async callbacks; `Notice` on failure; modal stay-open or close policy from task A3-05. Executed in A3-04: modals are async-aware through a shared `confirmThenClose`. The confirm button is disabled while the handler runs. The modal closes after success. On failure it stays open, re-enables the button and shows `Notice("Action failed: <reason>")`. The 12 `onConfirm` callbacks go through `requireSuccess`, which throws the operation's error text when the `Result` failed. The `trigger*Modal` functions no longer invalidate the cache or broadcast when the dialog opens. Name-check follow-ups (D-38, D-39): `utils/nameValidation.ts` provides `checkFileName`, `checkFolderName` and `InvalidNameError`. Names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and the notice lists the disallowed characters. Folder names trim, turn each whitespace run into one `_` and accept only `A-Z a-z 0-9 _ -`. The create flows check the name before the lock flag is taken. A blank name means `Untitled`. D-40 (non-ASCII folder names) is open and keeps ASCII only. Executed in A3-05: `utils/notify.ts` provides `notifyInfo`, `notifyError`, `reportFailure` and `reportResult`, and is the only module that creates a `Notice`. `utils/messages.ts` holds the `MESSAGES` object. `UserMessageError` in `types/result.ts` marks errors shown as written (`InvalidNameError` is one). The constant `BUSY_ERROR` replaces the 47 `"Inconsistency flag is true"` strings (same text). Operations show no notices, because reads such as `readLegendStatusOfFile` run once per row. Notices are applied in `main.ts`, the modal confirm handlers, `MainView`, `TagExplorer` and `MetadataView`. Copy, cut and paste wait for A4-05, and `revealFileInNavigation` waits for B4-06. B1-02 removes `BUSY_ERROR` and the busy branch of `reportFailure`. B5-02 replaces the `reportResult` calls with `UiApi` calls |
-| A7 | Vitest suites for tree build, sync, table-driven attribute logic, helpers, golden files in `src/__tests__/golden/`, `FolderMetadata` round-trip, and `docs/manual-test-checklist.md` executed once. `treeBuild.test.ts` and `syncDiff.test.ts` record the D-41 space-in-tag-segment behavior as current behavior (`my tag` becomes `my_tag` in `addChildNode`, but lookup uses the typed name) |
-| A4 | `trashFile`; `noteEditor` read via `vault.read` plus `parseYaml`; cache-first initial build; readiness gate on metadata cache; per-note burst coalescing; payload guard; window-scoped listeners; focus existing leaf; trimmed exclusion lines; settings recompute; delete body-tag functions; D-30 and D-34 defaults; A4-10 releases the lock flag on every error return (tests first, found misses in `renameFolder` and `removeFileFromFolder`; B1-02 replaces the flag and reuses the tests); A4-11 makes renaming a folder to its own current name a no-op that returns the current path, edits no note, renames no metadata file and does not broadcast (owner confirms the change when the task starts; defaults: a case-only change stays a new name, an unchanged name closes the dialog without a notice). The owner decision on D-41 is requested before the read and sync changes start. Default: keep the current behavior. A fix would use one shared segment-lookup helper (Req 5.8, 5.11, 6.24) |
+| A7 | Vitest suites for tree build, sync, table-driven attribute logic, helpers, golden files in `src/__tests__/golden/`, `FolderMetadata` round-trip, and `docs/manual-test-checklist.md` executed once. `treeBuild.test.ts` and `syncDiff.test.ts` record the D-41 space-in-tag-segment behavior as current behavior (`my tag` becomes `my_tag` in `addChildNode`, but lookup uses the typed name). The attribute table (A7-03) records the legend, pinned and lock findings as current behavior (folder legend writes that are skipped once `SelfLegend` exists, the refused folder pin lock that still writes, an unlock that pins, a second legend color on one note), and A4-12 to A4-17 flip those scenarios deliberately, one task at a time (Req 5.12) |
+| A4 | `trashFile`; `noteEditor` read via `vault.read` plus `parseYaml`; cache-first initial build; readiness gate on metadata cache; per-note burst coalescing; payload guard; window-scoped listeners; focus existing leaf; trimmed exclusion lines; settings recompute; delete body-tag functions; D-30 and D-34 defaults; A4-10 releases the lock flag on every error return (tests first, found misses in `renameFolder` and `removeFileFromFolder`; B1-02 replaces the flag and reuses the tests); A4-11 makes renaming a folder to its own current name a no-op that returns the current path, edits no note, renames no metadata file and does not broadcast (owner confirms the change when the task starts; defaults: a case-only change stays a new name, an unchanged name closes the dialog without a notice). The owner decision on D-41 is requested before the read and sync changes start. Default: keep the current behavior. A fix would use one shared segment-lookup helper (Req 5.8, 5.11, 6.24). A4-12 to A4-17 fix the legend, pinned and lock logic (Req 6.25 to 6.47), tests first, each failing on the current code. A4-12 (D-42): folder legend set replaces an existing color, clear, lock and unlock really write, and the refusals are "This folder's legend is already <color>", "This folder has no legend color to remove", "SelfLegend is already locked", "SelfLegend is already unlocked" and "SelfLegend is locked"; the four folder callers (remove, move, duplicate, recreate) continue when a legend call is refused. A4-13 (D-43): one legend color per note and tag path, set removes the entry from the other color lists in the same `processFrontMatter` call, the same color is refused with "This note's legend is already <color>". A4-14 (D-44): the locked-legend refusal names the tag path, `File has locked tag path: 🔒/ <tagPath>`. A4-15 (D-45): `modified` is set in the lowest write layer on every successful change of a folder JSON, never on a refused or unchanged write, and `created` is untouched. A4-16 (D-46): the legend and pinned status readers never take, set or read the flag. A4-17 (D-48): lock and unlock are checked state transitions (see "Lock and unlock state tables"). A4-15 goes before or with A4-12 and A4-17, and A4-12, A4-13 and A4-17 go together. D-47 quirks stay (bookmark remove on an unbookmarked folder returns "already false", empty lists stay in the YAML). The lock UI is not built, and D-17 still applies: the lock-related code stays and is fixed, not removed or renamed |
 | A5 | `folderMetaStore` over `vault.adapter` with `normalizePath`, Web Crypto hash, cache loaded before tree build, write-through, move to `.trash/TagNodeMetadata/` on delete |
 | A6 | Version sync across manifest, `package.json`, `versions.json`; author `semisenioritis`; MIT `LICENSE`; README; GitHub Actions release with attestations; docs files |
 
@@ -247,6 +248,7 @@ export interface AttributeDescriptor {
 	cyclable: boolean;
 	lockable: boolean;
 	notFound: string;
+	transitions: StateTable;       // lock and unlock state tables as data (A4-17, B3)
 }
 
 export interface AttributeService {
@@ -261,7 +263,45 @@ export interface AttributeService {
 
 Files: `attributeService.ts` (dispatch, guards), `attributeFile.ts` (string-list logic with `🏠/<tagPath>` and `🔒/ <tagPath>`), `attributeFolder.ts` (JSON logic), `attributeDescriptors.ts` (data). Total at most about 600 lines, each at most about 300 (Req 13.7). The 🏠 and 🔒 strings are built in one function (Req 13.5).
 
-Shared flow: resolve target, read state inside the same `processFrontMatter` callback that writes (file) or from the store cache (folder), apply the op to a copy, write, record to the journal, update snapshot, emit. The physical edit precedes the virtual edit (Req 13.8). A 🔒 entry blocks cycling for legend and pinned (D-27). Lock and unlock overwrite `SelfLegend` without reading the old value, as today (D-35). The unused `metadata` read in the lock methods is preserved (D-17). `docs/lock-design.md` records both quirks, and A6-06 reviews and extends that file.
+Shared flow: resolve target, read state inside the same `processFrontMatter` callback that writes (file) or from the store cache (folder), apply the op to a copy, write, record to the journal, update snapshot, emit. The physical edit precedes the virtual edit (Req 13.8). A 🔒 entry blocks cycling for legend and pinned (D-27). The engine implements the rules as fixed by A4-12 to A4-17, not the old "overwrite `SelfLegend`" quirk (D-35 is superseded by D-42): lock and unlock flip `locked` only, keep the color, and are refused when they do not fit the current state (D-48). The four state tables (note legend and note pinned per tag path, folder legend, folder pinned) become data in the descriptors (`transitions`) and `attributeService.ts` looks the transition up and applies it. For notes, the check and the write happen inside one `processFrontMatter` callback (Req 6.43). For folders, the check and the write are one synchronous read-check-write on the store cache. The folder JSON the engine writes equals the JSON the Orchestrator writes after A4-12 to A4-16 for the same calls (Req 13.9), including `modified` set by the write layer and readers that never take the flag. The unused `metadata` read in the lock methods is preserved (D-17). `docs/lock-design.md` records the state tables and the D-17 quirk, and A6-06 reviews and extends that file. B1-02 also removes the `owner` parameter that the status readers still carry after A4-16 (Req 10.9).
+
+#### Lock and unlock state tables
+
+A state describes one tag path on one note, or one folder. A transition is one operation. Every cell not listed is refused and writes nothing. Source: `A4_behavior_affecting_fixes/17_lock_and_unlock_state_machine.md`.
+
+Note, per tag path (legend and pinned):
+
+| State | `lock` | `unlock` | set / add | clear / remove | cycle or update |
+|---|---|---|---|---|---|
+| none | → locked (keeps given color for legend) | refused "Legend doesn't exist" / "Pinned doesn't exist" | → owned | refused (not found) | per A4-13 |
+| owned(c) | → locked(c) | refused "already unlocked" | per A4-13 (replace, or same color refused) | → none | allowed |
+| locked(c) | refused "already has locked tag path" | → owned(c) | refused (locked) | refused (locked) | refused (locked), message names the tag path (A4-14) |
+
+Folder legend (`SelfLegend`):
+
+| State | `lock` | `unlock` | set | clear | cycle or update |
+|---|---|---|---|---|---|
+| none | → locked(given color, or "") | refused "already unlocked" | → unlocked(c) | refused (no legend) | allowed |
+| unlocked(c) | → locked(c) | refused "already unlocked" | → unlocked(new), or refused when same color | → unlocked("") | allowed |
+| locked(c) | refused "already locked" | → unlocked(c) | refused "SelfLegend is locked" | refused "SelfLegend is locked" | refused "SelfLegend is locked" |
+
+Folder pinned (`Pinned`):
+
+| State | `lock` | `unlock` | add | remove | cycle |
+|---|---|---|---|---|---|
+| none or unpinned | → locked (pinned true) | refused "already unlocked" | → pinned | refused or no-op as today | → pinned |
+| pinned | → locked | refused "already unlocked" | refused "already pinned" | → unpinned | → unpinned |
+| locked | refused "already locked" | → pinned (stays pinned) | refused | refused "Folder pin is locked" | refused "Cannot toggle, folder is locked" |
+
+Invariants:
+
+- A tag path has at most one entry across all colors of a note, and never an owned and a locked entry at once.
+- Lock and unlock act on the color the entry already has. The color argument is used only when the state is none.
+- A refused call writes nothing: the file or JSON is byte-identical afterwards and `modified` is untouched.
+- Lock followed by unlock returns the note or folder to its previous state, color included.
+- `modified` is set in one place, the lowest write layer, on every successful change of a folder JSON. It never changes on a refused or unchanged write, and `created` is never touched by a write. The code moves with the metadata write functions to `folderMetaStore` in A5 and B6, so callers never set it (Req 6.36, 6.37).
+- Status readers (legend, pinned, bookmark; note and folder) never take, set or read the lock flag and never return the busy text, so parallel row reads return real values (Req 6.38).
+- Existing refusal messages are kept where they exist. Wording of new ones is fixed in A4-17.
 
 ### Operation modules
 
@@ -437,6 +477,7 @@ Before finalizing, the prework candidates were reviewed for redundancy:
 - The "events held while busy, replayed after" property (11.2/11.3) and the idempotent-diff property (11.1/11.4) are kept separate: one is about not losing events, the other is about the diff being safe to re-apply. Combining them would hide which guarantee failed.
 - The physical-before-virtual property for attributes (13.8) and the equivalent property for structural operations (14.10) are combined into one property parameterized by operation kind, since both assert the same invariant: a failed physical edit leaves the tree unchanged.
 - The batchId propagation property (10.6/10.7) stays separate from the lock-queue property: one is about identity threading through nested calls, the other is about scheduling.
+- The lock state machine property (6.39 to 6.43) and the one-color property (6.32 to 6.34) stay separate: one is about refused calls and lock round trips on both notes and folders, the other is about legend colors on notes. Property 18 (locked entries never change under cycle) stays as the narrow case and holds together with Property 24.
 - The "only frontmatter tags count" property (6.16) subsumes a narrower check that body-only `#tags` are ignored, so only one property is written.
 
 ### Property 1: Mutations always return a well-formed Result
@@ -543,7 +584,7 @@ Before finalizing, the prework candidates were reviewed for redundancy:
 
 ### Property 18: A locked attribute never changes under cycle
 
-*For any* file or folder carrying a locked legend or pinned entry, calling cycle on that attribute any number of times never changes its stored value.
+*For any* file or folder carrying a locked legend or pinned entry, calling cycle on that attribute any number of times never changes its stored value. This property holds together with Property 24, which covers every other operation on a locked entry.
 
 **Validates: Requirements 13.3**
 
@@ -576,6 +617,18 @@ Before finalizing, the prework candidates were reviewed for redundancy:
 *For any* operation that takes the lock and *for any* failing step inside it (a failed physical edit, a missing file, or a thrown error), the next operation submitted afterwards runs and is not rejected. The OperationLock in B1-02 satisfies this structurally (Property 11); the A4-10 tests are reused for it.
 
 **Validates: Requirements 6.18, 6.19, 10.2**
+
+### Property 24: Lock state machine invariants
+
+*For any* note or folder and *for any* sequence of lock, unlock, set, clear and cycle operations on its legend or pinned state, (a) a refused call leaves the stored data byte-identical and `modified` unchanged, (b) a tag path never has both an owned and a locked entry and never more than one entry across colors, and (c) a lock followed immediately by an unlock restores the previous state, color included. The state tables of "Lock and unlock state tables" define which calls are refused. Property 18 holds together with this property.
+
+**Validates: Requirements 6.39, 6.40, 6.41, 6.42, 6.43, 13.4**
+
+### Property 25: One legend color per note and tag path
+
+*For any* note, tag path and sequence of legend add, cycle and update calls (starting from a note that holds one color, none, or two colors for the path), after the first successful call the note holds at most one color for that tag path, and setting the color the note already has writes nothing and returns "This note's legend is already <color>".
+
+**Validates: Requirements 6.32, 6.33, 6.34**
 
 ## Error Handling
 
@@ -627,8 +680,12 @@ Before finalizing, the prework candidates were reviewed for redundancy:
 | 21 | `fast-check` arbitrary over full unicode strings plus whitespace-heavy strings; assert refusal or regex match plus `checkIfTagIsValid` parity |
 | 22 | Generator of trees and a folder pick; spy on `addTagToFileYaml`, `removeTagFromFileYaml`, metadata rename and `ChangeBus`; compare state before and after |
 | 23 | Generator of operations with a failure injected at each step; assert the next operation runs. Reuse the A4-10 table tests |
+| 24 | Generator of operation sequences (lock, unlock, set, clear, cycle) over notes and folders in every state of the tables; fixed seed for the A4-17 randomized sequence test; compare bytes and `modified` after refused calls, check the invariants after each step, and check lock then unlock. Reuse the cell tests of `lockStateMachine.test.ts` |
+| 25 | Generator of notes holding zero, one or two colors for a tag path plus sequences of add, cycle and update; count colors per tag path, and spy on `processFrontMatter` for the same-color call |
 
 Example tests cover the modal flow (`confirmThenClose`: button disabled while running, close on success, stay open with the notice on failure), the exact `checkFileName` and `checkFolderName` messages and edge cases (whitespace-only is empty, `"a   b"` gives `a_b`, `"my_ folder"` gives `my__folder`, blank means `Untitled`), and a rename to a name that a sibling already has (still `name_1`).
+
+The tests for A4-12 to A4-17 are written first and fail on the current code. They flip the A7-03 scenarios deliberately, one task at a time. They include `lockStateMachine.test.ts` (every cell of the state tables, plus the seeded randomized sequence of Property 24) and the concurrency test (a `lock` and a second change to the same note started without an await between them, where neither overwrites the other's list). Example tests cover the exact message texts: "This folder's legend is already <color>", "This folder has no legend color to remove", "SelfLegend is locked", "SelfLegend is already locked", "SelfLegend is already unlocked", "This note's legend is already <color>" and `File has locked tag path: 🔒/ <tagPath>` with the real tag path. Further example tests cover `modified` (set on a successful write, unchanged on a refused or unchanged write, `created` untouched), the four folder callers that continue after a refused legend call, and 50 parallel status reads that all return real values, including while a write runs. The B3 engine passes the A7 table as updated by A4-12 to A4-17, with no further change to the table (Req 13.2).
 
 ### Unit test balance
 

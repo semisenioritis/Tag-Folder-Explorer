@@ -12,7 +12,7 @@ Pin the legend, pinned, and bookmark behavior (files and folders), including the
 - Legend color cycle order: `Red, Orange, Yellow, Green, Blue, Purple, ""` (empty string means no color).
 - `addLegendToFile` refuses when the file already has the owned or locked entry for that tag path.
 - Folder `SelfLegend` update refuses when `locked` is true ("SelfLegend is locked").
-- Lock methods overwrite `SelfLegend` without reading the old value (record as current behavior; flagged for the lock refinement).
+- Folder legend lock, unlock, add and clear write through the add-only call and are skipped when `SelfLegend` exists (corrected from "overwrite", see D-35 and D-42). Recorded as current behavior and fixed in A4-12. Other current-behavior findings of this task: A4-13 to A4-16.
 - Read functions return `{ legend, locked }`, `{ pinned, locked }`, `{ bookmarked }` with false/empty defaults when the node or metadata is missing, and when the lock flag is held while `owner` is true.
 
 ## Cases (each for file and for folder where applicable)
