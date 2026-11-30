@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { inconsistencyFlag } from "../store";
 	import { logger } from "../utils/logger";
+	import { getNearestExistingPath as nearestExistingPath } from "../utils/paths";
 	import { reportResult } from "../utils/notify";
 	import { fade } from "svelte/transition";
 	import TagTreeView from "./TagTreeView.svelte";
@@ -53,18 +54,7 @@
 	}
 
 	function getNearestExistingPath(path: string): string {
-		let candidate = (path ?? "").trim().replace(/^\/+|\/+$/g, "");
-
-		while (candidate.length > 0) {
-			if (pathExists(candidate)) {
-				return candidate;
-			}
-
-			const lastSlash = candidate.lastIndexOf("/");
-			candidate = lastSlash === -1 ? "" : candidate.slice(0, lastSlash);
-		}
-
-		return "";
+		return nearestExistingPath(path, pathExists);
 	}
 
 	// State for sidebar collapse
