@@ -297,12 +297,13 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 4. THE Plugin SHALL provide a `LICENSE` file with the standard MIT text, year 2026 and holder `semisenioritis` (D-07), and the `package.json` license field SHALL read MIT.
 5. THE Plugin SHALL NOT include an empty `fundingUrl` in `manifest.json`.
 6. THE Plugin README SHALL describe installation, usage, settings, YAML-only tag scope, desktop-only status, the Metadata_Folder and how to restore from `.trash`, clipboard use, the Raindrop link, network use and known limits.
-7. THE Release_Workflow SHALL build `main.js`, `manifest.json` and `styles.css` from a tag that equals the `manifest.json` version without a leading `v`.
-8. THE Release_Workflow SHALL attach GitHub artifact attestations for `main.js` and `styles.css`.
-9. WHILE decision D-33 is open, THE Plugin settings tab SHALL keep the `display()` method.
+7. WHERE the owner picks up task A6-04 (skipped for Phase A by owner decision), THE Release_Workflow SHALL build `main.js`, `manifest.json` and `styles.css` from a tag that equals the `manifest.json` version without a leading `v`.
+8. WHERE the owner picks up task A6-04, THE Release_Workflow SHALL attach GitHub artifact attestations for `main.js` and `styles.css`.
+9. WHILE `minAppVersion` is below 1.13 (D-33 default applied), THE Plugin settings tab SHALL keep the `display()` method.
 10. THE Plugin SHALL provide `docs/rollback-design.md`, `docs/lock-design.md` and the Manual_Checklist, where `docs/lock-design.md` already exists from task A2-01 and task A6-06 reviews and extends it, records the lock state tables of A4-17, and records that the "overwrites SelfLegend" gap (D-35) was corrected by A4-12 (D-42).
-11. WHEN the Release_Workflow completes, THE release assets SHALL equal the output of `npm run build`.
+11. WHERE the Release_Workflow exists, WHEN it completes, THE release assets SHALL equal the output of `npm run build`.
 12. THE Plugin SHALL provide sensible defaults and validation for every setting.
+13. WHEN settings are loaded, THE Plugin SHALL build a new settings object in which a missing or wrong-typed field has its default and unknown fields are dropped, and THE shared `DEFAULT_SETTINGS` SHALL NOT be mutated.
 
 ### Requirement 9: Composition root and plugin context (B1-01)
 

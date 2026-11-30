@@ -12,7 +12,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - Each sub-phase overview in `codebase_plan/` records the lint finding count before and after.
 - D-30 is decided (owner): the pull-tags command stays and is reimplemented so that it never writes the note body (task 7.9).
 - D-31 is decided (owner, A5-03): a second trashed file with the same name replaces the older one. Open decisions keep their default behavior: D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides), D-41 (keep the current behavior for tag segments with a space, which `addChildNode` rewrites but callers look up by the typed name; record it as a test in A7-01 and A7-02; do not fix without the owner's go-ahead), D-49 (build the tree once at layout ready, see task 7.3), D-51 (paste skips items that no longer exist, pastes the rest and lists the skipped items; see task 7.5).
-- D-52 is decided (owner): the ribbon icon and the command open a new tab every time. A4-07 was removed from the plan, so task 7.7 is a closed marker with no code change. D-54 is the default for applying a changed "Folders to skip in tree" (task 7.8). D-53 is decided (owner, A4-08 review): an entry matches the folder itself and paths that start with the entry followed by `/`, not mere prefixes (task 7.8).
+- A6-04 is skipped (owner): no release workflow in Phase A. A6-05 is done with the D-33 default. the ribbon icon and the command open a new tab every time. A4-07 was removed from the plan, so task 7.7 is a closed marker with no code change. D-54 is the default for applying a changed "Folders to skip in tree" (task 7.8). D-53 is decided (owner, A4-08 review): an entry matches the folder itself and paths that start with the entry followed by `/`, not mere prefixes (task 7.8).
 - D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Do not delete, rename, annotate or refactor the unused variables and the unenforced lock checks. The lock code is fixed, not deleted: A4-12 and A4-17 change what it does (tasks 7.17 and 7.22). The lock user interface is still not built. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 - D-42 to D-48 are decided (D-35 is superseded by D-42): the folder legend set, clear, lock and unlock really write (A4-12); a note holds one legend color per tag path (A4-13); the locked-legend message names the tag path (A4-14); `modified` is set in one place, the write layer (A4-15); the status readers do not take the flag (A4-16); lock and unlock are checked state transitions (A4-17, D-48). The D-47 quirks stay as current behavior and have no task: a bookmark remove on an unbookmarked folder returns "already false", and empty lists stay in a note's YAML. The A7-03 table changes only through A4-12 to A4-17 (Req 5.12).
@@ -518,13 +518,15 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Cover the topics in Requirement 8.6 and list the deliberate behavior changes
     - _Requirements: 8.6, 20.4_
 
-  - [ ] 9.4 Add the release workflow with attestations (A6-04)
-    - Tag equals the manifest version without `v`; attest `main.js` and `styles.css`
+  - [x] 9.4 Add the release workflow with attestations (A6-04)
+    - Skipped by owner decision. No workflow was written in Phase A, and the release findings (manifest drift, missing attestations) stay open. `npm run check:versions` from A6-01 can be wired into CI when the task is picked up. Closed marker, no code change
+    - Original scope: tag equals the manifest version without `v`; attest `main.js` and `styles.css`
     - _Requirements: 8.7, 8.8, 8.11_
 
-  - [ ] 9.5 Review the settings tab (A6-05)
+  - [x] 9.5 Review the settings tab (A6-05)
     - Keep `display()` while D-33 is open; add defaults and validation for each setting
-    - _Requirements: 8.9, 8.12_
+    - Executed: D-33 default applied (`display()` stays, `minAppVersion` stays 1.7.2, one accepted `settings-tab/prefer-setting-definitions` finding). `normalizeSettings(raw)` in `settings.ts` fills missing or wrong-typed fields with defaults, drops unknown fields and returns a new object; `loadSettings` uses it and the plugin's initial `settings` is a copy of `DEFAULT_SETTINGS`. Tests in `src/__tests__/settings.test.ts`
+    - _Requirements: 8.9, 8.12, 8.13_
 
   - [ ] 9.6 Write the design docs (A6-06)
     - Write `docs/rollback-design.md`; `docs/lock-design.md` already exists (A2-01), so review and extend it
@@ -789,6 +791,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - Property tests validate the universal correctness properties; unit tests validate examples and edge cases.
 - Requirement 5.9 asks for one execution of the Manual_Checklist in a test vault after task 6.5, recorded in its Run record before task 7.1 starts. That step needs a person and is not a coding task, so it has no task here; it is stated as a gate in the note under task 7. Behavior-changing tasks in A4, A5, A6 and B7 keep the checklist items current (Req 5.15).
 - Checkpoint 5 must pass before Phase A behavior changes start (Requirement 5.10).
+- A6 progress: task 9.5 is done (D-33 default applied, `normalizeSettings`). Task 9.4 (release workflow) was skipped by the owner and is a closed marker; requirements 8.7, 8.8 and 8.11 apply only if it is picked up later. Tasks 9.1 to 9.3 and 9.6 are not changed here.
 - A5 progress: tasks 8.1 to 8.5 are done (D-55 is the default for staged create and remove; D-31 was decided in 8.3). Nothing is left in A5 except the optional property tests 8.6 and 8.7 and the owner's manual storage checks.
 
 ## Task Dependency Graph

@@ -15,6 +15,31 @@ export const DEFAULT_SETTINGS: TagFolderPluginSettings = {
 	debugLogging: false,
 };
 
+/**
+ * Builds a valid settings object from whatever `loadData()` returned. A missing field, or a field
+ * of the wrong type, gets its default. Unknown fields are dropped. The result is always a new
+ * object, so the shared `DEFAULT_SETTINGS` is never mutated.
+ */
+export function normalizeSettings(raw: unknown): TagFolderPluginSettings {
+	const data: Record<string, unknown> =
+		typeof raw === "object" && raw !== null && !Array.isArray(raw)
+			? (raw as Record<string, unknown>)
+			: {};
+	const text = (key: "folderPathsToSkip" | "fieldsToSkip"): string => {
+		const value = data[key];
+		return typeof value === "string" ? value : DEFAULT_SETTINGS[key];
+	};
+	const flag = (key: "showObsMetaData" | "debugLogging"): boolean => {
+		const value = data[key];
+		return typeof value === "boolean" ? value : DEFAULT_SETTINGS[key];
+	};
+	return {
+		folderPathsToSkip: text("folderPathsToSkip"),
+		fieldsToSkip: text("fieldsToSkip"),
+		showObsMetaData: flag("showObsMetaData"),
+		debugLogging: flag("debugLogging"),
+	};
+}
 export class TagFolderSettingTab extends PluginSettingTab {
 	plugin: TagFolderPlugin;
 

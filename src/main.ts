@@ -31,7 +31,7 @@ import TagExplorer from "./svelte-components/TagExplorer.svelte";
 
 import { mount, unmount } from "svelte";
 
-import { DEFAULT_SETTINGS, TagFolderSettingTab } from "./settings";
+import { DEFAULT_SETTINGS, TagFolderSettingTab, normalizeSettings } from "./settings";
 import type { TagFolderPluginSettings } from "./settings";
 
 /** The one key of the debouncer that applies a change of the folders to skip. */
@@ -268,7 +268,7 @@ export class TagExplorerView extends ItemView {
 }
 
 export default class TagFolderPlugin extends Plugin {
-	settings: TagFolderPluginSettings = DEFAULT_SETTINGS;
+	settings: TagFolderPluginSettings = { ...DEFAULT_SETTINGS };
 	private readonly HIDE_OBSIDIAN_METADATA_CLASS = "tag-folder-hide-metadata";
 
 	/**
@@ -551,11 +551,7 @@ export default class TagFolderPlugin extends Plugin {
 	}
 
 	async loadSettings() {
-		this.settings = Object.assign(
-			{},
-			DEFAULT_SETTINGS,
-			(await this.loadData()) as Partial<TagFolderPluginSettings>,
-		);
+		this.settings = normalizeSettings(await this.loadData());
 	}
 
 	async saveSettings() {
