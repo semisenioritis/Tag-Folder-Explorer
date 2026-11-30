@@ -21,3 +21,9 @@ A folder is renamed for no reason. Every note in it and in its sub-folders gets 
 Intended and small. Confirm with the owner when implementing.
 ## Depends on
 A7 (tests for the rename operation). Independent of A4-10.
+
+## Result (done)
+- Owner decisions: a case-only change stays a new name (`Work` to `work` renames); the dialog closes quietly when the name is unchanged (no notice).
+- `renameFolder` returns `{ success: true, newPath: <current path> }` right after the parent check when the new name equals the current one. No note, metadata file, tree node or broadcast is touched, and the flag is released.
+- `moveFolderToFolder` is not affected: it calls `renameFolder` only when the destination already has the name, with a numbered name that differs. Both cases are tested.
+- Tests: 6 added to `renameOperations.test.ts` (the main one fails on the old code). Manual checklist item updated.
