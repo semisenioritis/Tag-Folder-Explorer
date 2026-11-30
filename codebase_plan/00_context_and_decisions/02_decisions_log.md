@@ -34,7 +34,7 @@ Status values: **Decided** (owner confirmed), **Default** (proposed by the plan,
 | D-28 | Test ordering | A7 (characterization tests) runs after A3 and before A4 | Default | Plan |
 | D-29 | Reformatting | Do not reformat the soon-to-be-deleted `orchestrator.ts`; format surviving and new files | Default | Plan |
 | D-30 | Command "Pull all tags from body into metadata" | **Decided (owner): keep the command.** It is not tied to the other body-tag functions, and it copies body tags into the properties without changing the body, which is useful. A4-09 deletes the other body-slicing functions and reimplements this command safely: read the note's content once, collect the tags, and write them to the `tags` property with `processFrontMatter`, never editing the body | Decided | Owner |
-| D-31 | Trashed metadata name collisions | **Open (low).** Deleting, recreating, and deleting the same tag folder gives the same name in `.trash/TagNodeMetadata/`. Default: same as today (overwrite). Alternative: timestamp suffix to keep every version | Open | Task A5-03 |
+| D-31 | Trashed metadata name collisions | **Decided (owner, A5-03): option 1.** Deleting, recreating and deleting the same tag folder replaces the older file in `.trash/TagNodeMetadata/`; the trash keeps the newest version. The older copy is not removed before the new one is written | Decided | Owner |
 | D-32 | Next release version and `minAppVersion` | **Open.** Repository manifest says 1.0.1 / 1.7.2; the published release differs. Choose the next version (suggested 1.0.2, or 1.1.0 if Phase A includes visible changes) and confirm the lowest `minAppVersion` the code needs | Open | Task A6-01 |
 | D-33 | Settings API level | **Open (low).** Keep `display()` (allowed below minAppVersion 1.13) or raise the minimum and adopt `getSettingDefinitions()` for settings search. Default: keep `display()` | Open | Task A6-05 |
 | D-34 | Ctrl plus empty-parent drag-and-drop branch | **Open.** In `TagExplorer.onItemDrop`, with Ctrl and an empty source parent the code calls move, while the non-empty parent calls copy; looks inverted. Recorded as current behavior; ask before changing | Open | Tasks B5-02, B7-03 |
@@ -64,7 +64,7 @@ Status values: **Decided** (owner confirmed), **Default** (proposed by the plan,
 
 1. ~~**D-17:**~~ Decided: keep the lock-related code as is (see the log row above). Not an open item any more.
 2. **D-32:** Next release version and the real `minAppVersion`.
-3. **D-31, D-33, D-34:** low-impact; defaults apply unless the owner says otherwise.
+3. **D-33, D-34:** low-impact (D-31 was decided in A5-03); defaults apply unless the owner says otherwise.
 4. **D-41:** how to handle tag segments that contain a space (notes can disappear from the tree or be filed as untagged). Decide before A4, which touches the same read and sync paths.
 
 Each open item is attached to the task that needs it. That task states what to do while the item is open.

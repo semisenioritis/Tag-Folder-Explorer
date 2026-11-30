@@ -11,7 +11,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - A task that changes behavior states the change and names the covering test or Manual_Checklist item.
 - Each sub-phase overview in `codebase_plan/` records the lint finding count before and after.
 - D-30 is decided (owner): the pull-tags command stays and is reimplemented so that it never writes the note body (task 7.9).
-- Open decisions keep their default behavior: D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides), D-41 (keep the current behavior for tag segments with a space, which `addChildNode` rewrites but callers look up by the typed name; record it as a test in A7-01 and A7-02; do not fix without the owner's go-ahead), D-49 (build the tree once at layout ready, see task 7.3), D-51 (paste skips items that no longer exist, pastes the rest and lists the skipped items; see task 7.5).
+- D-31 is decided (owner, A5-03): a second trashed file with the same name replaces the older one. Open decisions keep their default behavior: D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides), D-41 (keep the current behavior for tag segments with a space, which `addChildNode` rewrites but callers look up by the typed name; record it as a test in A7-01 and A7-02; do not fix without the owner's go-ahead), D-49 (build the tree once at layout ready, see task 7.3), D-51 (paste skips items that no longer exist, pastes the rest and lists the skipped items; see task 7.5).
 - D-52 is decided (owner): the ribbon icon and the command open a new tab every time. A4-07 was removed from the plan, so task 7.7 is a closed marker with no code change. D-54 is the default for applying a changed "Folders to skip in tree" (task 7.8). D-53 is decided (owner, A4-08 review): an entry matches the folder itself and paths that start with the entry followed by `/`, not mere prefixes (task 7.8).
 - D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Do not delete, rename, annotate or refactor the unused variables and the unenforced lock checks. The lock code is fixed, not deleted: A4-12 and A4-17 change what it does (tasks 7.17 and 7.22). The lock user interface is still not built. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
@@ -467,9 +467,12 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Executed: the tests of the old functions were ported to the store (`folderMetadataFile.test.ts` was removed); the fake vault adapter uses a temp directory, and tests that edit a folder file by hand call `store.load()`
     - _Requirements: 7.1, 7.10, 7.14, 7.15, 7.16, 7.17, 7.18, 7.19, 7.20, 7.22, 7.23_
 
-  - [ ] 8.3 Move deleted metadata to the trash through the adapter (A5-03)
-    - Move to `.trash/TagNodeMetadata/`, overwriting an existing file with the same name (D-31)
-    - Note: `removeStaged` and `remove` already move the file to `.trash/TagNodeMetadata` and overwrite an existing trashed file; this task verifies and tests (move, overwrite, restore by moving the file back and reloading) instead of building
+  - [x] 8.3 Move deleted metadata to the trash through the adapter (A5-03)
+    - Move to `.trash/TagNodeMetadata/`, replacing an existing file with the same name (D-31, decided by the owner: option 1, the trash keeps the newest version)
+    - Executed: the move was built in A5-01 and wired in A5-02 (`FolderMetaStore.remove` and `removeStaged`, called by `TagNode.deleteMeta`); this task settled D-31 and added tests
+    - Executed: a replace writes the new content over the older file and then deletes the source, so a failed write keeps the older trashed copy and leaves the file in `.TagNodeMeta`; without a name clash it uses `adapter.rename`; `.trash` and `.trash/TagNodeMetadata` are created when missing and left alone when present
+    - Executed: tests in `folderMetaStore.test.ts` (folders created or left alone, replace on collision, older copy kept when the replace fails, file kept when the move fails, restore by moving back and loading, a run on a real directory through `TagNode.deleteMeta`)
+    - Restore steps (move `<hash>.json` from `.trash/TagNodeMetadata` back to `.TagNodeMeta` and reload the plugin) go into the README in A6-03
     - _Requirements: 7.7, 7.8, 7.9, 7.15, 7.17_
 
   - [ ] 8.4 Load metadata at startup through the adapter (A5-04)
@@ -486,8 +489,8 @@ Rules for every task (Requirement 19.10 to 19.12):
     - **Property 9: Hash helper matches the legacy digest** (rerun against the new helper)
     - **Validates: Requirements 7.2, 7.13**
 
-  - [ ]* 8.7 Write property test for the trash overwrite
-    - **Property 10: Trashed metadata overwrite is safe while D-31 is open**
+  - [ ]* 8.7 Write property test for the trash replace
+    - **Property 10: Trashed metadata replace is safe (D-31)**
     - **Validates: Requirements 7.9**
 
 - [ ] 9. A6: Release readiness
@@ -774,7 +777,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - Property tests validate the universal correctness properties; unit tests validate examples and edge cases.
 - Requirement 5.9 asks for one execution of the Manual_Checklist in a test vault after task 6.5, recorded in its Run record before task 7.1 starts. That step needs a person and is not a coding task, so it has no task here; it is stated as a gate in the note under task 7. Behavior-changing tasks in A4, A5, A6 and B7 keep the checklist items current (Req 5.15).
 - Checkpoint 5 must pass before Phase A behavior changes start (Requirement 5.10).
-- A5 progress: tasks 8.1 and 8.2 are done (D-55 is the default for staged create and remove); 8.3 to 8.5 are left as verification and test tasks, because the store already moves files to the trash, overwrites a trashed file and loads before the tree build.
+- A5 progress: tasks 8.1, 8.2 and 8.3 are done (D-55 is the default for staged create and remove; D-31 was decided in 8.3); 8.4 and 8.5 are left as verification and test tasks, because the store already loads before the tree build and the async callers are fixed.
 
 ## Task Dependency Graph
 

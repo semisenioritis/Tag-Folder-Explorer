@@ -1,4 +1,8 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { TagNode } from "../TagNode";
+import { createFakeVault } from "./helpers/fakeVault";
 import { FolderMetaStore, type MetaAdapter } from "../io/folderMetaStore";
 import { hashTagPathAsync } from "../utils/hash";
 import { hashTagPath as refHash } from "./helpers/refHash";
@@ -11,6 +15,7 @@ class MemoryAdapter implements MetaAdapter {
 	folders = new Set<string>();
 	writes: string[] = [];
 	failWrites = false;
+	failRenames = false;
 
 	exists(path: string): Promise<boolean> {
 		return Promise.resolve(this.files.has(path) || this.folders.has(path));
@@ -30,6 +35,7 @@ class MemoryAdapter implements MetaAdapter {
 		return Promise.resolve();
 	}
 	rename(from: string, to: string): Promise<void> {
+		if (this.failRenames) return Promise.reject(new Error("rename failed"));
 		const text = this.files.get(from);
 		if (text === undefined) return Promise.reject(new Error("ENOENT " + from));
 		if (this.files.has(to)) return Promise.reject(new Error("EEXIST " + to));
@@ -406,5 +412,91 @@ describe("staged create and remove", () => {
 		const name = (await fileFor("a")).split("/").pop()!;
 		expect(adapter.files.has(".trash/TagNodeMetadata/" + name)).toBe(true);
 		expect(store.removeStaged("a")).toBe(false);
+	});
+});
+
+// A5-03: deleting a tag folder moves its file to .trash/TagNodeMetadata (D-31: the newest file
+// with a name replaces an older one).
+describe("trash move", () => {
+	const trashName = async (tag: string) => (await fileFor(tag)).split("/").pop()!;
+
+	it("creates .trash and .trash/TagNodeMetadata when they are missing", async () => {
+		await store.create("a", "a");
+		expect(adapter.folders.has(".trash")).toBe(false);
+		await store.remove("a");
+		expect(adapter.folders.has(".trash")).toBe(true);
+		expect(adapter.folders.has(".trash/TagNodeMetadata")).toBe(true);
+	});
+
+	it("leaves an existing .trash folder alone", async () => {
+		adapter.folders.add(".trash");
+		await store.create("a", "a");
+		await store.remove("a");
+		expect([...adapter.folders].filter((x) => x === ".trash")).toHaveLength(1);
+	});
+
+	it("a second deletion with the same name replaces the first (D-31, option 1)", async () => {
+		await store.create("a", "first");
+		await store.remove("a");
+		await store.create("a", "second");
+		await store.remove("a");
+		const trashed = [...adapter.files.keys()].filter((k) => k.startsWith(".trash/"));
+		expect(trashed).toEqual([".trash/TagNodeMetadata/" + (await trashName("a"))]);
+		expect(adapter.files.get(trashed[0])).toContain('"name": "second"');
+		expect(adapter.files.has(await fileFor("a"))).toBe(false);
+	});
+
+	it("keeps the older trashed copy when replacing it fails", async () => {
+		await store.create("a", "first");
+		await store.remove("a");
+		await store.create("a", "second");
+		adapter.failWrites = true;
+		await store.remove("a");
+		adapter.failWrites = false;
+		const trashed = adapter.files.get(".trash/TagNodeMetadata/" + (await trashName("a")));
+		expect(trashed).toContain('"name": "first"');
+		// The file that could not be moved is still in the metadata folder.
+		expect(adapter.files.get(await fileFor("a"))).toContain('"name": "second"');
+	});
+
+	it("keeps the file in .TagNodeMeta when the move itself fails", async () => {
+		await store.create("a", "a");
+		adapter.failRenames = true;
+		await store.remove("a");
+		adapter.failRenames = false;
+		expect(adapter.files.has(await fileFor("a"))).toBe(true);
+		expect([...adapter.files.keys()].some((k) => k.startsWith(".trash/"))).toBe(false);
+	});
+
+	it("restoring is moving the file back and loading: the data returns unchanged", async () => {
+		await store.create("a/b", "b");
+		await store.update("a/b", { description: "keep me", Pinned: { pinned: true, locked: false } }, "replace");
+		const before = store.get("a/b");
+		await store.remove("a/b");
+		expect(store.has("a/b")).toBe(false);
+		const name = await trashName("a/b");
+		await adapter.rename(".trash/TagNodeMetadata/" + name, ".TagNodeMeta/" + name);
+		await store.load();
+		expect(store.get("a/b")).toEqual(before);
+	});
+});
+
+describe("trash move on a real directory (TagNode.deleteMeta)", () => {
+	it("moves the file to .trash/TagNodeMetadata under the same name", async () => {
+		const vault = createFakeVault();
+		try {
+			const real = new FolderMetaStore(vault.app.vault.adapter);
+			const node = new TagNode("b", "a/b", null, real, new Map());
+			await real.whenIdle();
+			const name = `${refHash("a/b")}.json`;
+			expect(readdirSync(join(vault.basePath, ".TagNodeMeta"))).toEqual([name]);
+			expect(node.deleteMeta()).toBe(true);
+			await real.whenIdle();
+			expect(readdirSync(join(vault.basePath, ".TagNodeMeta"))).toEqual([]);
+			expect(readdirSync(join(vault.basePath, ".trash", "TagNodeMetadata"))).toEqual([name]);
+			expect(node.deleteMeta()).toBe(false);
+		} finally {
+			vault.dispose();
+		}
 	});
 });

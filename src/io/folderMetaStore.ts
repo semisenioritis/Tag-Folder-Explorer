@@ -248,7 +248,8 @@ export class FolderMetaStore {
 	/**
 	 * Deletes a tag folder's metadata by moving its file to `.trash/TagNodeMetadata`, so it can
 	 * be restored by moving it back. Returns false when there is no file.
-	 * A file with the same name already in the trash is replaced.
+	 * A file with the same name already in the trash is replaced (D-31): the trash keeps the
+	 * newest version of each folder's metadata.
 	 */
 	removeStaged(tagPath: string): boolean {
 		const key = this.key(tagPath);
@@ -260,8 +261,15 @@ export class FolderMetaStore {
 			await this.ensureFolder(".trash");
 			await this.ensureFolder(META_TRASH_FOLDER);
 			const target = normalizePath(`${META_TRASH_FOLDER}/${file.slice(file.lastIndexOf("/") + 1)}`);
-			if (await this.adapter.exists(target)) await this.adapter.remove(target);
-			await this.adapter.rename(file, target);
+			if (await this.adapter.exists(target)) {
+				// Same name already in the trash (D-31, option 1): the newer file replaces the older
+				// one. Write over it, then delete the source. If the write fails, nothing is lost,
+				// because the older copy was not removed first.
+				await this.adapter.write(target, await this.adapter.read(file));
+				await this.adapter.remove(file);
+			} else {
+				await this.adapter.rename(file, target);
+			}
 			return true;
 		});
 		return true;

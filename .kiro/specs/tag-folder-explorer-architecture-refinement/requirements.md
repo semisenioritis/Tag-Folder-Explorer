@@ -6,7 +6,7 @@ Tag Folder Explorer is a desktop-only Obsidian community plugin (TypeScript, Sve
 
 This feature delivers the plan in `codebase_plan/`. Phase A fixes review warnings and correctness issues in place (A0 to A7). Phase B restructures the code base into layers with one-way dependencies (B1 to B8). The requirements honor the owner decisions in `codebase_plan/00_context_and_decisions/02_decisions_log.md` and the rules in `AGENTS.md`.
 
-Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-31 to D-34, D-37, D-40, D-41, D-49 and D-51) have a stated default behavior below. D-55 is a default (A5-02) and is stated in Requirement 7. D-30, D-38 and D-39 are decided and are reflected in the requirements below. D-30 (owner): the command "Pull all tags from body into metadata" stays and is reimplemented so that it never writes the note body.
+Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-32 to D-34, D-37, D-40, D-41, D-49 and D-51) have a stated default behavior below. D-55 is a default (A5-02) and is stated in Requirement 7. D-30, D-31, D-38 and D-39 are decided and are reflected in the requirements below. D-30 (owner): the command "Pull all tags from body into metadata" stays and is reimplemented so that it never writes the note body.
 
 D-50 is decided (owner, A4-02 review, applied in A4-04): the metadata cache is read only for the first build after launch, and every sync handler, including the one triggered by the metadata cache `changed` event, reads the note itself. D-49 stays open with its default behavior.
 
@@ -164,7 +164,7 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 11. WHILE decision D-41 is open, THE Plugin SHALL keep the current behavior for tag segments that `addChildNode` rewrites, and the characterization tests (`treeBuild.test.ts`, `syncDiff.test.ts`) SHALL record it as current behavior.
 12. THE A7-03 attribute table SHALL record the legend, pinned and lock findings (including the folder legend writes that are skipped and the second legend color on one note) as current behavior, and the tasks A4-12 to A4-17 SHALL be the only changes that flip those scenarios, each flip made deliberately.
 13. THE Manual_Checklist SHALL record that copy, cut and paste of items, hard delete of a file, and lock, unlock and direct folder color have no user interface and are not checked by hand, and the unit tests SHALL cover them, including the validation of clipboard payloads (`pasteClipboard.test.ts`), and WHEN copy, cut and paste controls are built, THE Manual_Checklist SHALL be run once for paste with an empty clipboard, with text from another application, after deleting one of several copied notes, and with a note copied in one vault and pasted in another.
-14. THE Manual_Checklist SHALL mark each item that records odd behavior as "current behavior" and SHALL reference the open decision (D-31, D-34, D-37, D-41 or D-51) where one applies, and SHALL tag each item that depends on later work with "(after A4-xx)", "(after A5)", "(after A6-01)" or "(after B7)".
+14. THE Manual_Checklist SHALL mark each item that records odd behavior as "current behavior" and SHALL reference the open decision (D-34, D-37, D-41 or D-51) where one applies, and SHALL tag each item that depends on later work with "(after A4-xx)", "(after A5)", "(after A6-01)" or "(after B7)".
 15. WHEN a task changes a behavior that a Manual_Checklist item tagged "(after ...)" or marked "current behavior" describes, THE task SHALL update that item in the same change and SHALL name the item in its task record (criterion 11 of Requirement 19).
 
 ### Requirement 6: Behavior-affecting fixes (A4)
@@ -264,7 +264,8 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 6. WHEN the Plugin writes folder metadata through an awaited write (update, rename or remove), THE FolderMetaStore SHALL write through the adapter first and SHALL change the map only after the file write succeeded.
 7. WHEN the Plugin deletes a tag folder, THE FolderMetaStore SHALL move its JSON file to `<vault>/.trash/TagNodeMetadata/`.
 8. WHEN the user restores the file into the Metadata_Folder and the Plugin reloads, THE FolderMetaStore SHALL load the restored metadata.
-9. WHILE decision D-31 is open, THE FolderMetaStore SHALL overwrite an existing trashed file with the same name.
+9. WHEN a file with the same name already exists in `<vault>/.trash/TagNodeMetadata/`, THE FolderMetaStore SHALL replace it, so that the trash keeps the newest version (D-31, decided by the owner in A5-03). THE FolderMetaStore SHALL write the new content over the older file and only then delete the source, so that IF the write fails, THEN the older trashed copy SHALL remain and the file SHALL stay in the Metadata_Folder.
+9a. WHEN the Plugin moves a file to the trash and `<vault>/.trash` or `<vault>/.trash/TagNodeMetadata` is missing, THE FolderMetaStore SHALL create the missing folder, and SHALL leave an existing folder alone.
 10. THE Plugin source SHALL contain no import of `fs`, `path` or `crypto`.
 11. WHEN a vault with existing Metadata_Folder files is opened, THE Plugin SHALL load all existing folder metadata without data migration.
 12. THE Plugin SHALL keep `isDesktopOnly` set to `true` (D-05).
