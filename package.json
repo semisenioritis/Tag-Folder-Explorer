@@ -1,7 +1,7 @@
 {
 	"name": "tag-folder-explorer",
-	"version": "1.0.0",
-	"description": "A tag folder based explorer for obsidian. Uses the nested tags feature of obsidian to create virtual folders, allowing individual files to exist in multiple locations, inside a single vault.",
+	"version": "1.1.0",
+	"description": "A tag folder based explorer. Uses the nested tags feature to create virtual folders, allowing individual files to exist in multiple locations, inside a single vault.",
 	"main": "main.js",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
@@ -15,10 +15,11 @@
 		"lint": "eslint .",
 		"lint:json": "eslint . -f json -o .lint/report.json",
 		"format": "prettier --write .",
-		"format:check": "prettier --check ."
+		"format:check": "prettier --check .",
+		"check:versions": "node scripts/check-versions.mjs"
 	},
 	"keywords": [],
-	"author": "",
+	"author": "semisenioritis",
 	"license": "MIT",
 	"devDependencies": {
 		"@tsconfig/svelte": "^5.0.6",
