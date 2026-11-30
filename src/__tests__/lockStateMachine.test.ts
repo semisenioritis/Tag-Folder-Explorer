@@ -344,6 +344,8 @@ describe("folder pinned lock and unlock", () => {
 			JSON.stringify(json, null, 2),
 			"utf-8",
 		);
+		// The store answers from memory, so read the edited file in.
+		await e.store.load();
 		await driver.run("lock");
 		expect(e.folderJson()!.modified).toBe("2000-01-01T00:00:00.000Z");
 	});

@@ -364,7 +364,7 @@ export interface ITagNode {
 	 *
 	 * Used when: Updating tag properties, modifying tag settings, metadata synchronization
 	 */
-	updateMeta(payload: MetaRecord, operation?: "add" | "replace" | "append"): boolean;
+	updateMeta(payload: MetaRecord, operation?: "add" | "replace" | "append"): Promise<boolean>;
 
 	// ==================== DELETE ====================
 

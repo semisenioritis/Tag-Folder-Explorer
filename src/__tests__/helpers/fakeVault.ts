@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { App, FileSystemAdapter, TFile, TFolder } from "obsidian";
 import { stringify } from "yaml";
+import { diskAdapter } from "./diskAdapter";
 
 /**
  * A fake vault for unit tests. Describe the files as a plain object, keyed by vault path:
@@ -113,7 +114,8 @@ export function createFakeVault(notes: Record<string, FakeNote> = {}): FakeVault
 
 	// An instance of the mock FileSystemAdapter, because the plugin checks with `instanceof`
 	// before asking for the base path.
-	const adapter = new FileSystemAdapter();
+	// It also carries the file methods the folder metadata store calls, over the temp directory.
+	const adapter = Object.assign(new FileSystemAdapter(), diskAdapter(basePath));
 	adapter.getBasePath = () => basePath;
 
 	const app = {

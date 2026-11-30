@@ -1,17 +1,8 @@
-import { FileSystemAdapter, type App, type TFile, type View } from "obsidian";
+import { type App, type TFile, type View } from "obsidian";
 
 // Typed access to Obsidian APIs that are missing from its typings or only exist on desktop.
 // Every use of such an API goes through one function here, with a runtime guard, so the rest of
 // the code stays free of `any` and `@ts-ignore`.
-
-/**
- * The absolute path of the vault folder on disk. Only the desktop adapter has one, so this gives
- * an empty string anywhere else. The plugin is desktop only.
- */
-export function getVaultBasePath(app: App): string {
-	const adapter = app.vault.adapter;
-	return adapter instanceof FileSystemAdapter ? adapter.getBasePath() : "";
-}
 
 /** What the plugin reads from Obsidian's internal `app.metadataTypeManager`. */
 interface MetadataTypeManager {

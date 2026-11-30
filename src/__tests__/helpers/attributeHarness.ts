@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import type { FolderMetaStore } from "../../io/folderMetaStore";
 import { Orchestrator } from "../../orchestrator";
 import type { TagFolderPluginSettings } from "../../settings";
 import { TreeRoot } from "../../TreeRoot";
@@ -35,6 +33,8 @@ const settings: TagFolderPluginSettings = {
 export interface AttrEnv {
 	vault: FakeVault;
 	tree: TreeRoot;
+	/** The folder metadata store the tree and the orchestrator use. */
+	store: FolderMetaStore;
 	orchestrator: Orchestrator;
 	/** Every value written to the shared flag, in order. */
 	flagWrites: boolean[];
@@ -65,22 +65,16 @@ export async function createAttrEnv(
 	return {
 		vault,
 		tree,
+		store: tree.getStore(),
 		orchestrator,
 		flagWrites,
 		flag: () => flag,
 		setFlag: (v) => {
 			flag = v;
 		},
-		folderJson: (tagPath = TAG) => {
-			const file = join(
-				vault.basePath,
-				".TagNodeMeta",
-				`${createHash("sha256").update(tagPath).digest("hex")}.json`,
-			);
-			return existsSync(file)
-				? (JSON.parse(readFileSync(file, "utf-8")) as Record<string, unknown>)
-				: null;
-		},
+		// What the store holds. After an awaited operation this is also what is on disk.
+		folderJson: (tagPath = TAG) =>
+			(tree.getStore().get(tagPath) as Record<string, unknown> | undefined) ?? null,
 		dispose: () => vault.dispose(),
 	};
 }

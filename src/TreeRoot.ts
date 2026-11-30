@@ -1,7 +1,5 @@
 import { App, TFile, TFolder } from "obsidian";
 import { logger } from "./utils/logger";
-import { hashTagPath } from "./utils/hash";
-import { normalizeTag } from "./utils/tags";
 import type {
 	ITreeRoot,
 	ITagNode,
@@ -13,12 +11,10 @@ import type {
 } from "./interfaces";
 import { TagNode } from "./TagNode";
 import { FileLeaf } from "./FileLeaf";
-import { getVaultBasePath } from "./utils/obsidianShims";
+import { FolderMetaStore } from "./io/folderMetaStore";
 import type { MetaRecord } from "./types/frontmatter";
 import type { ReadMode } from "./utils/frontmatter";
 import { parseExcludedFolders } from "./utils/excludedFolders";
-import * as fs from "fs";
-import * as path from "path";
 
 import type { TagFolderPluginSettings } from "./settings";
 
@@ -67,6 +63,9 @@ export class TreeRoot implements ITreeRoot {
 	 * Used for file access, metadata operations, and tree computation.
 	 */
 	private app: App;
+
+	/** The folder metadata files in `.TagNodeMeta`, loaded once before the first build. */
+	private store: FolderMetaStore;
 
 	private settings: TagFolderPluginSettings;
 
@@ -117,8 +116,9 @@ export class TreeRoot implements ITreeRoot {
 	 * @param app - The Obsidian App instance for vault access and file operations
 	 * @param excludedFolders - Optional set of folder paths to skip during computation
 	 */
-	private constructor(app: App, settings: TagFolderPluginSettings) {
+	private constructor(app: App, settings: TagFolderPluginSettings, store: FolderMetaStore) {
 		this.app = app;
+		this.store = store;
 		this.excludedFolders = new Set<string>();
 
 		// retrieve the excluded folders from the obsidian settings. in obsidian, the excluded folders is a simple text box where each path to be expluded is placed on a separate line.
@@ -132,8 +132,20 @@ export class TreeRoot implements ITreeRoot {
 		this.rootTagNode = null as unknown as ITagNode;
 	}
 
-	public static async create(app: App, settings: TagFolderPluginSettings): Promise<TreeRoot> {
-		const instance = new TreeRoot(app, settings);
+	/**
+	 * Builds the tree. Without `store` a new one over the vault adapter is created and loaded,
+	 * which is what the plugin does at start. A store that is passed in must be loaded already.
+	 */
+	public static async create(
+		app: App,
+		settings: TagFolderPluginSettings,
+		store?: FolderMetaStore,
+	): Promise<TreeRoot> {
+		if (!store) {
+			store = new FolderMetaStore(app.vault.adapter);
+			await store.load();
+		}
+		const instance = new TreeRoot(app, settings, store);
 		instance.rootTagNode = instance.constructRootNode();
 		// The one build that reads the metadata cache: the first build after launch (A4-02).
 		await instance.recomputeTree(settings, "cached");
@@ -184,6 +196,11 @@ export class TreeRoot implements ITreeRoot {
 	 */
 	public getApp(): App {
 		return this.app;
+	}
+
+	/** The folder metadata store this tree uses. */
+	public getStore(): FolderMetaStore {
+		return this.store;
 	}
 
 	/**
@@ -399,7 +416,7 @@ export class TreeRoot implements ITreeRoot {
 						childName,
 						childName,
 						this.rootTagNode,
-						this.app,
+						this.store,
 						this.filePathToLeafMap,
 					);
 					this.rootTags.add(childNode);
@@ -481,7 +498,7 @@ export class TreeRoot implements ITreeRoot {
 			readMeta: () => ({ name: "", path: "" }),
 			renameNode: (newName: string) => false,
 			editPath: (newPath: string) => false,
-			updateMeta: (payload: MetaRecord) => false,
+			updateMeta: (payload: MetaRecord) => Promise.resolve(false),
 
 			// Removes specific tag from rootTags
 			removeChildNode: (childTagName: string): boolean => {
@@ -714,6 +731,9 @@ export class TreeRoot implements ITreeRoot {
 
 		// After computing tree from files, populate empty tag folders from metadata
 		this.populateEmptyTagFoldersFromMetadata();
+
+		// New tag folders write their metadata file in the background. Wait for those writes.
+		await this.store.whenIdle();
 
 		// Increment version counter and invalidate cache after tree recomputation
 		this.treeVersion++;
@@ -968,7 +988,7 @@ export class TreeRoot implements ITreeRoot {
 						segmentName,
 						currentPath,
 						this.rootTagNode,
-						this.app,
+						this.store,
 						this.filePathToLeafMap,
 					);
 					this.rootTags.add(rootTag);
@@ -1032,37 +1052,14 @@ export class TreeRoot implements ITreeRoot {
 	 */
 	private populateEmptyTagFoldersFromMetadata(): void {
 		try {
-			// Get the vault's base path
-			const vaultPath = getVaultBasePath(this.app);
-			const metaFolderPath = path.join(vaultPath, ".TagNodeMeta");
-
-			// Check if .TagNodeMeta folder exists
-			if (!fs.existsSync(metaFolderPath)) {
-				return; // No metadata folder, nothing to do
-			}
-
-			// Read all files in the metadata folder
-			const metadataFiles = fs.readdirSync(metaFolderPath);
-
-			// Process each metadata file
-			for (const filename of metadataFiles) {
-				// Skip non-.json files
-				if (!filename.endsWith(".json")) {
+			// The store only holds files whose name matches the hash of their own path.
+			for (const tagPath of this.store.allPaths()) {
+				if (tagPath.trim() === "") {
 					continue;
 				}
 
-				// Extract the tag path from the filename
-				const tagPath = this.extractTagPathFromFilename(filename, metaFolderPath);
-
-				if (!tagPath || tagPath.trim() === "") {
-					continue; // Invalid or empty path, skip
-				}
-
 				// Check if this tag path already exists in the tree
-				const existingNode = this.getNode(tagPath);
-
-				if (existingNode) {
-					// Node already exists, move on
+				if (this.getNode(tagPath)) {
 					continue;
 				}
 
@@ -1071,41 +1068,6 @@ export class TreeRoot implements ITreeRoot {
 			}
 		} catch (error) {
 			logger.error("Error populating empty tag folders from metadata:", error);
-		}
-	}
-
-	/**
-	 * Extracts the tag path from a metadata filename
-	 *
-	 * Parses the metadata filename which follows the format:
-	 * {path_with_underscores}_{base64_encoded_path}.json
-	 *
-	 * For example: "subject_math_c3ViamVjdC9tYXRo.json" -> "subject/math"
-	 *
-	 * @param filename - The name of the metadata file
-	 * @returns string - The extracted tag path, or empty string if not found
-	 */
-	private extractTagPathFromFilename(filename: string, metaFolderPath: string): string {
-		try {
-			let finMetafileName = path.join(metaFolderPath, filename);
-
-			let fileContent = fs.readFileSync(finMetafileName, "utf8");
-
-			let metadata: unknown = JSON.parse(fileContent);
-
-			let tagnodePath: string = (metadata as { path: string }).path;
-			if (typeof tagnodePath !== "string") {
-				return "";
-			}
-
-			tagnodePath = normalizeTag(tagnodePath);
-			const expectedBaseName = hashTagPath(tagnodePath);
-			const actualBaseName = path.parse(filename).name;
-
-			return actualBaseName === expectedBaseName ? tagnodePath : "";
-		} catch (error) {
-			logger.error(`Error extracting tag path from filename ${filename}:`, error);
-			return "";
 		}
 	}
 
@@ -1144,7 +1106,7 @@ export class TreeRoot implements ITreeRoot {
 						segmentName,
 						currentPath,
 						this.rootTagNode,
-						this.app,
+						this.store,
 						this.filePathToLeafMap,
 					);
 					this.rootTags.add(rootTag);

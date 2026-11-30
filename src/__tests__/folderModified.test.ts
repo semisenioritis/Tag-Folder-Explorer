@@ -3,12 +3,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-	metadataAddNewProperty,
-	metadataAppendToProperty,
-	metadataRemoveSpecificProperty,
-	metadataReplaceExistingProperty,
-} from "../fileEditor";
-import {
 	createAttrEnv,
 	orchestratorDriver,
 	TAG,
@@ -18,7 +12,7 @@ import {
 } from "./helpers/attributeHarness";
 
 // A4-15 (D-45): `modified` in a folder's JSON means "the last time this folder's data changed".
-// It is set in the lowest write layer (the metadata* functions of fileEditor), inside the same
+// It is set in the lowest write layer (the folder metadata store), inside the same
 // write, on every write that changes a value. A refused call, or one that would store what is
 // already stored, writes nothing and leaves `modified` alone. `created` is never touched.
 
@@ -39,11 +33,14 @@ function jsonPath(e: AttrEnv, tagPath = TAG): string {
 }
 
 /** Sets `modified` (and `created`) of the folder JSON to a known old time. */
-function stamp(e: AttrEnv, tagPath = TAG): void {
-	const json = e.folderJson(tagPath)!;
+async function stamp(e: AttrEnv, tagPath = TAG): Promise<void> {
+	await e.store.whenIdle();
+	const json = { ...e.folderJson(tagPath)! };
 	json.modified = OLD;
 	json.created = OLD;
 	writeFileSync(jsonPath(e, tagPath), JSON.stringify(json, null, 2), "utf-8");
+	// The store answers from memory, so read the file back in.
+	await e.store.load();
 }
 
 const rawText = (e: AttrEnv, tagPath = TAG) => readFileSync(jsonPath(e, tagPath), "utf-8");
@@ -78,7 +75,7 @@ describe("every folder attribute call", () => {
 		"%s.%s on a folder with no value yet: refreshed exactly when the content changed",
 		async (kind, op) => {
 			env = await createAttrEnv();
-			stamp(env);
+			await stamp(env);
 			const before = content(env);
 			const rawBefore = rawText(env);
 			await orchestratorDriver(env, kind, "folder").run(op, "Blue");
@@ -95,7 +92,7 @@ describe("every folder attribute call", () => {
 			env = await createAttrEnv();
 			const driver = orchestratorDriver(env, kind, "folder");
 			await driver.run("add", "Red");
-			stamp(env);
+			await stamp(env);
 			const before = content(env);
 			const rawBefore = rawText(env);
 			await driver.run(op, "Blue");
@@ -118,7 +115,7 @@ describe("every folder attribute call", () => {
 		["bookmark", "cycle"],
 	])("%s.%s refreshes modified even for the first value of the attribute", async (kind, op) => {
 		env = await createAttrEnv();
-		stamp(env);
+		await stamp(env);
 		const result = await orchestratorDriver(env, kind, "folder").run(op, "Blue");
 		expect(result.success).toBe(true);
 		expect(env.folderJson()!.modified).not.toBe(OLD);
@@ -128,7 +125,7 @@ describe("every folder attribute call", () => {
 		env = await createAttrEnv();
 		const driver = orchestratorDriver(env, "pinned", "folder");
 		await driver.run("add");
-		stamp(env);
+		await stamp(env);
 		const rawBefore = rawText(env);
 		const result = await driver.run("add");
 		expect(result.success).toBe(false);
@@ -136,34 +133,34 @@ describe("every folder attribute call", () => {
 	});
 });
 
-describe("the metadata write functions", () => {
+describe("the folder metadata store writes", () => {
 	async function setup() {
 		env = await createAttrEnv();
-		stamp(env);
+		await stamp(env);
 		return env;
 	}
 
 	it("metadataAddNewProperty refreshes modified when it adds a key, and skips an existing key", async () => {
 		const e = await setup();
-		expect(metadataAddNewProperty(e.vault.app, TAG, { extra: "x" })).toBe(true);
+		expect(await e.store.add(TAG, { extra: "x" })).toBe(true);
 		const afterAdd = e.folderJson()!;
 		expect(afterAdd.extra).toBe("x");
 		expect(afterAdd.modified).not.toBe(OLD);
 		expect(afterAdd.created).toBe(OLD);
 
-		stamp(e);
+		await stamp(e);
 		const raw = rawText(e);
-		expect(metadataAddNewProperty(e.vault.app, TAG, { extra: "different" })).toBe(true);
+		expect(await e.store.add(TAG, { extra: "different" })).toBe(true);
 		expect(rawText(e)).toBe(raw);
 	});
 
 	it("metadataReplaceExistingProperty writes only when a value changes", async () => {
 		const e = await setup();
 		const raw = rawText(e);
-		expect(metadataReplaceExistingProperty(e.vault.app, TAG, { description: "" })).toBe(true);
+		expect(await e.store.replace(TAG, { description: "" })).toBe(true);
 		expect(rawText(e), "same value: nothing written").toBe(raw);
 
-		expect(metadataReplaceExistingProperty(e.vault.app, TAG, { description: "new" })).toBe(
+		expect(await e.store.replace(TAG, { description: "new" })).toBe(
 			true,
 		);
 		expect(e.folderJson()!.description).toBe("new");
@@ -173,7 +170,7 @@ describe("the metadata write functions", () => {
 
 	it("a modified value passed together with other keys is ignored", async () => {
 		const e = await setup();
-		metadataReplaceExistingProperty(e.vault.app, TAG, {
+		await e.store.replace(TAG, {
 			description: "new",
 			modified: "1999-01-01T00:00:00.000Z",
 		});
@@ -184,7 +181,7 @@ describe("the metadata write functions", () => {
 
 	it("a payload with only modified is a deliberate touch and refreshes it", async () => {
 		const e = await setup();
-		metadataReplaceExistingProperty(e.vault.app, TAG, { modified: "1999-01-01T00:00:00.000Z" });
+		await e.store.replace(TAG, { modified: "1999-01-01T00:00:00.000Z" });
 		const modified = String(e.folderJson()!.modified);
 		expect(modified).not.toBe(OLD);
 		expect(modified).not.toBe("1999-01-01T00:00:00.000Z");
@@ -194,24 +191,24 @@ describe("the metadata write functions", () => {
 	it("metadataRemoveSpecificProperty writes only when the key exists", async () => {
 		const e = await setup();
 		const raw = rawText(e);
-		expect(metadataRemoveSpecificProperty(e.vault.app, TAG, "nope")).toBe(true);
+		expect(await e.store.removeProperty(TAG, "nope")).toBe(true);
 		expect(rawText(e)).toBe(raw);
 
-		expect(metadataRemoveSpecificProperty(e.vault.app, TAG, "raindropLink")).toBe(true);
+		expect(await e.store.removeProperty(TAG, "raindropLink")).toBe(true);
 		expect(e.folderJson()!.raindropLink).toBeUndefined();
 		expect(e.folderJson()!.modified).not.toBe(OLD);
 	});
 
 	it("metadataAppendToProperty refreshes modified", async () => {
 		const e = await setup();
-		expect(metadataAppendToProperty(e.vault.app, TAG, { list: ["a"] })).toBe(true);
+		expect(await e.store.append(TAG, { list: ["a"] })).toBe(true);
 		expect(e.folderJson()!.modified).not.toBe(OLD);
 		expect(e.folderJson()!.created).toBe(OLD);
 	});
 
 	it("nothing is created or written for an empty payload on a missing file", async () => {
 		const e = await setup();
-		expect(metadataAddNewProperty(e.vault.app, "no-such-folder", {})).toBe(true);
+		expect(await e.store.add("no-such-folder", {})).toBe(true);
 		expect(e.folderJson("no-such-folder")).toBeNull();
 	});
 });
@@ -219,12 +216,12 @@ describe("the metadata write functions", () => {
 describe("write paths of the orchestrator", () => {
 	it("updateFolderDescription refreshes modified for a new text, not for the same text", async () => {
 		env = await createAttrEnv();
-		stamp(env);
+		await stamp(env);
 		await env.orchestrator.updateFolderDescription(TAG, { description: "hello" });
 		expect(env.folderJson()!.description).toBe("hello");
 		expect(env.folderJson()!.modified).not.toBe(OLD);
 
-		stamp(env);
+		await stamp(env);
 		const raw = rawText(env);
 		await env.orchestrator.updateFolderDescription(TAG, { description: "hello" });
 		expect(rawText(env)).toBe(raw);
@@ -232,7 +229,7 @@ describe("write paths of the orchestrator", () => {
 
 	it("updateFolderRaindropioLink refreshes modified", async () => {
 		env = await createAttrEnv();
-		stamp(env);
+		await stamp(env);
 		await env.orchestrator.updateFolderRaindropioLink(TAG, {
 			raindropLink: "https://app.raindrop.io/x",
 		});
@@ -242,7 +239,7 @@ describe("write paths of the orchestrator", () => {
 
 	it("renameFolder keeps created and refreshes modified (path and name change)", async () => {
 		env = await createAttrEnv();
-		stamp(env);
+		await stamp(env);
 		const result = await env.orchestrator.renameFolder(TAG, "renamed");
 		expect(result.success).toBe(true);
 		const renamed = env.folderJson("renamed")!;
@@ -257,7 +254,7 @@ describe("write paths of the orchestrator", () => {
 			"a.md": { frontmatter: { tags: ["top/work"] } },
 			"b.md": { frontmatter: { tags: ["dest"] } },
 		});
-		for (const path of ["top", "top/work", "dest"]) stamp(env, path);
+		for (const path of ["top", "top/work", "dest"]) await stamp(env, path);
 		const result = await env.orchestrator.moveFolderToFolder("top", "dest", "top/work");
 		expect(result.success).toBe(true);
 		expect(env.folderJson("top")!.modified).not.toBe(OLD);
