@@ -104,7 +104,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 3.4 Remove dead code and duplicates (A2-04)
     - Delete `writeToRollbackRegister`, the four `*Test` event handlers and commented-out code
-    - Add a no-op `Journal` hook; write `docs/rollback-design.md`
+    - Add a no-op `Journal` hook (the write-up `docs/rollback-design.md` is task 9.6, A6-06)
     - Keep one hash helper and one vault-path helper; use `import type` where needed
     - The file-name sanitisers collapsed here were removed later in A3-04, because names are checked and not cleaned (D-38, D-39)
     - _Requirements: 3.8, 3.9, 3.10, 3.12_
@@ -528,10 +528,11 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Executed: D-33 default applied (`display()` stays, `minAppVersion` stays 1.7.2, one accepted `settings-tab/prefer-setting-definitions` finding). `normalizeSettings(raw)` in `settings.ts` fills missing or wrong-typed fields with defaults, drops unknown fields and returns a new object; `loadSettings` uses it and the plugin's initial `settings` is a copy of `DEFAULT_SETTINGS`. Tests in `src/__tests__/settings.test.ts`
     - _Requirements: 8.9, 8.12, 8.13_
 
-  - [ ] 9.6 Write the design docs (A6-06)
+  - [x] 9.6 Write the design docs (A6-06)
     - Write `docs/rollback-design.md`; `docs/lock-design.md` already exists (A2-01), so review and extend it
     - The `docs/lock-design.md` review records the A4-17 state tables and notes that the D-35 description ("overwrites `SelfLegend`") was corrected by A4-12 (D-42)
     - Link the Manual_Checklist
+    - Executed: `docs/rollback-design.md` and `docs/architecture.md` written; `docs/lock-design.md` reviewed and extended with the A4-12 to A4-17 fixes (D-42, D-43, D-44, D-48) and updated known gaps; `README.md` links the four design notes and the Manual_Checklist; `docs/architecture.md` stays a pointer until B8-03
     - _Requirements: 8.10_
 
 - [ ] 10. Checkpoint - Phase A complete
