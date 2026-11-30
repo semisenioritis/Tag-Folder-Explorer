@@ -53,3 +53,9 @@ Removal of unsafe code. The command keeps working and no longer touches the body
 ## Depends on
 
 A7, A4-02.
+
+## Result (done)
+- Deleted from `fileEditor.ts`: `extractAllTagsFromFileBody`, `removeTagFromFileBody`, `removeTagFromFile`, `replaceTagInFileBody`, `replaceTagInFile`, `convertBodyTagsToYaml`. Also deleted `readAllTagsFromFile`, `hasTag` and `hasTagAnywhere`: no caller anywhere (usage check), and `readAllTagsFromFile` mixed in body tags, which D-02 rules out.
+- `shiftTagsFromBodyToMetadata` was already copy-only (it never wrote the body). It now reads the note once with `vault.read` (not the metadata cache), finds tags with the new pure parser `utils/bodyTags.ts` (skips the properties block, fenced code, inline code, headings, numbers), and writes only through `processFrontMatter`. It does not write when there is nothing to add.
+- Behavior change: a body tag the plugin cannot use (for example `#café`) used to abort the whole command with the failure notice. It is now skipped and the other tags are added.
+- Tests: `src/__tests__/pullTags.test.ts` (18 tests, 9 fail on the old code). Manual checklist items updated. README text (YAML-only scope) is still due in A6-03.

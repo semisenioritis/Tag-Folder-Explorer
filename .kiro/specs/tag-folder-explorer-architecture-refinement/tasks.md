@@ -128,7 +128,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 4.3_
 
   - [x] 4.3 Handle errors in commands and `activateTagExplorerView` (A3-03)
-    - Executed: pull-tags command shows "Open a note first." with no active file, and "Could not move tags into properties." on a `false` result or a thrown error; success shows nothing
+    - Executed: pull-tags command shows "Open a note first." with no active file, and "Could not move tags into properties." on a `false` result or a thrown error; success shows nothing; after A4-09 (task 7.9) this notice appears only when the note cannot be read or written, and an unusable tag no longer causes it
     - Executed: command and ribbon call `openTagExplorer()` (`void`, `try/catch`), which shows "Could not open the tag explorer." on failure; `activateTagExplorerView` awaits `revealLeaf`
     - Executed: `initializeTreeSafely()` wraps tree building on both startup paths (layout ready and the `resolved` listener, which A4-03 later removed): one Notice "Tag folder explorer could not build the tag tree.", services reset to null, no rejection
     - Messages were plain `new Notice(...)` here; task 4.5 (A3-05) moved them: the wording now lives in `utils/messages.ts` and the notices go through `utils/notify.ts`
@@ -308,6 +308,13 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Write the tests first; they must fail on the old function if it edits the body. Cover fenced code, inline code, headings, frontmatter tags, a note with no body tags, a second run and a byte-for-byte body check
     - Check what the old code does to the body when the task starts; if it removed the tags, that is a recorded behavior change
     - Keep the D-34 drag-and-drop behavior
+    - Executed: deleted the six body-tag functions plus `readAllTagsFromFile`, `hasTag` and `hasTagAnywhere` from `fileEditor.ts` (no caller; `readAllTagsFromFile` mixed in body tags, which D-02 rules out)
+    - Executed: `shiftTagsFromBodyToMetadata` reads the note once with `vault.read`, finds tags with the pure parser `utils/bodyTags.ts` (skips the properties block, fenced code, inline code, headings and numbers), and writes only through `processFrontMatter`; it does not write when there is nothing to add; the note body is never written
+    - Behavior change: a body tag the plugin cannot use, such as `#café`, is skipped and the other tags are added; before, the whole command failed with the failure notice
+    - Tests: `src/__tests__/pullTags.test.ts` (18 tests, 9 fail on the old code)
+    - Manual checks updated in `docs/manual-test-checklist.md` (tagged "after A4-09")
+    - README text (YAML-only scope) is still due in A6-03
+    - Left unchecked until the manual checks are recorded in the Run record (owner runs them)
     - _Requirements: 6.13, 6.14, 6.15, 6.17_
 
   - [ ]* 7.10 Write property test for tag reading independent of cache state
