@@ -68,3 +68,11 @@ Yes, for lock features that the UI does not expose yet. The one visible effect i
 ## Depends on
 
 A7-03. Do it with A4-12 and A4-13, which touch the same methods. A4-12 covers set and clear for folders, A4-13 covers set for notes, this task covers every lock and unlock.
+
+## Result (done)
+- Note legend and note pinned (`addLegendLockToFile`, `removeLegendLockFromFile`, `addPinnedLockToFile`, `removePinnedLockFromFile`) all use one private method, `transitionNoteLock` in `orchestrator.ts`. It decides the transition from the state table, checks the current properties first (a refused call writes nothing), then repeats the decision inside the single `processFrontMatter` call that makes the change. Lock acts on the color the entry already has (the color argument is only used when the tag path has no entry), unlock gives the entry back to the color that held the lock, a tag path never ends up owned and locked at once, and an entry an older version left under two colors ends up in one. Entries of other tag paths in the same lists are kept.
+- Folder pinned lock and unlock (`addPinnedLockToFolder`, `removePinnedLockFromFolder`) follow the table: lock on a locked folder is refused and writes nothing (it used to write the same value and then report "already locked"); unlock only works while locked and keeps the folder pinned, and unlock on a folder that was never pinned is refused with "Folder is already unlocked" (it used to pin it). Both write through `writeFolderPinned`.
+- The folder legend rows of the table were already met by A4-12 and are tested here again.
+- Existing messages are kept. The new refusal reached by this task is the unlock-on-owned text for the legend when a different color is passed ("Legend is already unlocked" instead of "Legend doesn't exist").
+- Tests: `lockStateMachine.test.ts` (56 tests: every lock and unlock row of the four tables with a refused call checked to write nothing, lock then unlock round trips for every color, entries of other tag paths, two changes to one list started together, and four 300-step random sequences with fixed seeds checking the invariants). 11 fail on the old code. One scenario in `attributeScenarios.ts` that pinned the folder pin quirk now expects the refusal.
+- Not in this task: `cycle` and `update` were not rewritten; they keep refusing on a locked entry as before.

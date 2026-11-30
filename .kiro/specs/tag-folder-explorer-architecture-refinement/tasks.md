@@ -233,7 +233,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Tests: `src/__tests__/freshRead.test.ts`; the fake vault gained `staleCache()` and `uncached` and records `vault.read` and `processFrontMatter` calls; `yaml` is a dev dependency used by the mock `parseYaml`
     - Manual checks added to `docs/manual-test-checklist.md` (tagged "after A4-02"): reading never edits notes, unusual property forms read the same, a pin shows at once, and startup is the only build that trusts the cache
     - One-time manual step: Obsidian's own parser differs from the `yaml` package used in the test mock, so compare the fresh reader against `processFrontMatter` on a sample set of notes in a test vault
-    - Not done here: the debounce, which was done in A4-04 (task 7.4); the `cache` argument of the `changed` event is deliberately never used (D-50); making the read and write of lock changes one atomic call (A4-17) and of the other attribute changes (B3)
+    - Not done here: the debounce, which was done in A4-04 (task 7.4); the `cache` argument of the `changed` event is deliberately never used (D-50); making the read and write of lock changes one atomic call (done later in A4-17, task 7.22) and of the other attribute changes (B3)
     - Left unchecked until the manual parser comparison is recorded
     - _Requirements: 6.2, 6.3, 6.4, 6.16, 6.48, 6.49, 6.51_
 
@@ -419,11 +419,17 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Side effect: a reader called inside an operation no longer needs `owner = false` to work and cannot leave the flag set
     - _Requirements: 6.38, 6.45_
 
-  - [ ] 7.22 Lock and unlock as safe state transitions (A4-17, D-48)
+  - [x] 7.22 Lock and unlock as safe state transitions (A4-17, D-48)
     - Tests first: add `lockStateMachine.test.ts` with every state and operation of the four tables in the design (note legend, note pinned, folder legend, folder pinned): new state, outcome, error text, and byte-identical data with `modified` untouched after a refused call
     - Add the concurrency test for notes (a `lock` and a second change started without an await between them; neither overwrites the other's list) and one randomized sequence test with a fixed seed that checks the invariants
     - Implement inside the current methods, with no new files: one `processFrontMatter` callback for notes, one read-check-write for folders; fix the refused-path write of `addPinnedLockToFolder`, the pin created by `removePinnedLockFromFolder`, and the two entries left by `addLegendLockToFile`
     - Lock then unlock returns the note or folder to its previous state, color included; flip the "current behavior" lock scenarios in A7-03; keep the unused `metadata` variables of the lock methods (D-17)
+    - Executed: the four note lock methods (`addLegendLockToFile`, `removeLegendLockFromFile`, `addPinnedLockToFile`, `removePinnedLockFromFile`) use one private method, `transitionNoteLock` in `orchestrator.ts`. It decides the transition from the state table and checks the current properties first, so a refused call writes nothing. It then repeats the decision inside the single `processFrontMatter` call that makes the change. Lock keeps the color the entry already has (the color argument is only used when the tag path has no entry), and unlock gives the entry back to the color that held the lock. A tag path never ends up both owned and locked, an entry an older version left under two colors ends up in one, and entries of other tag paths in the same lists are kept
+    - Executed: `addPinnedLockToFolder` and `removePinnedLockFromFolder` follow the table and write through `writeFolderPinned`. Lock on a locked folder is refused and writes nothing (it used to write the same value and then report "already locked"). Unlock works only while locked and keeps the folder pinned. Unlock on a folder that was never pinned is refused with "Folder is already unlocked" (it used to pin it)
+    - Executed: the folder legend rows of the table were already met by A4-12 (task 7.17) and are tested again here
+    - Executed: existing messages are kept. The one new refusal text is "Legend is already unlocked" instead of "Legend doesn't exist", when unlock gets a different color for an entry that is not locked
+    - Executed: tests are `src/__tests__/lockStateMachine.test.ts` (56 tests: every lock and unlock row of the four tables with a refused call checked to write nothing, lock then unlock round trips for every color, entries of other tag paths, two changes to one list started together, and four 300-step random sequences with fixed seeds that check the invariants; 11 fail on the old code). One scenario in `attributeScenarios.ts` that pinned the folder pin quirk now expects the refusal
+    - Not done here: `cycle` and `update` were not rewritten; they keep refusing on a locked entry as before
     - _Requirements: 6.39, 6.40, 6.41, 6.42, 6.43, 6.45, 6.46, 6.47_
 
   - [ ]* 7.23 Write property tests for rename and lock release

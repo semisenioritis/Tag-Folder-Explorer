@@ -293,10 +293,10 @@ export const scenarios: Scenario[] = [
 		],
 	},
 	{
-		name: "current behavior: unlock on a folder that was never pinned pins it",
+		name: "unlock on a folder that was never pinned is refused and writes nothing (A4-17)",
 		kind: "pinned",
 		target: "folder",
-		steps: [ok("unlock", { pinned: true, locked: false })],
+		steps: [no("unlock", "Folder is already unlocked", null)],
 	},
 	{
 		name: "remove on a folder with no pin state writes an unpinned state",
