@@ -279,6 +279,8 @@ export default class TagFolderPlugin extends Plugin {
 	 * message instead of mounting (A4-03).
 	 */
 	private treeStatus: "building" | "ready" | "failed" = "building";
+	/** Passes file changes made outside the plugin to the tree. Created before the tree is built. */
+	private eventListener: EventListener | null = null;
 	treeRoot: TreeRoot | null = null;
 	controller: ControllerInterface | null = null;
 	model: ModelInterface | null = null;
@@ -368,6 +370,8 @@ export default class TagFolderPlugin extends Plugin {
 			this.controller = null;
 			this.model = null;
 			this.treeStatus = "failed";
+			this.eventListener?.dispose();
+			this.eventListener = null;
 			notifyError(MESSAGES.buildTreeFailed, error);
 		}
 		// Views opened before this point are showing a message. Tell them to render.
@@ -399,6 +403,12 @@ export default class TagFolderPlugin extends Plugin {
 	 * This is called after both the layout and metadata cache are resolved.
 	 */
 	private async initializeTree(): Promise<void> {
+		// Listen for file changes before the tree is built, so a note that changes meanwhile (or that
+		// Obsidian re-indexes because it was edited while Obsidian was closed) is not missed. The
+		// listener holds what it receives until the orchestrator is attached below.
+		this.eventListener = new EventListener(this);
+		this.eventListener.registerListeners();
+
 		// Construct the tag tree structure
 		this.treeRoot = await TreeRoot.create(this.app, this.settings);
 
@@ -410,9 +420,8 @@ export default class TagFolderPlugin extends Plugin {
 
 		this.model = new ModelInterface(this.treeRoot, this.app);
 
-		// Register event listeners for external file changes
-		const eventListener = new EventListener(this, orchestrator);
-		eventListener.registerListeners();
+		// From now on the listener passes external file changes to the orchestrator
+		this.eventListener.attach(orchestrator);
 
 		// Note: Initial tree construction doesn't broadcast since no views exist yet
 		// When tree is modified later (e.g., by orchestrator), call this.broadcastTreeUpdate()
@@ -489,6 +498,9 @@ export default class TagFolderPlugin extends Plugin {
 
 	onunload() {
 		logger.debug("Tag Folder Plugin unloaded");
+		// Stop the listener first: it clears the timers of changes that are still waiting
+		this.eventListener?.dispose();
+		this.eventListener = null;
 		activeDocument.body.classList.remove(this.HIDE_OBSIDIAN_METADATA_CLASS);
 
 		// Clean up the tree reference

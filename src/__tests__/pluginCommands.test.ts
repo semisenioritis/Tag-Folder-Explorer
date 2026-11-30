@@ -19,6 +19,7 @@ vi.mock("../fileEditor", async (importOriginal) => ({
 }));
 
 import TagFolderPlugin from "../main";
+import { EventListener } from "../eventlistener";
 
 /** The mock Notice records what was shown; the real obsidian types do not know about that. */
 const notices = () => Notice as unknown as { shown: string[]; reset(): void };
@@ -30,6 +31,14 @@ interface Deferred {
 	resolve(): void;
 	reject(error: unknown): void;
 }
+function deferredValue<T>() {
+	let resolve!: (value: T) => void;
+	const promise = new Promise<T>((res) => {
+		resolve = res;
+	});
+	return { promise, resolve };
+}
+
 function deferred(): Deferred {
 	let resolve!: () => void;
 	let reject!: (error: unknown) => void;
@@ -40,9 +49,8 @@ function deferred(): Deferred {
 	return { promise, resolve, reject };
 }
 
-function makeEnv(options: { resolved?: boolean } = {}) {
+function makeEnv() {
 	let layoutReady: (() => unknown) | undefined;
-	let resolvedHandler: (() => unknown) | undefined;
 	const leaf = { setViewState: vi.fn((_state: unknown) => Promise.resolve()) };
 	const workspace = {
 		onLayoutReady: (cb: () => unknown) => {
@@ -56,14 +64,11 @@ function makeEnv(options: { resolved?: boolean } = {}) {
 	const app = {
 		workspace,
 		metadataCache: {
-			resolvedLinks: options.resolved === false ? undefined : {},
-			on: vi.fn((_name: string, cb: () => unknown) => {
-				resolvedHandler = cb;
-				return { ref: true };
-			}),
+			resolvedLinks: {},
+			on: vi.fn((_name: string, _cb: unknown) => ({ ref: true })),
 			offref,
 		},
-		vault: { on: vi.fn(() => ({})) },
+		vault: { on: vi.fn((_name: string, _cb: unknown) => ({})) },
 	};
 	const plugin = new TagFolderPlugin(app as never, {} as never);
 	const command = (id: string) => {
@@ -84,7 +89,6 @@ function makeEnv(options: { resolved?: boolean } = {}) {
 		command,
 		ribbon,
 		layoutReady: () => layoutReady!(),
-		resolved: () => resolvedHandler!(),
 	};
 }
 
@@ -238,13 +242,79 @@ describe("building the tag tree at startup", () => {
 		// never run. The build does not need to wait either: a note without a cache entry is read
 		// from disk (A4-02). The `resolved` event also fires after every later edit, so a listener
 		// for it would rebuild the tree again and again.
-		const env = makeEnv({ resolved: false });
+		const env = makeEnv();
 		await env.plugin.onload();
 		await env.layoutReady();
 		expect(h.createTree).toHaveBeenCalledTimes(1);
 		expect(env.plugin.treeRoot).not.toBeNull();
-		expect(env.app.metadataCache.on).not.toHaveBeenCalled();
+		const events = env.app.metadataCache.on.mock.calls.map((c) => c[0]);
+		expect(events).not.toContain("resolved");
 		expect(env.offref).not.toHaveBeenCalled();
+	});
+
+	it("listens for file changes before the tree is built, so nothing that changes meanwhile is missed (A4-04)", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		const building = deferredValue<unknown>();
+		h.createTree.mockReturnValue(building.promise);
+
+		const startup = env.layoutReady();
+		await flush();
+
+		// the build is still running, and the listener is already subscribed
+		expect(env.plugin.getTreeStatus()).toBe("building");
+		expect(env.app.vault.on.mock.calls.map((c) => c[0]).sort()).toEqual([
+			"create",
+			"delete",
+			"modify",
+			"rename",
+		]);
+		expect(env.app.metadataCache.on.mock.calls.map((c) => c[0])).toEqual(["changed"]);
+
+		building.resolve({ getTreeVersion: () => 1, getSortedTree: () => ({}) });
+		await startup;
+		expect(env.plugin.getTreeStatus()).toBe("ready");
+	});
+
+	it("subscribes once, however the build ends up", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		await env.layoutReady();
+
+		expect(env.app.vault.on).toHaveBeenCalledTimes(4);
+		expect(env.app.metadataCache.on).toHaveBeenCalledTimes(1);
+	});
+
+	it("stops the listener when the build fails, so no timer or held event is left", async () => {
+		const dispose = vi.spyOn(EventListener.prototype, "dispose");
+		const env = makeEnv();
+		await env.plugin.onload();
+		h.createTree.mockRejectedValue(new Error("vault unreadable"));
+
+		await env.layoutReady();
+
+		expect(dispose).toHaveBeenCalledTimes(1);
+		dispose.mockRestore();
+	});
+
+	it("stops the listener when the plugin unloads", async () => {
+		const dispose = vi.spyOn(EventListener.prototype, "dispose");
+		const env = makeEnv();
+		await env.plugin.onload();
+		await env.layoutReady();
+		expect(dispose).not.toHaveBeenCalled();
+
+		env.plugin.onunload();
+
+		expect(dispose).toHaveBeenCalledTimes(1);
+		dispose.mockRestore();
+	});
+
+	it("unloading before the tree was built does not fail", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+
+		expect(() => env.plugin.onunload()).not.toThrow();
 	});
 
 	it("reports the build status: building, then ready", async () => {

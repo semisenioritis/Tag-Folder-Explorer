@@ -58,6 +58,45 @@ export class Orchestrator {
     }
 
 
+    /** How many batchTreeUpdates calls are running. While it is above 0, tree changes are only recorded. */
+    private batchDepth = 0;
+    /** Whether a sync handler changed the tree during the running batch. */
+    private batchDirty = false;
+
+    /**
+     * The tree was changed by a sync handler: drops the serialized copies and tells the views.
+     * Inside batchTreeUpdates this only records the change, and the outermost batch does it once.
+     */
+    private treeChanged(): void {
+        if (this.batchDepth > 0) {
+            this.batchDirty = true;
+            return;
+        }
+        this.treeRoot.invalidateCache();
+        this.plugin.broadcastTreeUpdate();
+    }
+
+    /**
+     * Runs several sync handlers as one update. Each handler still changes the tree at once, but the
+     * cache is invalidated and the views are told only when the outermost batch ends, and only if a
+     * handler changed something. Used for a burst of file events (a sync tool, a git pull), so that
+     * 200 changed notes serialize the whole tree once instead of 200 times.
+     *
+     * An error in `work` is passed on, after the views were told about what did change.
+     */
+    async batchTreeUpdates(work: () => Promise<void>): Promise<void> {
+        this.batchDepth++;
+        try {
+            await work();
+        } finally {
+            this.batchDepth--;
+            if (this.batchDepth === 0 && this.batchDirty) {
+                this.batchDirty = false;
+                this.treeChanged();
+            }
+        }
+    }
+
     /**
      * Integrates an externally created file into the virtual tag tree
      * 
@@ -116,11 +155,7 @@ export class Orchestrator {
             }
 
 
-            // Invalidate cache
-            this.treeRoot.invalidateCache();
-
-            // Trigger frontend refresh
-            this.plugin.broadcastTreeUpdate();
+            this.treeChanged();
 
         } catch (error) {
             logger.error("Error in syncExternalFileCreation:", error);
@@ -169,11 +204,7 @@ export class Orchestrator {
             }
 
 
-            // Invalidate cache
-            this.treeRoot.invalidateCache();
-            
-            // Trigger frontend refresh
-            this.plugin.broadcastTreeUpdate();
+            this.treeChanged();
 
         } catch (error) {
             logger.error("Error in syncExternalFileRename:", error);
@@ -251,11 +282,7 @@ export class Orchestrator {
             }
 
 
-            // Invalidate cache
-            this.treeRoot.invalidateCache();
-            
-            // Trigger frontend refresh
-            this.plugin.broadcastTreeUpdate();
+            this.treeChanged();
 
         } catch (error) {
             logger.error("Error in syncExternalFileModify:", error);
@@ -297,11 +324,7 @@ export class Orchestrator {
             }
 
 
-            // Invalidate cache
-            this.treeRoot.invalidateCache();
-            
-            // Trigger frontend refresh
-            this.plugin.broadcastTreeUpdate();
+            this.treeChanged();
 
         } catch (error) {
             logger.error("Error in syncExternalFileDelete:", error);
