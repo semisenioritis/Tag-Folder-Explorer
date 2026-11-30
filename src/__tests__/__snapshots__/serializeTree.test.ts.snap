@@ -1,0 +1,491 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`TreeRoot.getSortedTree > serializes the tree in ascending order 1`] = `
+{
+  "allFiles": [
+    {
+      "name": "loose",
+      "path": "Alpha/loose.md",
+      "tagpath": "",
+    },
+    {
+      "name": "n1",
+      "path": "n1.md",
+    },
+    {
+      "name": "n2",
+      "path": "n2.md",
+    },
+    {
+      "name": "n3",
+      "path": "Zed/n3.md",
+    },
+    {
+      "name": "zeta",
+      "path": "zeta.md",
+      "tagpath": "",
+    },
+  ],
+  "allTagNodeFolders": [
+    {
+      "children": [
+        {
+          "children": [],
+          "files": [],
+          "name": "old",
+          "parentPath": "archive",
+          "path": "archive/old",
+          "totalFileCount": 0,
+        },
+      ],
+      "files": [],
+      "name": "archive",
+      "parentPath": "",
+      "path": "archive",
+      "totalFileCount": 0,
+    },
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "n3",
+          "path": "Zed/n3.md",
+        },
+      ],
+      "name": "deep",
+      "parentPath": "work/plan",
+      "path": "work/plan/deep",
+      "totalFileCount": 1,
+    },
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "n1",
+          "path": "n1.md",
+        },
+      ],
+      "name": "hobby",
+      "parentPath": "",
+      "path": "hobby",
+      "totalFileCount": 1,
+    },
+    {
+      "children": [],
+      "files": [],
+      "name": "old",
+      "parentPath": "archive",
+      "path": "archive/old",
+      "totalFileCount": 0,
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "files": [
+            {
+              "name": "n3",
+              "path": "Zed/n3.md",
+            },
+          ],
+          "name": "deep",
+          "parentPath": "work/plan",
+          "path": "work/plan/deep",
+          "totalFileCount": 1,
+        },
+      ],
+      "files": [
+        {
+          "name": "n1",
+          "path": "n1.md",
+        },
+      ],
+      "name": "plan",
+      "parentPath": "work",
+      "path": "work/plan",
+      "totalFileCount": 2,
+    },
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "children": [],
+              "files": [
+                {
+                  "name": "n3",
+                  "path": "Zed/n3.md",
+                },
+              ],
+              "name": "deep",
+              "parentPath": "work/plan",
+              "path": "work/plan/deep",
+              "totalFileCount": 1,
+            },
+          ],
+          "files": [
+            {
+              "name": "n1",
+              "path": "n1.md",
+            },
+          ],
+          "name": "plan",
+          "parentPath": "work",
+          "path": "work/plan",
+          "totalFileCount": 2,
+        },
+      ],
+      "files": [
+        {
+          "name": "n2",
+          "path": "n2.md",
+        },
+      ],
+      "name": "work",
+      "parentPath": "",
+      "path": "work",
+      "totalFileCount": 3,
+    },
+  ],
+  "emptyTagNodes": [
+    {
+      "children": [],
+      "files": [],
+      "name": "old",
+      "parentPath": "archive",
+      "path": "archive/old",
+      "totalFileCount": 0,
+    },
+  ],
+  "rootTags": [
+    {
+      "children": [
+        {
+          "children": [],
+          "files": [],
+          "name": "old",
+          "parentPath": "archive",
+          "path": "archive/old",
+          "totalFileCount": 0,
+        },
+      ],
+      "files": [],
+      "name": "archive",
+      "parentPath": "",
+      "path": "archive",
+      "totalFileCount": 0,
+    },
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "n1",
+          "path": "n1.md",
+        },
+      ],
+      "name": "hobby",
+      "parentPath": "",
+      "path": "hobby",
+      "totalFileCount": 1,
+    },
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "children": [],
+              "files": [
+                {
+                  "name": "n3",
+                  "path": "Zed/n3.md",
+                },
+              ],
+              "name": "deep",
+              "parentPath": "work/plan",
+              "path": "work/plan/deep",
+              "totalFileCount": 1,
+            },
+          ],
+          "files": [
+            {
+              "name": "n1",
+              "path": "n1.md",
+            },
+          ],
+          "name": "plan",
+          "parentPath": "work",
+          "path": "work/plan",
+          "totalFileCount": 2,
+        },
+      ],
+      "files": [
+        {
+          "name": "n2",
+          "path": "n2.md",
+        },
+      ],
+      "name": "work",
+      "parentPath": "",
+      "path": "work",
+      "totalFileCount": 3,
+    },
+  ],
+  "untaggedFiles": [
+    {
+      "name": "loose",
+      "path": "Alpha/loose.md",
+      "tagpath": "",
+    },
+    {
+      "name": "zeta",
+      "path": "zeta.md",
+      "tagpath": "",
+    },
+  ],
+}
+`;
+
+exports[`TreeRoot.getSortedTree > serializes the tree in descending order 1`] = `
+{
+  "allFiles": [
+    {
+      "name": "zeta",
+      "path": "zeta.md",
+      "tagpath": "",
+    },
+    {
+      "name": "n3",
+      "path": "Zed/n3.md",
+    },
+    {
+      "name": "n2",
+      "path": "n2.md",
+    },
+    {
+      "name": "n1",
+      "path": "n1.md",
+    },
+    {
+      "name": "loose",
+      "path": "Alpha/loose.md",
+      "tagpath": "",
+    },
+  ],
+  "allTagNodeFolders": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "children": [],
+              "files": [
+                {
+                  "name": "n3",
+                  "path": "Zed/n3.md",
+                },
+              ],
+              "name": "deep",
+              "parentPath": "work/plan",
+              "path": "work/plan/deep",
+              "totalFileCount": 1,
+            },
+          ],
+          "files": [
+            {
+              "name": "n1",
+              "path": "n1.md",
+            },
+          ],
+          "name": "plan",
+          "parentPath": "work",
+          "path": "work/plan",
+          "totalFileCount": 2,
+        },
+      ],
+      "files": [
+        {
+          "name": "n2",
+          "path": "n2.md",
+        },
+      ],
+      "name": "work",
+      "parentPath": "",
+      "path": "work",
+      "totalFileCount": 3,
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "files": [
+            {
+              "name": "n3",
+              "path": "Zed/n3.md",
+            },
+          ],
+          "name": "deep",
+          "parentPath": "work/plan",
+          "path": "work/plan/deep",
+          "totalFileCount": 1,
+        },
+      ],
+      "files": [
+        {
+          "name": "n1",
+          "path": "n1.md",
+        },
+      ],
+      "name": "plan",
+      "parentPath": "work",
+      "path": "work/plan",
+      "totalFileCount": 2,
+    },
+    {
+      "children": [],
+      "files": [],
+      "name": "old",
+      "parentPath": "archive",
+      "path": "archive/old",
+      "totalFileCount": 0,
+    },
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "n1",
+          "path": "n1.md",
+        },
+      ],
+      "name": "hobby",
+      "parentPath": "",
+      "path": "hobby",
+      "totalFileCount": 1,
+    },
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "n3",
+          "path": "Zed/n3.md",
+        },
+      ],
+      "name": "deep",
+      "parentPath": "work/plan",
+      "path": "work/plan/deep",
+      "totalFileCount": 1,
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "files": [],
+          "name": "old",
+          "parentPath": "archive",
+          "path": "archive/old",
+          "totalFileCount": 0,
+        },
+      ],
+      "files": [],
+      "name": "archive",
+      "parentPath": "",
+      "path": "archive",
+      "totalFileCount": 0,
+    },
+  ],
+  "emptyTagNodes": [
+    {
+      "children": [],
+      "files": [],
+      "name": "old",
+      "parentPath": "archive",
+      "path": "archive/old",
+      "totalFileCount": 0,
+    },
+  ],
+  "rootTags": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "children": [],
+              "files": [
+                {
+                  "name": "n3",
+                  "path": "Zed/n3.md",
+                },
+              ],
+              "name": "deep",
+              "parentPath": "work/plan",
+              "path": "work/plan/deep",
+              "totalFileCount": 1,
+            },
+          ],
+          "files": [
+            {
+              "name": "n1",
+              "path": "n1.md",
+            },
+          ],
+          "name": "plan",
+          "parentPath": "work",
+          "path": "work/plan",
+          "totalFileCount": 2,
+        },
+      ],
+      "files": [
+        {
+          "name": "n2",
+          "path": "n2.md",
+        },
+      ],
+      "name": "work",
+      "parentPath": "",
+      "path": "work",
+      "totalFileCount": 3,
+    },
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "n1",
+          "path": "n1.md",
+        },
+      ],
+      "name": "hobby",
+      "parentPath": "",
+      "path": "hobby",
+      "totalFileCount": 1,
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "files": [],
+          "name": "old",
+          "parentPath": "archive",
+          "path": "archive/old",
+          "totalFileCount": 0,
+        },
+      ],
+      "files": [],
+      "name": "archive",
+      "parentPath": "",
+      "path": "archive",
+      "totalFileCount": 0,
+    },
+  ],
+  "untaggedFiles": [
+    {
+      "name": "zeta",
+      "path": "zeta.md",
+      "tagpath": "",
+    },
+    {
+      "name": "loose",
+      "path": "Alpha/loose.md",
+      "tagpath": "",
+    },
+  ],
+}
+`;

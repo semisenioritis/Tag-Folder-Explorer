@@ -1,242 +1,238 @@
-import {  Modal, App} from 'obsidian'
+import { Modal, App } from "obsidian";
+import { reportFailure } from "./utils/notify";
 
-
+/**
+ * Runs a confirm handler for a modal. The handler may be async. The confirm button is disabled while
+ * it runs, so a second click cannot start it twice. The modal closes when the handler succeeds. When
+ * it fails (throws or rejects) the modal stays open, so the user can fix the input, and a notice
+ * says why (`reportFailure` chooses the wording).
+ */
+async function confirmThenClose(
+	modal: Modal,
+	confirmBtn: HTMLButtonElement,
+	handler: () => void | Promise<void>,
+): Promise<void> {
+	confirmBtn.disabled = true;
+	try {
+		await handler();
+		modal.close();
+	} catch (error) {
+		reportFailure(error);
+		confirmBtn.disabled = false;
+	}
+}
 
 interface ModalConfig {
-  confirmText?: string;
-  cancelText?: string;
-  placeholder?: string;
-  textboxText?: string;
-  confirmButton?: string;
+	confirmText?: string;
+	cancelText?: string;
+	placeholder?: string;
+	textboxText?: string;
+	confirmButton?: string;
 
-  onOpen?: () => void;
-  onClose?: () => void;
+	onOpen?: () => void;
+	onClose?: () => void;
 
-  onConfirm: (inputValue?: string) => void;
-  onCancel: () => void;
+	onConfirm: (inputValue?: string) => void | Promise<void>;
+	onCancel: () => void;
 }
 
 export class InputModal extends Modal {
-  config: ModalConfig;
-  inputEl!: HTMLInputElement;
+	config: ModalConfig;
+	inputEl!: HTMLInputElement;
 
-  constructor(app: App, config: ModalConfig) {
-    super(app);
-    this.config = config;
-  }
+	constructor(app: App, config: ModalConfig) {
+		super(app);
+		this.config = config;
+	}
 
-  onOpen() {
-    this.config.onOpen?.();
+	onOpen() {
+		this.config.onOpen?.();
 
-    const { contentEl } = this;
+		const { contentEl } = this;
 
-    const modalTitle = contentEl.createEl("h2",{
-      text: this.config.confirmText ?? "" ,
-    });
+		this.setTitle(this.config.confirmText ?? "");
 
-    // modalTitle.style.marginBottom = "6px";
+		// Input field
+		this.inputEl = contentEl.createEl("input", {
+			type: "text",
+			placeholder: this.config.placeholder ?? "Enter value",
+			value: this.config.textboxText ?? "",
+		});
 
-    // Input field
-    this.inputEl = contentEl.createEl("input", {
-      type: "text",
-      placeholder: this.config.placeholder ?? "Enter value",
-      value: this.config.textboxText ?? "",
+		this.inputEl.addClass("modal-input");
 
-    });
+		this.inputEl.addEventListener("keydown", (event) => {
+			if (event.key === "Enter") {
+				confirmBtn.click();
+			}
+		});
 
-    this.inputEl.addClass("modal-input");
-    
+		const buttonContainer = contentEl.createDiv();
 
-    this.inputEl.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        confirmBtn.click();
-      }
-    });
+		buttonContainer.addClass("modal-button-container");
 
+		// Confirm button
+		const confirmBtn = buttonContainer.createEl("button", {
+			text: this.config.confirmText ?? "Confirm",
+		});
 
-    const buttonContainer = contentEl.createEl("div");
+		confirmBtn.addClass("modal-left-button");
 
-    buttonContainer.addClass("modal-button-container");
+		confirmBtn.onclick = () => {
+			const value = this.inputEl.value;
+			void confirmThenClose(this, confirmBtn, () => this.config.onConfirm(value));
+		};
 
+		// Cancel button
+		const cancelBtn = buttonContainer.createEl("button", {
+			text: this.config.cancelText ?? "Cancel",
+		});
 
-    // Confirm button
-    const confirmBtn = buttonContainer.createEl("button", {
-      text: this.config.confirmText ?? "Confirm",
-    });
+		cancelBtn.addClass("modal-right-button");
 
-      confirmBtn.addClass("modal-left-button");
+		cancelBtn.onclick = () => {
+			this.config.onCancel();
+			this.close();
+		};
+	}
 
-    confirmBtn.onclick = () => {
-      const value = this.inputEl.value;
-      this.config.onConfirm(value);
-      this.close(); 
-    };
-
-    // Cancel button
-    const cancelBtn = buttonContainer.createEl("button", {
-      text: this.config.cancelText ?? "Cancel",
-    });
-
-      cancelBtn.addClass("modal-right-button");
-
-    cancelBtn.onclick = () => {
-      this.config.onCancel();
-      this.close();
-    };
-  }
-
-  onClose() {
-    this.config.onClose?.();
-    this.contentEl.empty();
-  }
+	onClose() {
+		this.config.onClose?.();
+		this.contentEl.empty();
+	}
 }
 
 export class ConfirmationModal extends Modal {
-  config: ModalConfig;
+	config: ModalConfig;
 
+	constructor(app: App, config: ModalConfig) {
+		super(app);
+		this.config = config;
+	}
 
-  constructor(app: App, config: ModalConfig) {
-    super(app);
-    this.config = config;
-  }
+	onOpen() {
+		this.config.onOpen?.();
 
-  onOpen() {
-    this.config.onOpen?.();
+		const { contentEl } = this;
 
-    const { contentEl } = this;
+		this.setTitle(this.config.confirmText ?? "");
 
-    contentEl.createEl("h2", {
-      text: this.config.confirmText ?? "",
-    });
+		const buttonContainer = contentEl.createDiv();
 
+		buttonContainer.addClass("modal-button-container");
 
+		// Confirm button
+		const confirmBtn = buttonContainer.createEl("button", {
+			text: this.config.confirmButton ?? "Confirm",
+		});
 
+		confirmBtn.addClass("modal-left-button");
 
-    const buttonContainer = contentEl.createEl("div");
+		confirmBtn.onclick = () => {
+			void confirmThenClose(this, confirmBtn, () => this.config.onConfirm());
+		};
 
-    buttonContainer.addClass("modal-button-container");
+		// Cancel button
+		const cancelBtn = buttonContainer.createEl("button", {
+			text: this.config.cancelText ?? "Cancel",
+		});
 
+		cancelBtn.addClass("modal-right-button");
 
-    // Confirm button
-    const confirmBtn = buttonContainer.createEl("button", {
-      text: this.config.confirmButton ?? "Confirm",
-    });
+		cancelBtn.onclick = () => {
+			this.config.onCancel();
+			this.close();
+		};
+	}
 
-    confirmBtn.addClass("modal-left-button");
-
-    confirmBtn.onclick = () => {
-      this.config.onConfirm(); 
-      this.close();
-    };
-
-    // Cancel button
-    const cancelBtn = buttonContainer.createEl("button", {
-      text: this.config.cancelText ?? "Cancel",
-    });
-
-    cancelBtn.addClass("modal-right-button");
-
-    cancelBtn.onclick = () => {
-      this.config.onCancel();
-      this.close();
-    };
-  }
-
-  onClose() {
-    this.config.onClose?.();
-    this.contentEl.empty();
-  }
-
-
+	onClose() {
+		this.config.onClose?.();
+		this.contentEl.empty();
+	}
 }
 
 interface SingleSelectModalConfig {
-  title?: string;
-  body?: string;
-  options: string[];
-  initialValue?: string;
-  confirmButtonText?: string;
-  cancelButtonText?: string;
+	title?: string;
+	body?: string;
+	options: string[];
+	initialValue?: string;
+	confirmButtonText?: string;
+	cancelButtonText?: string;
 
-  onOpen?: () => void;
-  onClose?: () => void;
+	onOpen?: () => void;
+	onClose?: () => void;
 
-  onConfirm: (selectedValue: string) => void;
-  onCancel: () => void;
+	onConfirm: (selectedValue: string) => void | Promise<void>;
+	onCancel: () => void;
 }
 
 export class SingleSelectModal extends Modal {
-  config: SingleSelectModalConfig;
-  selectEl!: HTMLSelectElement;
+	config: SingleSelectModalConfig;
+	selectEl!: HTMLSelectElement;
 
-  constructor(app: App, config: SingleSelectModalConfig) {
-    super(app);
-    this.config = config;
-  }
+	constructor(app: App, config: SingleSelectModalConfig) {
+		super(app);
+		this.config = config;
+	}
 
-  onOpen() {
-    this.config.onOpen?.();
+	onOpen() {
+		this.config.onOpen?.();
 
-    const { contentEl } = this;
+		const { contentEl } = this;
 
-    contentEl.createEl("h2", {
-      text: this.config.title ?? "Select an option",
-    });
+		this.setTitle(this.config.title ?? "Select an option");
 
+		contentEl.createDiv({
+			text: this.config.body ?? "",
+			cls: "tag-folder-modal-body",
+		});
 
-    contentEl.createEl("div", {
-      text: this.config.body ?? "",
-      attr: { style: "margin-bottom: 15px;" }
-    
-    });
+		// Select dropdown
+		this.selectEl = contentEl.createEl("select");
 
-    // Select dropdown
-    this.selectEl = contentEl.createEl("select");
+		this.selectEl.addClass("modal-input");
 
-    this.selectEl.addClass("modal-input");
+		this.config.options.forEach((optionText) => {
+			const optionEl = this.selectEl.createEl("option", {
+				text: optionText,
+				value: optionText,
+			});
+			if (optionText === this.config.initialValue) {
+				optionEl.selected = true;
+			}
+		});
 
-    this.config.options.forEach((optionText) => {
-      const optionEl = this.selectEl.createEl("option", {
-        text: optionText,
-        value: optionText,
-      });
-      if (optionText === this.config.initialValue) {
-        optionEl.selected = true;
-      }
-    });
+		const buttonContainer = contentEl.createDiv();
 
-    const buttonContainer = contentEl.createEl("div");
+		buttonContainer.addClass("modal-button-container");
 
-    buttonContainer.addClass("modal-button-container");
+		// Confirm button
+		const confirmBtn = buttonContainer.createEl("button", {
+			text: this.config.confirmButtonText ?? "Confirm",
+		});
 
-    // Confirm button
-    const confirmBtn = buttonContainer.createEl("button", {
-      text: this.config.confirmButtonText ?? "Confirm",
-    });
+		confirmBtn.addClass("modal-left-button");
 
-    confirmBtn.addClass("modal-left-button");
-    
-    confirmBtn.onclick = () => {
-      const value = this.selectEl.value;
-      this.config.onConfirm(value);
-      this.close(); 
-    };
+		confirmBtn.onclick = () => {
+			const value = this.selectEl.value;
+			void confirmThenClose(this, confirmBtn, () => this.config.onConfirm(value));
+		};
 
-    // Cancel button
-    const cancelBtn = buttonContainer.createEl("button", {
-      text: this.config.cancelButtonText ?? "Cancel",
-    });
+		// Cancel button
+		const cancelBtn = buttonContainer.createEl("button", {
+			text: this.config.cancelButtonText ?? "Cancel",
+		});
 
-    cancelBtn.addClass("modal-right-button");
+		cancelBtn.addClass("modal-right-button");
 
-    cancelBtn.onclick = () => {
-      this.config.onCancel();
-      this.close();
-    };
-  }
+		cancelBtn.onclick = () => {
+			this.config.onCancel();
+			this.close();
+		};
+	}
 
-  onClose() {
-    this.config.onClose?.();
-    this.contentEl.empty();
-  }
+	onClose() {
+		this.config.onClose?.();
+		this.contentEl.empty();
+	}
 }

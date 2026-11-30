@@ -1,10 +1,19 @@
 import { App, TFile } from "obsidian";
+import { logger } from "./utils/logger";
 import { TreeRoot } from "./TreeRoot";
+import type { FolderMetaStore } from "./io/folderMetaStore";
 import { FileLeaf } from "./FileLeaf";
 import * as fileEditor from "./fileEditor";
 import type { ITagNode, IFileLeaf } from "./interfaces";
+import { toStringList, type Frontmatter, type MetaRecord } from "./types/frontmatter";
+import { BUSY_ERROR, errorMessage, UserMessageError, type Result } from "./types/result";
+import { CLIPBOARD_TYPE, MAX_CLIPBOARD_ITEMS, readClipboardPayload, type ClipboardPayload } from "./types/clipboard";
+import { MESSAGES } from "./utils/messages";
+import { isFileExplorerView } from "./utils/obsidianShims";
+import { checkFileName, checkFolderName, InvalidNameError } from "./utils/nameValidation";
 
-import TagFolderPlugin from "./main";
+import type TagFolderPlugin from "./main";
+import type { TagFolderPluginSettings } from "./settings";
 
 import { inconsistencyFlag } from './store';
 
@@ -26,6 +35,11 @@ export class Orchestrator {
     private app: App;
     private treeRoot: TreeRoot;
     private plugin: TagFolderPlugin;
+
+    /** The folder metadata store (the files in `.TagNodeMeta`) that the tree uses. */
+    private get store(): FolderMetaStore {
+        return this.treeRoot.getStore();
+    }
 
     constructor(app: App, treeRoot: TreeRoot, plugin: TagFolderPlugin) {
         this.app = app;
@@ -52,42 +66,78 @@ export class Orchestrator {
     }
 
 
+    /** How many batchTreeUpdates calls are running. While it is above 0, tree changes are only recorded. */
+    private batchDepth = 0;
+    /** Whether a sync handler changed the tree during the running batch. */
+    private batchDirty = false;
+
     /**
-     * Write JSON object to rollback register ndjson file
-     * 
-     * @param jsonObject - The JSON object to write to the ndjson file
-     * @returns Promise with success status and error if failed
+     * The tree was changed by a sync handler: drops the serialized copies and tells the views.
+     * Inside batchTreeUpdates this only records the change, and the outermost batch does it once.
      */
-    async writeToRollbackRegister(
-        jsonObject: Record<string, any>
-    ): Promise<{ success: boolean; error?: any }> {
+    private treeChanged(): void {
+        if (this.batchDepth > 0) {
+            this.batchDirty = true;
+            return;
+        }
+        this.treeRoot.invalidateCache();
+        this.plugin.broadcastTreeUpdate();
+    }
+
+    /**
+     * Runs several sync handlers as one update. Each handler still changes the tree at once, but the
+     * cache is invalidated and the views are told only when the outermost batch ends, and only if a
+     * handler changed something. Used for a burst of file events (a sync tool, a git pull), so that
+     * 200 changed notes serialize the whole tree once instead of 200 times.
+     *
+     * An error in `work` is passed on, after the views were told about what did change.
+     */
+    async batchTreeUpdates(work: () => Promise<void>): Promise<void> {
+        this.batchDepth++;
         try {
-            const filePath = ".obsidian/plugins/Tag-Folder-Explorer/rollback-register.ndjson";
-            
-            // Convert JSON object to string and add newline
-            const jsonLine = JSON.stringify(jsonObject) + "\n";
-            
-            // Check if file exists
-            const fileExists = await this.app.vault.adapter.exists(filePath);
-            
-            if (!fileExists) {
-                // Create file with the JSON line
-                await this.app.vault.adapter.write(filePath, jsonLine);
-            } else {
-                // Append JSON line to existing file
-                await this.app.vault.adapter.append(filePath, jsonLine);
+            await work();
+        } finally {
+            this.batchDepth--;
+            if (this.batchDepth === 0 && this.batchDirty) {
+                this.batchDirty = false;
+                this.treeChanged();
             }
-            
-            return { success: true };
-        } catch (error) {
-            console.error("Error in writeToRollbackRegister:", error);
-            return { success: false, error };
         }
     }
 
+    /**
+     * Rebuilds the whole tree from the vault, for example after the "Folders to skip in tree"
+     * setting changed. Every note is read from disk.
+     *
+     * It takes the shared flag like every other operation, so no action runs against a half-built
+     * tree, and it is refused with BUSY_ERROR while another action runs. File events that arrive
+     * during the rebuild are dropped, as they are during any action (the replay queue is B1).
+     *
+     * @param settings - The settings to build with (the tree reads the folders to skip from them)
+     */
+    async recomputeTreeFromSettings(settings: TagFolderPluginSettings): Promise<Result> {
+        if (this.getInconsistencyFlag()) {
+            return { success: false, error: BUSY_ERROR };
+        }
+        this.setInconsistencyFlag(true);
+        try {
+            await this.treeRoot.recomputeTree(settings);
+            this.plugin.broadcastTreeUpdate();
+            return { success: true };
+        } catch (error) {
+            logger.error("Error in recomputeTreeFromSettings:", error);
+            return { success: false, error };
+        } finally {
+            this.setInconsistencyFlag(false);
+        }
+    }
 
     /**
      * Integrates an externally created file into the virtual tag tree
+     * 
+     * Steps: skips the file when a plugin operation is running or its folder is excluded, makes
+     * sure a FileLeaf exists in the path map, reads the note's tags, adds the leaf to every tag node
+     * (or to the untagged files when it has no tags), then invalidates the cache and broadcasts.
      * 
      * @param file - The newly created TFile
      */
@@ -102,16 +152,6 @@ export class Orchestrator {
             }
 
             // check if it is a child of excluded folder (proceed if it isnt)
-
-            //     create corresponding key value pair in file leaf map
-            //     retrive tags in file metadata
-            //         if null add file to untagged files
-            //         else add to those tagpaths
-                
-            //     broadcast
-            //     invalidate cache
-            //     set inconsistency flag all over the function ???? how
-
 
             if (this.treeRoot.isExcludedFolder(file.parent?.path || "")) {
                 return;
@@ -145,26 +185,25 @@ export class Orchestrator {
                     }
                     
                     currentNode.addFileLeaftoFiles(fileLeaf);
-                    // this.treeRoot.getNode(tagPath)?.addFileLeaftoFiles(fileLeaf);
 
                 }
             }
 
 
-            // Invalidate cache
-            this.treeRoot.invalidateCache();
-
-            // Trigger frontend refresh
-            this.plugin.broadcastTreeUpdate();
+            this.treeChanged();
 
         } catch (error) {
-            console.error("Error in syncExternalFileCreation:", error);
+            logger.error("Error in syncExternalFileCreation:", error);
         }
     }
 
 
     /**
      * Integrates an externally renamed file into the virtual tag tree
+     * 
+     * Steps: looks the leaf up by its old path. Unknown: handled as a creation. Moved into an excluded
+     * folder: handled as a deletion. Otherwise updates the leaf's name, path and TFile and re-keys the
+     * path map. Tag membership is not re-diffed here. Then invalidates the cache and broadcasts.
      * 
      * @param file - The updated TFile
      * @param oldPath - The original file path
@@ -176,35 +215,17 @@ export class Orchestrator {
             }
 
 
-            // extract old path and old name
-            // extract new path and new name from tfile
-
-            // extract old fileleaf from oldname and path
-            //     if not found proceed with CREATE
-            //     if found
-            //         check if it is a child of excluded folder 
-            //             if it is proceed to DELETE
-            //             if it isnt
-            //                 edit fileleaf name
-            //                 edit fileleaf path
-            //                 set tfile
-            //                 create new key value pair in file leaf map
-            //                 update the value as the fileleaf
-            //                 delete old entry
-
-            //                 broadcast
-            //                 invalidate cache
-            //                 set inconsistency flag all over the function   
-
-
-
             let oldFileLeaf = this.treeRoot.fileLeafRetriever(oldPath)
             if (!oldFileLeaf){
-                this.syncExternalFileCreation(file)
+                // the creation handler invalidates the cache and broadcasts itself, once the tree is updated
+                await this.syncExternalFileCreation(file);
+                return;
             }else{
 
                 if (this.treeRoot.isExcludedFolder(file.parent?.path || "")) {
-                    this.syncExternalFileDelete(file)
+                    // the deletion handler invalidates the cache and broadcasts itself, once the tree is updated
+                    await this.syncExternalFileDelete(file);
+                    return;
                 }else{
                     oldFileLeaf.editFileName(file.basename);
                     oldFileLeaf.editPath(file.path);
@@ -218,19 +239,20 @@ export class Orchestrator {
             }
 
 
-            // Invalidate cache
-            this.treeRoot.invalidateCache();
-            
-            // Trigger frontend refresh
-            this.plugin.broadcastTreeUpdate();
+            this.treeChanged();
 
         } catch (error) {
-            console.error("Error in syncExternalFileRename:", error);
+            logger.error("Error in syncExternalFileRename:", error);
         }
     }
 
     /**
      * Integrates an externally modified file into the virtual tag tree
+     * 
+     * Steps: excluded folder: handled as a deletion. Unknown file: handled as a creation. Otherwise
+     * reads the new tags (no tags becomes the untagged marker ""), compares them with the tag paths that
+     * currently hold the leaf, removes the leaf from nodes no longer listed and adds it to new ones.
+     * Then invalidates the cache and broadcasts.
      * 
      * @param file - The modified TFile
      */
@@ -240,33 +262,16 @@ export class Orchestrator {
                 return;
             }
 
-            // check if it is a child of excluded folder
-            //     if it is proceed to DELETE
-            //     if it isnt
-            //         extract path and name from tfile
-            //         extract fileleaf from name and path
-            //             if not found proceed with CREATE
-            //             if found
-            //                 retrive tags in file metadata
-            //                     if null add "" to newtaglist
-            //                     else get newtaglist
-            //                 extract oldtaglist of tags where file leaf exists
-            //                 compare oldtaglist
-
-            //                 remove the file leaf from the tagnodes that are not in newtaglist
-            //                 add the file leaf to the locations that are in newtaglist 
-
-            //                 broadcast
-            //                 invalidate cache
-            //                 set inconsistency flag all over the function  
-
-
             if (this.treeRoot.isExcludedFolder(file.parent?.path || "")) {
-                this.syncExternalFileDelete(file)
+                // the deletion handler invalidates the cache and broadcasts itself, once the tree is updated
+                await this.syncExternalFileDelete(file);
+                return;
             }else{
                 let currFileLeaf = this.treeRoot.fileLeafRetriever(file.path)
                     if (!currFileLeaf){
-                        this.syncExternalFileCreation(file)
+                        // the creation handler invalidates the cache and broadcasts itself, once the tree is updated
+                        await this.syncExternalFileCreation(file);
+                        return;
                     }else{
                         const oldTagPaths = this.treeRoot.getAllInstancesOfFile(currFileLeaf.getName(), currFileLeaf.getPath());
 
@@ -290,7 +295,6 @@ export class Orchestrator {
                         }
                         
                         for (const tagPath of extraInNew) {
-                            // this.treeRoot.getNode(tagPath)?.addFileLeaftoFiles(currFileLeaf)
 
                             const tagSegments = tagPath.split('/').filter(segment => segment.length > 0);
                             let currentNode = this.treeRoot.getRootNode();
@@ -313,19 +317,19 @@ export class Orchestrator {
             }
 
 
-            // Invalidate cache
-            this.treeRoot.invalidateCache();
-            
-            // Trigger frontend refresh
-            this.plugin.broadcastTreeUpdate();
+            this.treeChanged();
 
         } catch (error) {
-            console.error("Error in syncExternalFileModify:", error);
+            logger.error("Error in syncExternalFileModify:", error);
         }
     }
 
     /**
      * Removes an externally deleted file from the virtual tag tree
+     * 
+     * Steps: looks the leaf up by path (unknown: nothing to do), removes it from every tag node that
+     * holds it or from the untagged files, makes sure it is not left in the untagged files after its last
+     * tag was removed, removes it from the path map, then invalidates the cache and broadcasts.
      * 
      * @param file - The deleted TFile
      */
@@ -336,28 +340,8 @@ export class Orchestrator {
             }
 
 
-            // extract name 
-            // extract path
-            // extract fileleaf from name and path
-            //     if it doesnt exist
-            //         done
-            //     if it does exist
-            //         find alltags list where this fileleaf exists
-            //         if null
-            //             remove file leaf from untagged files
-            //         else
-            //             remove the file leaf from the tagnodes
-            //         if necessary remove file leaf from untagged (cuz maybe last removal of tag has added it again)
-            //         delete key value pair from te fileleaf map
-
-            //         broadcast
-            //         invalidate cache
-            //         set inconsistency flag all over the function  
-
             let currFileLeaf = this.treeRoot.fileLeafRetriever(file.path)
-            if (!currFileLeaf){
-
-            }else{
+            if (currFileLeaf){
                 const oldTagPaths = this.treeRoot.getAllInstancesOfFile(currFileLeaf.getName(), currFileLeaf.getPath());
 
                 if (oldTagPaths.length === 1 && oldTagPaths[0] === ""){
@@ -375,14 +359,10 @@ export class Orchestrator {
             }
 
 
-            // Invalidate cache
-            this.treeRoot.invalidateCache();
-            
-            // Trigger frontend refresh
-            this.plugin.broadcastTreeUpdate();
+            this.treeChanged();
 
         } catch (error) {
-            console.error("Error in syncExternalFileDelete:", error);
+            logger.error("Error in syncExternalFileDelete:", error);
         }
     }
 
@@ -405,15 +385,21 @@ export class Orchestrator {
         fileName: string = "Untitled",
         owner: boolean = true
 
-    ): Promise<{ success: boolean; file?: TFile; error?: any }> {
+    ): Promise<Result<{ file?: TFile }>> {
         try {
+            // The name is checked, never changed. An unsafe name stops here, before anything is touched.
+            const nameCheck = checkFileName(fileName)
+            if (!nameCheck.valid) {
+                return { success: false, error: new InvalidNameError(nameCheck.message) }
+            }
+            fileName = nameCheck.name
+
             if ((!this.getInconsistencyFlag() && owner) || !owner){
 
 
                 if (owner){this.setInconsistencyFlag(true)}
 
                 let createdFile: TFile | null = null;
-                fileName = this.toSafeFileName(fileName)
         // 🔴 write action divider
         // 🔴 write action start
         // 🔴 write action plan
@@ -431,12 +417,6 @@ export class Orchestrator {
         // 🔴 write action step post 
 
 
-                    // // Ensure frontmatter exists
-                    // const frontmatterResult = await fileEditor.createTagsFrontMatter(this.app, createdFile);
-                    // if (!frontmatterResult.success) {
-                    //     return { success: false, error: "Failed to create frontmatter" };
-                    // }
-
         // 🔴 write action step pre                
                     // Add tag to file metadata
                     const tagToAdd = folderTagPath;
@@ -451,7 +431,7 @@ export class Orchestrator {
                     }
         // 🔴 write action step post
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
@@ -465,7 +445,7 @@ export class Orchestrator {
                     if(folderTagPath != ""){
 
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccess = targetNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccess = await targetNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccess) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -506,11 +486,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, file: createdFile };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in createFileInTagFolder:", error);
+            logger.error("Error in createFileInTagFolder:", error);
             return { success: false, error };
         }
         
@@ -531,8 +511,14 @@ export class Orchestrator {
         folderTagPath: string,
         folderName: string = "Untitled",
         owner: boolean = true
-    ): Promise<{ success: boolean; nodePath?: string; error?: any }> {
+    ): Promise<Result<{ nodePath?: string }>> {
         try {
+            // The name is checked, never changed. An unsafe name stops here, before anything is touched.
+            const nameCheck = checkFolderName(folderName)
+            if (!nameCheck.valid) {
+                return { success: false, error: new InvalidNameError(nameCheck.message) }
+            }
+            folderName = nameCheck.name
 
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -550,7 +536,6 @@ export class Orchestrator {
                         return { success: false, error: `Parent tag node not found for path: ${folderTagPath}` };
                     }
 
-                    folderName = this.toHashtagSafe(folderName)
                     // Check if tagfolder with same name exists and find unique name
                     let finalFolderName = folderName;
                     let counter = 1;
@@ -579,14 +564,14 @@ export class Orchestrator {
                         : finalFolderName;
 
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
 
                     if(folderTagPath != ""){
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccess = parentNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccess = await parentNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccess) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -605,11 +590,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, nodePath: newNodePath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in createFolderInFolder:", error);
+            logger.error("Error in createFolderInFolder:", error);
             return { success: false, error };
         }
     }
@@ -630,7 +615,7 @@ export class Orchestrator {
         newFileName: string = "Untitled",
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; newPath?: string; error?: any }> {
+    ): Promise<Result<{ newPath?: string }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -643,16 +628,12 @@ export class Orchestrator {
                         return { success: false, error: `FileLeaf not found for path: ${filePath}` };
                     }
 
-                    // Use the FileLeaf to extract the TFile
-                    // const tFile = this.app.vault.getAbstractFileByPath(filePath);
                     const tFile = fileLeaf.getTFile()
 
                     if (!(tFile instanceof TFile)) {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: `TFile not found at path: ${filePath}` };
                     }
-
-                    newFileName = this.toSafeFileName(newFileName)
 
                     // Rename the physical file
                     const renameResult = await fileEditor.renameFile(this.app, tFile, newFileName);
@@ -687,11 +668,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, newPath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in renameFile:", error);
+            logger.error("Error in renameFile:", error);
             return { success: false, error };
         }
     }
@@ -713,7 +694,7 @@ export class Orchestrator {
         folderTagPath: string,
         newTagName: string = "Untitled",
         owner: boolean = true
-    ): Promise<{ success: boolean; newPath?: string; error?: any }> {
+    ): Promise<Result<{ newPath?: string }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -726,13 +707,20 @@ export class Orchestrator {
                 }
 
                 let oldTagName = targetNode.getName()
-                newTagName = newTagName.replace(/\s+/g, '_').replace(/[^\p{L}\p{N}_\-\p{Extended_Pictographic}]/gu, '')
 
                 // Retrieve parent tagnode
                 const parentNode = targetNode.getParent();
                 if (!parentNode) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Cannot rename root node" };
+                }
+
+                // Same name as now (A4-11): nothing to do. Without this the folder's own name counts
+                // as taken below and the folder would be renamed to "name_1". A case-only change is
+                // a different name, because tag paths are case-sensitive.
+                if (newTagName === oldTagName) {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return { success: true, newPath: folderTagPath };
                 }
 
 
@@ -754,7 +742,6 @@ export class Orchestrator {
 
                 // ---(Physical File Edits)---
                     // BFS traversal - Level 0: Process all files at current level
-                    const nodesToProcess: ITagNode[] = [targetNode];
                     let currentLevelNodes: ITagNode[] = [targetNode];
                     
                     // Process files at each level
@@ -780,6 +767,7 @@ export class Orchestrator {
                                     oldTagPath
                                 );
                                 if (!removeSuccess) {
+                                    if (owner){this.setInconsistencyFlag(false)}
                                     return { success: false, error: `Failed to remove old tag from file: ${fileLeaf.getPath()}` };
                                 }
                                 
@@ -803,27 +791,27 @@ export class Orchestrator {
                     }
 
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
                     // Call updateMeta function with jsonobject and replace
                     if (parentPath != ""){
 
-                        const updateSuccess = parentNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccess = await parentNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccess) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
                         }
                     }
 
-                    const jsonObjectTarget: Record<string, any> = {}
+                    const jsonObjectTarget: MetaRecord = {}
                     jsonObjectTarget["modified"] = newModifiedDate
                     jsonObjectTarget["path"] = newFolderTagPath
                     jsonObjectTarget["name"] = newTagName
 
                     // Call updateMeta function with jsonobject and replace
-                    const updateSuccessTarget = targetNode.updateMeta(jsonObjectTarget, 'replace');
+                    const updateSuccessTarget = await targetNode.updateMeta(jsonObjectTarget, 'replace');
                     if (!updateSuccessTarget) {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: "Failed to update folder metadata" };
@@ -841,9 +829,7 @@ export class Orchestrator {
                             const newTagPath = newFolderTagPath + pathDiff;
                             
                             // Rename physical metadata file
-                            const renameSuccess = fileEditor.metadataRenameFile(
-                                this.app,
-                                oldTagPath,
+                            const renameSuccess = await this.store.rename(oldTagPath,
                                 newTagPath
                             );
                             if (!renameSuccess) {
@@ -855,9 +841,7 @@ export class Orchestrator {
                             const pathSegments = newTagPath.split('/');
                             const newName = pathSegments[pathSegments.length - 1];
                             
-                            const updateSuccess = fileEditor.metadataReplaceExistingProperty(
-                                this.app,
-                                newTagPath,
+                            const updateSuccess = await this.store.replace(newTagPath,
                                 {
                                     name: newName,
                                     path: newTagPath
@@ -918,11 +902,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, newPath: newFolderTagPath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in renameFolder:", error);
+            logger.error("Error in renameFolder:", error);
             return { success: false, error };
         }
     }
@@ -945,7 +929,7 @@ export class Orchestrator {
         folderTagPath: string,
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -968,6 +952,7 @@ export class Orchestrator {
                     // Extract tfile from fileleaf object
                     const tFile = fileLeaf.getTFile();
                     if (!(tFile instanceof TFile)) {
+                        if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: `TFile not found at path: ${filePath}` };
                     }
 
@@ -1012,13 +997,13 @@ export class Orchestrator {
                     }
 
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
                     if (folderTagPath != ""){
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccess = tagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccess = await tagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccess) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -1055,11 +1040,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeFileFromFolder:", error);
+            logger.error("Error in removeFileFromFolder:", error);
             return { success: false, error };
         }
     }
@@ -1080,7 +1065,7 @@ export class Orchestrator {
     async removeFolderFromFolder(
         childFolderPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> { 
+    ): Promise<Result> { 
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -1136,7 +1121,7 @@ export class Orchestrator {
                                 );
                                 // Continue even if removal fails (tag might not exist)
                                 if (!removeSuccess) {
-                                    console.warn(`Failed to remove tag ${tagPath} from file: ${fileLeaf.getPath()}`);
+                                    logger.warn(`Failed to remove tag ${tagPath} from file: ${fileLeaf.getPath()}`);
                                 }
 
                                 // Construct home and locked paths
@@ -1191,7 +1176,7 @@ export class Orchestrator {
                             const deleteSuccess = node.deleteMeta();
                             // Continue even if deletion fails (metadata might not exist)
                             if (!deleteSuccess) {
-                                console.warn(`Failed to delete metadata for: ${node.getPath()}`);
+                                logger.warn(`Failed to delete metadata for: ${node.getPath()}`);
                             }
                             
                             // Collect children for next level
@@ -1202,14 +1187,14 @@ export class Orchestrator {
                         currentLevelNodes = nextLevelNodes;
                     }
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
 
                     if(parentFolderTagPath != ""){
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccess = parentTagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccess = await parentTagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccess) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -1256,18 +1241,18 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeFolderFromFolder:", error);
+            logger.error("Error in removeFolderFromFolder:", error);
             return { success: false, error };
         }
     }
 
     /**
      * 🔴🔴 DEPRECATED (we should not allow the user to delete from inside. i just think its propper dangerous)
-     * Hard delete a file from existence (move to trash)
+     * Hard delete a file from existence (trash it the way the user's "Deleted files" setting says)
      * 
      * Steps:
      * 1. Move physical file to trash
@@ -1284,7 +1269,7 @@ export class Orchestrator {
         fileName: string,
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -1310,8 +1295,8 @@ export class Orchestrator {
                         return { success: false, error: `TFile not found at path: ${filePath}` };
                     }
 
-                    // Move physical file to trash
-                    await this.app.vault.trash(tFile, true);
+                    // Move physical file to trash, the way the user's "Deleted files" setting says
+                    await this.app.fileManager.trashFile(tFile);
                 // ---(Physical File Edits End)---
 
                 // ---(Virtual Edits)---
@@ -1319,7 +1304,7 @@ export class Orchestrator {
                     const filePathMap = this.treeRoot.getFilePathMap();
                     filePathMap.delete(filePath);
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
 
@@ -1332,7 +1317,7 @@ export class Orchestrator {
                             tagNode.removeFile(filePath);
 
                             // Call updateMeta function with jsonobject and replace
-                            const updateSuccess = tagNode.updateMeta(jsonObject, 'replace');
+                            const updateSuccess = await tagNode.updateMeta(jsonObject, 'replace');
                             if (!updateSuccess) {
                                 if (owner){this.setInconsistencyFlag(false)}
                                 return { success: false, error: "Failed to update folder metadata" };
@@ -1351,11 +1336,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in hardDeleteFile:", error);
+            logger.error("Error in hardDeleteFile:", error);
             return { success: false, error };
         }
     }
@@ -1386,7 +1371,7 @@ export class Orchestrator {
         destinationFolderTagPath: string,
         mainFolderTagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; newPath?: string; error?: any }> {
+    ): Promise<Result<{ newPath?: string }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -1436,7 +1421,7 @@ export class Orchestrator {
                     const renameResult = await this.renameFolder(mainFolderTagPath, finalMainName, false);
                     if (!renameResult.success) {
                         if (owner){this.setInconsistencyFlag(false)}
-                        return { success: false, error: `Failed to rename folder to avoid conflict: ${renameResult.error}` };
+                        return { success: false, error: `Failed to rename folder to avoid conflict: ${errorMessage(renameResult.error)}` };
                     }
                     // Update mainFolderTagPath after rename
                     const parentPath = sourceTagNode.getPath();
@@ -1457,7 +1442,7 @@ export class Orchestrator {
 
                 // Before physical file edit BFS traversal - Clean up folder metadata
                 // Read legend status of folder
-                const folderLegendStatus = await this.readLegendStatusOfFolder(mainFolderTagPath, false);
+                const folderLegendStatus = this.readLegendStatusOfFolder(mainFolderTagPath, false);
                 if (folderLegendStatus.legend) {
                     if (folderLegendStatus.locked) {
                         // Unlock it using removeLegendLockFromFolder
@@ -1471,7 +1456,7 @@ export class Orchestrator {
                 }
 
                 // Read pinned status of folder
-                const folderPinnedStatus = await this.readPinnedStatusOfFolder(mainFolderTagPath, false);
+                const folderPinnedStatus = this.readPinnedStatusOfFolder(mainFolderTagPath, false);
                 if (folderPinnedStatus.pinned) {
                     // Unlock it using removePinnedLockFromFolder
                     await this.removePinnedLockFromFolder(mainFolderTagPath, false);
@@ -1481,14 +1466,14 @@ export class Orchestrator {
 
                 // ---(Physical File Edits)---
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
 
                     // Call updateMeta function with jsonobject and replace
                     if(sourceTagNode.getPath() != ""){
-                        const updateSuccessSource = sourceTagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccessSource = await sourceTagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccessSource) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -1498,7 +1483,7 @@ export class Orchestrator {
                     if(destinationTagNode.getPath() != ""){
 
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccessDestination = destinationTagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccessDestination = await destinationTagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccessDestination) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -1531,7 +1516,7 @@ export class Orchestrator {
                                     oldTagPath
                                 );
                                 if (!removeSuccess) {
-                                    console.warn(`Failed to remove old tag from file: ${fileLeaf.getPath()}`);
+                                    logger.warn(`Failed to remove old tag from file: ${fileLeaf.getPath()}`);
                                 }
                                 
                                 // Add new tag
@@ -1606,9 +1591,7 @@ export class Orchestrator {
                             const newTagPath = newMainFolderTagPath + pathDiff;
 
                             // Rename physical metadata file
-                            const renameSuccess = fileEditor.metadataRenameFile(
-                                this.app,
-                                oldTagPath,
+                            const renameSuccess = await this.store.rename(oldTagPath,
                                 newTagPath
                             );
                             if (!renameSuccess) {
@@ -1617,9 +1600,7 @@ export class Orchestrator {
                             }
                             
                             // Update metadata file path property
-                            const updateSuccess = fileEditor.metadataReplaceExistingProperty(
-                                this.app,
-                                newTagPath,
+                            const updateSuccess = await this.store.replace(newTagPath,
                                 { path: newTagPath,
                                 modified: newModifiedDate}
                             );
@@ -1666,7 +1647,7 @@ export class Orchestrator {
 
                     // Update parent-child relationships
                     // In main-tagnode: replace parent property with destination-tagnode
-                    (mainTagNode as any).parent = destinationTagNode;
+                    mainTagNode.setParent(destinationTagNode);
                     
                     // In source-tagnode: remove main-tagnode from children property
                     if (sourceTagNode === this.treeRoot.getNode("")) {
@@ -1695,11 +1676,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, newPath: newMainFolderTagPath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in moveFolderToFolder:", error);
+            logger.error("Error in moveFolderToFolder:", error);
             return { success: false, error };
         }
     }
@@ -1726,7 +1707,7 @@ export class Orchestrator {
         destinationFolderTagPath: string,
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -1773,7 +1754,7 @@ export class Orchestrator {
                         sourceFolderTagPath
                     );
                     if (!removeSuccess) {
-                        console.warn(`Failed to remove source tag from file: ${filePath}`);
+                        logger.warn(`Failed to remove source tag from file: ${filePath}`);
                     }
 
                     // Construct home and locked paths
@@ -1820,14 +1801,14 @@ export class Orchestrator {
                     }
 
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
 
                     // Call updateMeta function with jsonobject and replace
                     if(sourceTagNode.getPath() != ""){
-                        const updateSuccessSource = sourceTagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccessSource = await sourceTagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccessSource) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -1835,7 +1816,7 @@ export class Orchestrator {
                     }
 
                     // Call updateMeta function with jsonobject and replace
-                    const updateSuccessDestination = destinationTagNode.updateMeta(jsonObject, 'replace');
+                    const updateSuccessDestination = await destinationTagNode.updateMeta(jsonObject, 'replace');
                     if (!updateSuccessDestination) {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: "Failed to update folder metadata" };
@@ -1845,12 +1826,10 @@ export class Orchestrator {
 
                 // ---(Virtual Edits)---
                     // Delete fileleaf reference from sourcetagnode
-                    // if(sourceTagNode.getPath() != ""){
                         const removeFromSourceSuccess = sourceTagNode.removeFile(filePath);
                         if (!removeFromSourceSuccess) {
-                            console.warn(`Failed to remove file from source tag node: ${sourceFolderTagPath}`);
+                            logger.warn(`Failed to remove file from source tag node: ${sourceFolderTagPath}`);
                         }
-                    // }
                     // Append fileleaf reference to destinationtagnode
                     const addToDestSuccess = destinationTagNode.addFileLeaftoFiles(fileLeaf);
                     if (!addToDestSuccess) {
@@ -1868,11 +1847,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in moveFileToFolder:", error);
+            logger.error("Error in moveFileToFolder:", error);
             return { success: false, error };
         }
     }
@@ -1895,7 +1874,7 @@ export class Orchestrator {
         destinationFolderTagPath: string,
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -1946,7 +1925,7 @@ export class Orchestrator {
                         return { success: false, error: `Failed to add destination tag to file: ${filePath}` };
                     }
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
@@ -1954,7 +1933,7 @@ export class Orchestrator {
 
                     if (destinationFolderTagPath != ""){
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccessDestination = destinationTagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccessDestination = await destinationTagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccessDestination) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -1983,11 +1962,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in copyFileToFolder:", error);
+            logger.error("Error in copyFileToFolder:", error);
             return { success: false, error };
         }
     }
@@ -2004,9 +1983,9 @@ export class Orchestrator {
      */
     async updateFolderDescription(
         folderTagPath: string,
-        jsonObject: Record<string, any>,
+        jsonObject: MetaRecord,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2030,7 +2009,7 @@ export class Orchestrator {
                 jsonObject["modified"] = newModifiedDate
 
                 // Call updateMeta function with jsonobject and replace
-                const updateSuccess = tagFolderNode.updateMeta(jsonObject, 'replace');
+                const updateSuccess = await tagFolderNode.updateMeta(jsonObject, 'replace');
                 if (!updateSuccess) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Failed to update folder metadata" };
@@ -2044,11 +2023,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in updateFolderDescription:", error);
+            logger.error("Error in updateFolderDescription:", error);
             return { success: false, error };
         }
     }
@@ -2063,9 +2042,9 @@ export class Orchestrator {
      */
     async updateFolderRaindropioLink(
         folderTagPath: string,
-        jsonObject: Record<string, any>,
+        jsonObject: MetaRecord,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2089,7 +2068,7 @@ export class Orchestrator {
                 jsonObject["modified"] = newModifiedDate
 
                 // Call updateMeta function with jsonobject and replace
-                const updateSuccess = tagFolderNode.updateMeta(jsonObject, 'replace');
+                const updateSuccess = await tagFolderNode.updateMeta(jsonObject, 'replace');
                 if (!updateSuccess) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Failed to update folder metadata" };
@@ -2103,11 +2082,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in updateFolderRaindropioLink:", error);
+            logger.error("Error in updateFolderRaindropioLink:", error);
             return { success: false, error };
         }
     }
@@ -2126,9 +2105,9 @@ export class Orchestrator {
      */
     async updateFolderLegend(
         folderTagPath: string,
-        jsonObject: Record<string, any>,
+        jsonObject: MetaRecord,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2152,7 +2131,7 @@ export class Orchestrator {
                 jsonObject["modified"] = newModifiedDate
 
                 // Call updateMeta function with jsonobject and replace
-                const updateSuccess = tagFolderNode.updateMeta(jsonObject, 'replace');
+                const updateSuccess = await tagFolderNode.updateMeta(jsonObject, 'replace');
                 if (!updateSuccess) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Failed to update folder metadata" };
@@ -2166,11 +2145,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in updateFolderLegend:", error);
+            logger.error("Error in updateFolderLegend:", error);
             return { success: false, error };
         }
     }
@@ -2189,9 +2168,9 @@ export class Orchestrator {
     async updateFileDescription(
         folderTagPath: string,
         filePath: string,
-        jsonObject: Record<string, any>,
+        jsonObject: MetaRecord,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2234,11 +2213,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in updateFileDescription:", error);
+            logger.error("Error in updateFileDescription:", error);
             return { success: false, error };
         }
     }
@@ -2263,7 +2242,7 @@ export class Orchestrator {
     async duplicateFolder(
         folderTagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; newPath?: string; error?: any }> {
+    ): Promise<Result<{ newPath?: string }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2335,7 +2314,7 @@ export class Orchestrator {
                                 newTagPath
                             );
                             if (!addSuccess) {
-                                console.warn(`Failed to add new tag to file: ${fileLeaf.getPath()}`);
+                                logger.warn(`Failed to add new tag to file: ${fileLeaf.getPath()}`);
                             }
 
                             // Construct home and locked paths
@@ -2473,12 +2452,12 @@ export class Orchestrator {
                         const newTagPath = newFolderTagPath + pathDiff;
                         
                         // Read folder metadata file properties
-                        const metadata = fileEditor.metadataReadAllFrontmatter(this.app, oldTagPath);
+                        const metadata = (this.store.get(oldTagPath) ?? null);
                         
                         if (metadata) {
                             // Extract description and legend
                             const { description, legend, SelfLegend, Pinned, Bookmarked } = metadata;
-                            const propertiesToCopy: Record<string, any> = {};
+                            const propertiesToCopy: MetaRecord = {};
                             
                             if (description !== undefined) {
                                 propertiesToCopy.description = description;
@@ -2498,9 +2477,7 @@ export class Orchestrator {
                             
                             // Copy properties to new metadata file
                             if (Object.keys(propertiesToCopy).length > 0) {
-                                fileEditor.metadataReplaceExistingProperty(
-                                    this.app,
-                                    newTagPath,
+                                await this.store.replace(newTagPath,
                                     propertiesToCopy
                                 );
                             }
@@ -2514,12 +2491,12 @@ export class Orchestrator {
                     currentLevelNodes = nextLevelNodes;
                 }
 
-                const jsonObject: Record<string, any> = {}
+                const jsonObject: MetaRecord = {}
                 const newModifiedDate = new Date().toISOString()
                 jsonObject["modified"] = newModifiedDate
                 
                 // Call updateMeta function with jsonobject and replace
-                const updateSuccess = parentTagNode.updateMeta(jsonObject, 'replace');
+                const updateSuccess = await parentTagNode.updateMeta(jsonObject, 'replace');
                 if (!updateSuccess) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Failed to update folder metadata" };
@@ -2529,7 +2506,7 @@ export class Orchestrator {
 
                 // Clean up metadata for the new folder (only for the root)
                 // Remove folder from legend
-                const folderLegendStatus = await this.readLegendStatusOfFolder(newFolderTagPath, false);
+                const folderLegendStatus = this.readLegendStatusOfFolder(newFolderTagPath, false);
                 if (folderLegendStatus.legend) {
                     if (folderLegendStatus.locked) {
                         // Unlock it and remove legend
@@ -2542,7 +2519,7 @@ export class Orchestrator {
                 }
 
                 // Remove folder from pinned
-                const folderPinnedStatus = await this.readPinnedStatusOfFolder(newFolderTagPath, false);
+                const folderPinnedStatus = this.readPinnedStatusOfFolder(newFolderTagPath, false);
                 if (folderPinnedStatus.pinned) {
                     if (folderPinnedStatus.locked) {
                         // Unlock it and remove pinned
@@ -2555,7 +2532,7 @@ export class Orchestrator {
                 }
 
                 // Remove folder from bookmark
-                const folderBookmarkedStatus = await this.readBookmarkStatusOfFolder(newFolderTagPath, false);
+                const folderBookmarkedStatus = this.readBookmarkStatusOfFolder(newFolderTagPath, false);
                 if (folderBookmarkedStatus.bookmarked) {
                     // Make it false
                     await this.removeBookmarkFromFolder(newFolderTagPath, false);
@@ -2571,11 +2548,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, newPath: newFolderTagPath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in duplicateFolder:", error);
+            logger.error("Error in duplicateFolder:", error);
             return { success: false, error };
         }
     }
@@ -2601,7 +2578,7 @@ export class Orchestrator {
         mainFolderTagPath: string,
         destinationFolderTagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; newPath?: string; error?: any }> {
+    ): Promise<Result<{ newPath?: string }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -2687,7 +2664,7 @@ export class Orchestrator {
                                 newTagPath
                             );
                             if (!addSuccess) {
-                                console.warn(`Failed to add new tag to file: ${fileLeaf.getPath()}`);
+                                logger.warn(`Failed to add new tag to file: ${fileLeaf.getPath()}`);
                             }
 
                             // Construct home and locked paths
@@ -2825,12 +2802,12 @@ export class Orchestrator {
                         const newTagPath = newFolderTagPath + pathDiff;
                         
                         // Read folder metadata file properties
-                        const metadata = fileEditor.metadataReadAllFrontmatter(this.app, oldTagPath);
+                        const metadata = (this.store.get(oldTagPath) ?? null);
                         
                         if (metadata) {
                             // Extract description and legend
                             const { description, legend, SelfLegend, Pinned, Bookmarked } = metadata;
-                            const propertiesToCopy: Record<string, any> = {};
+                            const propertiesToCopy: MetaRecord = {};
                             
                             if (description !== undefined) {
                                 propertiesToCopy.description = description;
@@ -2850,9 +2827,7 @@ export class Orchestrator {
 
                             // Copy properties to new metadata file
                             if (Object.keys(propertiesToCopy).length > 0) {
-                                fileEditor.metadataReplaceExistingProperty(
-                                    this.app,
-                                    newTagPath,
+                                await this.store.replace(newTagPath,
                                     propertiesToCopy
                                 );
                             }
@@ -2866,13 +2841,13 @@ export class Orchestrator {
                     currentLevelNodes = nextLevelNodes;
                 }
 
-                const jsonObject: Record<string, any> = {}
+                const jsonObject: MetaRecord = {}
                 const newModifiedDate = new Date().toISOString()
                 jsonObject["modified"] = newModifiedDate
                 
                 if(parentFolderTagPath != ""){
                     // Call updateMeta function with jsonobject and replace
-                    const updateSuccessSource = parentTagNode.updateMeta(jsonObject, 'replace');
+                    const updateSuccessSource = await parentTagNode.updateMeta(jsonObject, 'replace');
                     if (!updateSuccessSource) {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: "Failed to update folder metadata" };
@@ -2883,7 +2858,7 @@ export class Orchestrator {
 
                 if(destinationFolderTagPath != ""){
                     // Call updateMeta function with jsonobject and replace
-                    const updateSuccessDestination = destinationTagNode.updateMeta(jsonObject, 'replace');
+                    const updateSuccessDestination = await destinationTagNode.updateMeta(jsonObject, 'replace');
                     if (!updateSuccessDestination) {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: "Failed to update folder metadata" };
@@ -2895,7 +2870,7 @@ export class Orchestrator {
 
                 // Clean up metadata for the new folder (only for the root)
                 // Remove folder from legend
-                const folderLegendStatus = await this.readLegendStatusOfFolder(newFolderTagPath, false);
+                const folderLegendStatus = this.readLegendStatusOfFolder(newFolderTagPath, false);
                 if (folderLegendStatus.legend) {
                     if (folderLegendStatus.locked) {
                         // Unlock it and remove legend
@@ -2908,7 +2883,7 @@ export class Orchestrator {
                 }
 
                 // Remove folder from pinned
-                const folderPinnedStatus = await this.readPinnedStatusOfFolder(newFolderTagPath, false);
+                const folderPinnedStatus = this.readPinnedStatusOfFolder(newFolderTagPath, false);
                 if (folderPinnedStatus.pinned) {
                     if (folderPinnedStatus.locked) {
                         // Unlock it and remove pinned
@@ -2921,7 +2896,7 @@ export class Orchestrator {
                 }
 
                 // Remove folder from bookmark
-                const folderBookmarkedStatus = await this.readBookmarkStatusOfFolder(newFolderTagPath, false);
+                const folderBookmarkedStatus = this.readBookmarkStatusOfFolder(newFolderTagPath, false);
                 if (folderBookmarkedStatus.bookmarked) {
                     // Make it false
                     await this.removeBookmarkFromFolder(newFolderTagPath, false);
@@ -2937,11 +2912,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true, newPath: newFolderTagPath };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in recreateFolder:", error);
+            logger.error("Error in recreateFolder:", error);
             return { success: false, error };
         }
     }
@@ -2963,10 +2938,10 @@ export class Orchestrator {
         listOfTagPaths: string[],
         parentTagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             // Construct payload object
-            const payload = {
+            const payload: ClipboardPayload = {
                 files: listOfFilePaths,
                 folders: listOfTagPaths,
                 parent: parentTagPath,
@@ -2982,8 +2957,8 @@ export class Orchestrator {
             // Write to clipboard with multiple MIME types
             const clipboardItems = [
                 new ClipboardItem({
-                    'application/x-obsidian-tag-folder-explorer': new Blob([payloadJson], { 
-                        type: 'application/x-obsidian-tag-folder-explorer' 
+                    [CLIPBOARD_TYPE]: new Blob([payloadJson], { 
+                        type: CLIPBOARD_TYPE 
                     }),
                     'application/json': new Blob([payloadJson], { 
                         type: 'application/json' 
@@ -2998,7 +2973,7 @@ export class Orchestrator {
 
             return { success: true };
         } catch (error) {
-            console.error("Error in copyFilesAndFolders:", error);
+            logger.error("Error in copyFilesAndFolders:", error);
             return { success: false, error };
         }
     }
@@ -3020,10 +2995,10 @@ export class Orchestrator {
         listOfTagPaths: string[],
         parentTagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             // Construct payload object
-            const payload = {
+            const payload: ClipboardPayload = {
                 files: listOfFilePaths,
                 folders: listOfTagPaths,
                 parent: parentTagPath,
@@ -3039,8 +3014,8 @@ export class Orchestrator {
             // Write to clipboard with multiple MIME types
             const clipboardItems = [
                 new ClipboardItem({
-                    'application/x-obsidian-tag-folder-explorer': new Blob([payloadJson], { 
-                        type: 'application/x-obsidian-tag-folder-explorer' 
+                    [CLIPBOARD_TYPE]: new Blob([payloadJson], { 
+                        type: CLIPBOARD_TYPE 
                     }),
                     'application/json': new Blob([payloadJson], { 
                         type: 'application/json' 
@@ -3055,7 +3030,7 @@ export class Orchestrator {
 
             return { success: true };
         } catch (error) {
-            console.error("Error in cutFilesAndFolders:", error);
+            logger.error("Error in cutFilesAndFolders:", error);
             return { success: false, error };
         }
     }
@@ -3068,48 +3043,48 @@ export class Orchestrator {
      * 2. For cut mode, move files and folders
      * 3. For copy mode, copy files and recreate folders
      * 
+     * Never throws. An empty or unrelated clipboard, a damaged or oversized payload and a clipboard
+     * that cannot be read all return a failed result with a message for the user. Items that no
+     * longer exist, or that cannot go into the destination, are skipped and listed in the result.
+     *
      * @param destinationTagPath - The tag path where items should be pasted
-     * @param blind - If false, return validation errors; if true, skip invalid items and proceed
-     * @returns Promise with success status, invalid items if any, and error if failed
+     * @returns Promise with success status, the skipped items if any, and the error if failed
      */
     async pasteFilesAndFolders(
         destinationTagPath: string,
-        blind: boolean = false, 
         owner:boolean = true
-    ): Promise<{ 
-        success: boolean; 
-        invalidFiles?: string[]; 
-        invalidFolders?: string[]; 
-        error?: any 
-    }> {
+    ): Promise<Result<{ invalidFiles?: string[]; invalidFolders?: string[] }>> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
 
-                // Read the clipboard
-                const clipboardItems = await navigator.clipboard.read();
-                
-                let toPaste: any = null;
-
-                // Find item with matching MIME type
-                for (const item of clipboardItems) {
-                    if (item.types.includes('application/x-obsidian-tag-folder-explorer')) {
-                        const blob = await item.getType('application/x-obsidian-tag-folder-explorer');
-                        const text = await blob.text();
-                        toPaste = JSON.parse(text);
-                        break;
-                    }
-                }
-
-                if (!toPaste) {
+                // Read the clipboard. This can be refused (no permission, window not focused).
+                let clipboardItems: ClipboardItems;
+                try {
+                    clipboardItems = await navigator.clipboard.read();
+                } catch (error) {
+                    logger.warn("Could not read the clipboard:", error);
                     if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "No valid clipboard data found" };
+                    return { success: false, error: new UserMessageError(MESSAGES.clipboardUnreadable) };
                 }
 
-                // Extract from toPaste
-                let { files, folders, parent, mode } = toPaste;
+                // Only the plugin's own type is read, and it is checked before anything is used
+                const read = await readClipboardPayload(clipboardItems);
+                if (read.status !== "ok") {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    const message =
+                        read.status === "none" ? MESSAGES.nothingToPaste
+                        : read.status === "invalid" ? MESSAGES.clipboardNotTagItems
+                        : MESSAGES.clipboardTooLarge(MAX_CLIPBOARD_ITEMS);
+                    return { success: false, error: new UserMessageError(message) };
+                }
 
-                // Validate files
+                // Extract from the payload
+                let { files, folders } = read.payload;
+                const { parent, mode } = read.payload;
+
+                // Items that no longer exist, or that cannot go into the destination, are skipped
+                // and listed. The rest is pasted.
                 const invalidFiles: string[] = [];
                 for (const filePath of files) {
                     // Check if file still exists
@@ -3119,11 +3094,10 @@ export class Orchestrator {
                     }
                 }
 
-                // Validate folders
                 const invalidFolders: string[] = [];
                 for (const tagPath of folders) {
-                    // Verify that parent is not an ancestor of destination
-                    if (destinationTagPath.startsWith(tagPath + '/') || 
+                    // A folder cannot be pasted into itself or into one of its own subfolders
+                    if (destinationTagPath.startsWith(tagPath + '/') ||
                         destinationTagPath === tagPath) {
                         invalidFolders.push(tagPath);
                         continue;
@@ -3136,21 +3110,17 @@ export class Orchestrator {
                     }
                 }
 
-                // Handle invalid items
-                if (invalidFiles.length > 0 || invalidFolders.length > 0) {
-                    if (!blind) {
-                        // Return invalid items for frontend modal
-                        if (owner){this.setInconsistencyFlag(false)}
-                        return { 
-                            success: false, 
-                            invalidFiles, 
-                            invalidFolders 
-                        };
-                    } else {
-                        // Filter out invalid items
-                        files = files.filter((f: string) => !invalidFiles.includes(f));
-                        folders = folders.filter((f: string) => !invalidFolders.includes(f));
-                    }
+                files = files.filter((f: string) => !invalidFiles.includes(f));
+                folders = folders.filter((f: string) => !invalidFolders.includes(f));
+
+                if (files.length === 0 && folders.length === 0) {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return {
+                        success: false,
+                        error: new UserMessageError(MESSAGES.pasteNothingValid),
+                        invalidFiles,
+                        invalidFolders
+                    };
                 }
 
                 const sourceTagNode = this.treeRoot.getNode(parent)
@@ -3228,13 +3198,17 @@ export class Orchestrator {
                 this.plugin.broadcastTreeUpdate();
 
                 if (owner){this.setInconsistencyFlag(false)}
+                // The skipped items are reported only when there were any
+                if (invalidFiles.length > 0 || invalidFolders.length > 0) {
+                    return { success: true, invalidFiles, invalidFolders };
+                }
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in pasteFilesAndFolders:", error);
+            logger.error("Error in pasteFilesAndFolders:", error);
             return { success: false, error };
         }
     }
@@ -3256,7 +3230,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -3278,70 +3252,63 @@ export class Orchestrator {
                 // Construct key as "🏷-Legend-" + legendcolor
                 const key = `🏷-Legend-${legendColor}`;
 
-                // Read status of the key for file metadata
-                const fileMetadata = await fileLeaf.fileMetadata();
-                let fileStatusList: string[] = [];
-                
-                if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
-                }
-                // console.log("- fn addLegendToFile")
-                // console.log("fileMetadata")
-                // console.log(fileMetadata)
-                // console.log(JSON.parse(JSON.stringify(fileMetadata)))
-                // console.log("fileMetadata[key]")
-                // console.log(structuredClone(fileMetadata[key]))
                 // Construct prefixed and locked tag paths
                 const prefixedTagPath = `🏠/${tagPath}`;
                 const lockedTagPath = `🔒/ ${tagPath}`;
 
-                // Check if status list has prefixedtagpath or lockedtagpath
-                if (fileStatusList.includes(prefixedTagPath) ) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: `File already has prefixed tag path: ${prefixedTagPath}` };
+                // One write: the checks and the change happen inside the same callback, so nothing can
+                // change the note between reading and writing (A4-13, D-43).
+                // The other colors' keys are the given color's key with the color name swapped.
+                const keyPrefix = key.slice(0, key.length - legendColor.length);
+                const allColors = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple"];
+                // Why a note is refused, or "" when the color can be set. Applied to the current
+                // properties first (a refused call must not write the note), and again inside the
+                // write itself.
+                const refusalFor = (read: (propertyKey: string) => unknown): string => {
+                    const lists = allColors.map((color) => toStringList(read(keyPrefix + color)));
+                    const ownList = toStringList(read(key));
+                    // A locked entry under any color refuses a set
+                    if ([...lists, ownList].some((list) => list.includes(lockedTagPath))) {
+                        return `File already has locked tag path: ${lockedTagPath}`;
+                    }
+                    if (ownList.includes(prefixedTagPath)) {
+                        return `This note's legend is already ${legendColor}`;
+                    }
+                    return "";
+                };
+
+                const current = await fileLeaf.fileMetadata();
+                let refusal = refusalFor((propertyKey) => current?.[propertyKey]);
+                if (!refusal) {
+                    await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
+                        refusal = refusalFor((propertyKey) => frontmatter[propertyKey]);
+                        if (refusal) return;
+
+                        // One color per tag path: drop the entry from every other color, then add it here
+                        for (const color of allColors) {
+                            if (color === legendColor) continue;
+                            const list = toStringList(frontmatter[keyPrefix + color]);
+                            if (list.includes(prefixedTagPath)) {
+                                frontmatter[keyPrefix + color] = list.filter((item) => item !== prefixedTagPath);
+                            }
+                        }
+                        frontmatter[key] = [...toStringList(frontmatter[key]), prefixedTagPath];
+                    });
                 }
-                
-                if (fileStatusList.includes(lockedTagPath) ) {
+
+                if (refusal) {
                     if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: `File already has locked tag path: ${lockedTagPath}` };
+                    return { success: false, error: refusal };
                 }
-
-                // Add prefixedtagpath to status lists
-                fileStatusList.push(prefixedTagPath);
-
-                
-                console.log("fileStatusList")
-                console.log(structuredClone(fileStatusList))
-                console.log("🔴 ------------------")
-
-                // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
-                fileUpdateContent[key] = fileStatusList;
-                
-                const fileWriteSuccess = await fileEditor.replaceMetadataSection(
-                    this.app,
-                    tFile,
-                    fileUpdateContent
-                );
-
-                if (!fileWriteSuccess) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "Failed to write to file metadata" };
-                }
-
 
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in addToLegend:", error);
+            logger.error("Error in addToLegend:", error);
             return { success: false, error };
         }
     }
@@ -3363,7 +3330,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -3390,22 +3357,8 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
-
-                // console.log("- fn removeLegendFromFile")
-                // console.log("- fileStatusList")
-                // console.log(fileStatusList)
-                // console.log("- key")
-                // console.log(key)
-
-                // console.log("- fileMetadata before removal")
-                // console.log(fileMetadata)
-                // console.log(JSON.parse(JSON.stringify(fileMetadata)))
 
                 
                 
@@ -3435,10 +3388,8 @@ export class Orchestrator {
                 
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
-                // console.log("- fileUpdateContent")
-                // console.log(fileUpdateContent)
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
                     this.app,
@@ -3447,11 +3398,6 @@ export class Orchestrator {
                 );
 
 
-                const fileMetadata2 = await fileLeaf.fileMetadata();
-                // console.log("- fileMetadata after removal")
-                // console.log(fileMetadata2)
-                // console.log(JSON.parse(JSON.stringify(fileMetadata2)))
-                // console.log("🔵🔴")
                 if (!fileWriteSuccess) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Failed to write to file metadata" };
@@ -3461,11 +3407,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeFromLegend:", error);
+            logger.error("Error in removeFromLegend:", error);
             return { success: false, error };
         }
     }
@@ -3487,7 +3433,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -3529,14 +3475,7 @@ export class Orchestrator {
 
                 let successStatus = true
                 let successStatusReason = ""       
-                await this.app.fileManager.processFrontMatter(tFile, (frontmatter) => {
-                    /*
-                        im modifying the cyclelegendoffile function. here im reading the metadata directly using the processfrontmatter function.
-                        inside it i want to extract the current legend value. 
-                        then calculate the next legend key and removing the old value from the list , append the tagpath to the new key for the next legend.
-                        complete the function
-                    **/ 
-
+                await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
                 
                     // Extract all 6 fields and check for matches
                     for (const { key, color } of legendKeys) {
@@ -3545,12 +3484,7 @@ export class Orchestrator {
                         if (!value) continue;
 
                         // Convert to array if needed
-                        let statusArray: string[] = [];
-                        if (Array.isArray(value)) {
-                            statusArray = value;
-                        } else if (typeof value === 'string') {
-                            statusArray = [value];
-                        }
+                        const statusArray: string[] = toStringList(value);
 
                         // Check each element in array
                         for (const element of statusArray) {
@@ -3584,18 +3518,12 @@ export class Orchestrator {
                     const currkey = `🏷-Legend-${currColor}`;
                     const nextkey = `🏷-Legend-${nextColor}`;
 
-                    let nextKeyListHolder = []
+                    let nextKeyListHolder: string[];
                     // If legend color is ""
                     if (currColor === "") {
                         // Just add next index color
 
-                        if (frontmatter && frontmatter[nextkey]) {
-                            if (Array.isArray(frontmatter[nextkey])) {
-                                nextKeyListHolder = frontmatter[nextkey];
-                            } else if (typeof frontmatter[nextkey] === 'string') {
-                                nextKeyListHolder = [frontmatter[nextkey]];
-                            }
-                        }
+                        nextKeyListHolder = toStringList(frontmatter[nextkey]);
 
                         nextKeyListHolder.push(prefixedTagPath)
 
@@ -3605,31 +3533,27 @@ export class Orchestrator {
                         if (lockStatus == "notlocked"){
                             
                             // remove tag from my key
-                            let currKeyListHolder: string[]  = []
+                            let currKeyListHolder: string[];
 
-                            if (frontmatter && frontmatter[currkey]) {
-                                if (Array.isArray(frontmatter[currkey])) {
-                                    currKeyListHolder = frontmatter[currkey];
-                                } else if (typeof frontmatter[currkey] === 'string') {
-                                    currKeyListHolder = [frontmatter[currkey]];
-                                }
-                            }
+                            currKeyListHolder = toStringList(frontmatter[currkey]);
 
                             currKeyListHolder = currKeyListHolder.filter(item => item !== prefixedTagPath);
 
                             frontmatter[currkey] = currKeyListHolder
+                            // A4-13: a note an older version left with two colors keeps only the new one
+                            for (const { key: otherKey } of legendKeys) {
+                                if (otherKey === currkey) continue;
+                                const otherList = toStringList(frontmatter[otherKey]);
+                                if (otherList.includes(prefixedTagPath)) {
+                                    frontmatter[otherKey] = otherList.filter(item => item !== prefixedTagPath);
+                                }
+                            }
 
                             if (nextColor == ""){
                                 // add the return statement or the alternative here
                             } else {
 
-                                if (frontmatter && frontmatter[nextkey]) {
-                                    if (Array.isArray(frontmatter[nextkey])) {
-                                        nextKeyListHolder = frontmatter[nextkey];
-                                    } else if (typeof frontmatter[nextkey] === 'string') {
-                                        nextKeyListHolder = [frontmatter[nextkey]];
-                                    }
-                                }
+                                nextKeyListHolder = toStringList(frontmatter[nextkey]);
 
                                 nextKeyListHolder.push(prefixedTagPath)
 
@@ -3641,7 +3565,7 @@ export class Orchestrator {
                         }else {
                             // need to notify with a return that lock is present so no mod
                             successStatus = false
-                            successStatusReason = "File has locked tag path: ${lockedTagPath}"      
+                            successStatusReason = `File has locked tag path: ${lockedTagPath}`      
                         }
                         
                     }
@@ -3656,12 +3580,12 @@ export class Orchestrator {
                     return { success: false, error: successStatusReason };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
 
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in cycleLegend:", error);
+            logger.error("Error in cycleLegend:", error);
             return { success: false, error };
         }
     }
@@ -3683,7 +3607,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -3725,14 +3649,7 @@ export class Orchestrator {
 
                 let successStatus = true
                 let successStatusReason = ""       
-                await this.app.fileManager.processFrontMatter(tFile, (frontmatter) => {
-                    /*
-                        im modifying the cyclelegendoffile function. here im reading the metadata directly using the processfrontmatter function.
-                        inside it i want to extract the current legend value. 
-                        then calculate the next legend key and removing the old value from the list , append the tagpath to the new key for the next legend.
-                        complete the function
-                    **/ 
-
+                await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
                 
                     // Extract all 6 fields and check for matches
                     for (const { key, color } of legendKeys) {
@@ -3741,12 +3658,7 @@ export class Orchestrator {
                         if (!value) continue;
 
                         // Convert to array if needed
-                        let statusArray: string[] = [];
-                        if (Array.isArray(value)) {
-                            statusArray = value;
-                        } else if (typeof value === 'string') {
-                            statusArray = [value];
-                        }
+                        const statusArray: string[] = toStringList(value);
 
                         // Check each element in array
                         for (const element of statusArray) {
@@ -3777,18 +3689,12 @@ export class Orchestrator {
                     const currkey = `🏷-Legend-${currColor}`;
                     const nextkey = `🏷-Legend-${newColor}`;
 
-                    let nextKeyListHolder = []
+                    let nextKeyListHolder: string[];
                     // If legend color is ""
                     if (currColor === "") {
                         // Just add next index color
 
-                        if (frontmatter && frontmatter[nextkey]) {
-                            if (Array.isArray(frontmatter[nextkey])) {
-                                nextKeyListHolder = frontmatter[nextkey];
-                            } else if (typeof frontmatter[nextkey] === 'string') {
-                                nextKeyListHolder = [frontmatter[nextkey]];
-                            }
-                        }
+                        nextKeyListHolder = toStringList(frontmatter[nextkey]);
 
                         nextKeyListHolder.push(prefixedTagPath)
 
@@ -3798,31 +3704,27 @@ export class Orchestrator {
                         if (lockStatus == "notlocked"){
                             
                             // remove tag from my key
-                            let currKeyListHolder: string[]  = []
+                            let currKeyListHolder: string[];
 
-                            if (frontmatter && frontmatter[currkey]) {
-                                if (Array.isArray(frontmatter[currkey])) {
-                                    currKeyListHolder = frontmatter[currkey];
-                                } else if (typeof frontmatter[currkey] === 'string') {
-                                    currKeyListHolder = [frontmatter[currkey]];
-                                }
-                            }
+                            currKeyListHolder = toStringList(frontmatter[currkey]);
 
                             currKeyListHolder = currKeyListHolder.filter(item => item !== prefixedTagPath);
 
                             frontmatter[currkey] = currKeyListHolder
+                            // A4-13: a note an older version left with two colors keeps only the new one
+                            for (const { key: otherKey } of legendKeys) {
+                                if (otherKey === currkey) continue;
+                                const otherList = toStringList(frontmatter[otherKey]);
+                                if (otherList.includes(prefixedTagPath)) {
+                                    frontmatter[otherKey] = otherList.filter(item => item !== prefixedTagPath);
+                                }
+                            }
 
                             if (newColor == ""){
                                 // add the return statement or the alternative here
                             } else {
 
-                                if (frontmatter && frontmatter[nextkey]) {
-                                    if (Array.isArray(frontmatter[nextkey])) {
-                                        nextKeyListHolder = frontmatter[nextkey];
-                                    } else if (typeof frontmatter[nextkey] === 'string') {
-                                        nextKeyListHolder = [frontmatter[nextkey]];
-                                    }
-                                }
+                                nextKeyListHolder = toStringList(frontmatter[nextkey]);
 
                                 nextKeyListHolder.push(prefixedTagPath)
 
@@ -3834,7 +3736,7 @@ export class Orchestrator {
                         }else {
                             // need to notify with a return that lock is present so no mod
                             successStatus = false
-                            successStatusReason = "File has locked tag path: ${lockedTagPath}"      
+                            successStatusReason = `File has locked tag path: ${lockedTagPath}`      
                         }
                         
                     }
@@ -3849,16 +3751,90 @@ export class Orchestrator {
                     return { success: false, error: successStatusReason };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
 
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in cycleLegend:", error);
+            logger.error("Error in cycleLegend:", error);
             return { success: false, error };
         }
     }
 
+
+    /**
+     * One lock or unlock of a tag path on a note, for the legend and pinned lists (A4-17, D-48).
+     *
+     * State of a tag path: none, owned (`prefixed`) or locked (`locked`), held in one or more of the
+     * `keys` lists (the legend has one list per color, the pin has one list).
+     * - lock: none gives locked (in `defaultKey`), owned gives locked in the list that held it,
+     *   locked is refused.
+     * - unlock: locked gives owned in the list that held it, owned is refused as already unlocked,
+     *   none is refused as missing.
+     * So lock acts on the color the entry already has, a tag path never ends up both owned and
+     * locked, and an entry that an older version left in two lists ends up in one.
+     * The check runs on the current properties first, so a refused call writes nothing, and again
+     * inside the single write, so nothing can change the note between the check and the change.
+     */
+    private async transitionNoteLock(
+        op: "lock" | "unlock",
+        tFile: TFile,
+        readCurrent: () => Promise<Record<string, unknown> | null>,
+        keys: string[],
+        defaultKey: string,
+        prefixed: string,
+        locked: string,
+        texts: { alreadyLocked: string; alreadyUnlocked: string; missing: string },
+    ): Promise<Result> {
+        const allKeys = keys.includes(defaultKey) ? keys : [...keys, defaultKey];
+
+        const decide = (
+            read: (propertyKey: string) => unknown,
+        ): { error: string } | { changes: Map<string, string[]> } => {
+            const lists = new Map<string, string[]>(
+                allKeys.map((propertyKey) => [propertyKey, toStringList(read(propertyKey))]),
+            );
+            const holding = (entry: string) => allKeys.filter((k) => lists.get(k)!.includes(entry));
+            const ownedIn = holding(prefixed);
+            const lockedIn = holding(locked);
+            const changes = new Map<string, string[]>();
+            const without = (propertyKey: string, entry: string) =>
+                (changes.get(propertyKey) ?? lists.get(propertyKey)!).filter((item) => item !== entry);
+
+            if (op === "lock") {
+                if (lockedIn.length > 0) return { error: texts.alreadyLocked };
+                const target = ownedIn[0] ?? defaultKey;
+                for (const k of ownedIn) changes.set(k, without(k, prefixed));
+                changes.set(target, [...(changes.get(target) ?? lists.get(target)!), locked]);
+                return { changes };
+            }
+
+            if (lockedIn.length === 0) {
+                return { error: ownedIn.length > 0 ? texts.alreadyUnlocked : texts.missing };
+            }
+            const target = lockedIn[0];
+            for (const k of lockedIn) changes.set(k, without(k, locked));
+            if (ownedIn.length === 0) {
+                changes.set(target, [...(changes.get(target) ?? lists.get(target)!), prefixed]);
+            }
+            return { changes };
+        };
+
+        const current = await readCurrent();
+        const first = decide((propertyKey) => current?.[propertyKey]);
+        if ("error" in first) return { success: false, error: first.error };
+
+        let refusal = "";
+        await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
+            const outcome = decide((propertyKey) => frontmatter[propertyKey]);
+            if ("error" in outcome) {
+                refusal = outcome.error;
+                return;
+            }
+            for (const [propertyKey, list] of outcome.changes) frontmatter[propertyKey] = list;
+        });
+        return refusal ? { success: false, error: refusal } : { success: true };
+    }
 
     /**
      * Add to legend lock for file in folder
@@ -3877,7 +3853,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -3899,70 +3875,38 @@ export class Orchestrator {
                 // Construct key as "🏷-Legend-" + legendcolor
                 const key = `🏷-Legend-${legendColor}`;
 
-                // Read status of the key for file metadata
-                const fileMetadata = await fileLeaf.fileMetadata();
-                let fileStatusList: string[] = [];
-                
-                if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
-                }
-
-
                 // Construct prefixed and locked tag paths
                 const prefixedTagPath = `🏠/${tagPath}`;
                 const lockedTagPath = `🔒/ ${tagPath}`;
 
-                // Check if status lists have lockedtagpath
-                if (fileStatusList.includes(lockedTagPath) ) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: `File already has locked tag path: ${lockedTagPath}` };
-                }
-
-                // Check if status lists have prefixedtagpath
-                const fileHasPrefix = fileStatusList.includes(prefixedTagPath);
-
-                if (fileHasPrefix) {
-                    // Remove prefixedtagpath and add lockedtagpath
-                    if (fileHasPrefix) {
-                        fileStatusList = fileStatusList.filter(item => item !== prefixedTagPath);
-                    }
-
-                }
-
-                // Add lockedtagpath to status lists
-                fileStatusList.push(lockedTagPath);
-
-
-                // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
-                fileUpdateContent[key] = fileStatusList;
-                
-                const fileWriteSuccess = await fileEditor.replaceMetadataSection(
-                    this.app,
+                // D-48: lock and unlock are checked transitions (see transitionNoteLock). One write, no gap
+                // between the check and the change, and a refused call writes nothing.
+                const keyPrefix = key.slice(0, key.length - legendColor.length);
+                const keys = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple"].map((color) => keyPrefix + color);
+                const result = await this.transitionNoteLock(
+                    "lock",
                     tFile,
-                    fileUpdateContent
+                    () => fileLeaf.fileMetadata(),
+                    keys,
+                    key,
+                    prefixedTagPath,
+                    lockedTagPath,
+                    {
+                        alreadyLocked: `File already has locked tag path: ${lockedTagPath}`,
+                        alreadyUnlocked: "Legend is already unlocked",
+                        missing: "Legend doesn't exist",
+                    },
                 );
 
-                if (!fileWriteSuccess) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "Failed to write to file metadata" };
-                }
-
-
-
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: true };
+                return result;
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
 
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in addToLegendLock:", error);
+            logger.error("Error in addToLegendLock:", error);
             return { success: false, error };
         }
     }
@@ -3984,7 +3928,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4006,71 +3950,37 @@ export class Orchestrator {
                 // Construct key as "🏷-Legend-" + legendcolor
                 const key = `🏷-Legend-${legendColor}`;
 
-                // Read status of the key for file metadata
-                const fileMetadata = await fileLeaf.fileMetadata();
-                let fileStatusList: string[] = [];
-                
-                if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
-                }
-
-
-
                 // Construct prefixed and locked tag paths
                 const prefixedTagPath = `🏠/${tagPath}`;
                 const lockedTagPath = `🔒/ ${tagPath}`;
 
-                // Check if status lists have lockedtagpath
-                const fileHasLocked = fileStatusList.includes(lockedTagPath);
+                // D-48: lock and unlock are checked transitions (see transitionNoteLock). One write, no gap
+                // between the check and the change, and a refused call writes nothing.
+                const keyPrefix = key.slice(0, key.length - legendColor.length);
+                const keys = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple"].map((color) => keyPrefix + color);
+                const result = await this.transitionNoteLock(
+                    "unlock",
+                    tFile,
+                    () => fileLeaf.fileMetadata(),
+                    keys,
+                    key,
+                    prefixedTagPath,
+                    lockedTagPath,
+                    {
+                        alreadyLocked: `File already has locked tag path: ${lockedTagPath}`,
+                        alreadyUnlocked: "Legend is already unlocked",
+                        missing: "Legend doesn't exist",
+                    },
+                );
 
-                if (fileHasLocked ) {
-                    // Unlock it: remove locked, add prefixed
-                    if (fileHasLocked) {
-                        fileStatusList = fileStatusList.filter(item => item !== lockedTagPath);
-                        fileStatusList.push(prefixedTagPath);
-                    }
-
-
-                    // Write new status list to file
-                    const fileUpdateContent: Record<string, any> = {};
-                    fileUpdateContent[key] = fileStatusList;
-                    
-                    const fileWriteSuccess = await fileEditor.replaceMetadataSection(
-                        this.app,
-                        tFile,
-                        fileUpdateContent
-                    );
-
-                    if (!fileWriteSuccess) {
-                        if (owner){this.setInconsistencyFlag(false)}
-                        return { success: false, error: "Failed to write to file metadata" };
-                    }
-
-
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-                // Check if has prefixed tag path
-                if (fileStatusList.includes(prefixedTagPath)) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "Legend is already unlocked" };
-                }
-
-                // Doesn't have prefixed or locked
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: false, error: "Legend doesn't exist" };
+                return result;
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeFromLegendLock:", error);
+            logger.error("Error in removeFromLegendLock:", error);
             return { success: false, error };
         }
     }
@@ -4090,7 +4000,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4117,11 +4027,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -4146,7 +4052,7 @@ export class Orchestrator {
 
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -4164,11 +4070,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in addToPinned:", error);
+            logger.error("Error in addToPinned:", error);
             return { success: false, error };
         }
     }
@@ -4188,7 +4094,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4215,11 +4121,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -4248,7 +4150,7 @@ export class Orchestrator {
                 
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -4267,11 +4169,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeFromPinned:", error);
+            logger.error("Error in removeFromPinned:", error);
             return { success: false, error };
         }
     }
@@ -4291,7 +4193,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4320,23 +4222,15 @@ export class Orchestrator {
 
                 let successStatus = true
                 let successStatusReason = ""    
-                let lockStatus = false
 
-                await this.app.fileManager.processFrontMatter(tFile, (frontmatter) => {
+                await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
 
-                    if (frontmatter && frontmatter[key]) {
-                        if (Array.isArray(frontmatter[key])) {
-                            fileStatusList = frontmatter[key];
-                        } else if (typeof frontmatter[key] === 'string') {
-                            fileStatusList = [frontmatter[key]];
-                        }
-                    }
+                    fileStatusList = toStringList(frontmatter[key]);
                     
 
                     // Check if status lists have lockedtagpath
                     if (fileStatusList.includes(lockedTagPath)) {
                         // return { success: false, error: `File is locked, cannot toggle: ${lockedTagPath}` };
-                        lockStatus = true
                         successStatus = false
                         successStatusReason = `File is locked, cannot toggle: ${lockedTagPath}`
                     } else {
@@ -4353,13 +4247,13 @@ export class Orchestrator {
                 })
 
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: successStatus, error: successStatusReason };
+                return successStatus ? { success: true } : { success: false, error: successStatusReason };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in cyclePinned:", error);
+            logger.error("Error in cyclePinned:", error);
             return { success: false, error };
         }
     }
@@ -4379,7 +4273,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4401,65 +4295,36 @@ export class Orchestrator {
                 // Key is "🏷-Pinned"
                 const key = "🏷-Pinned";
 
-                // Read status of the key for file metadata
-                const fileMetadata = await fileLeaf.fileMetadata();
-                let fileStatusList: string[] = [];
-                
-                if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
-                }
-
-
                 // Construct prefixed and locked tag paths
                 const prefixedTagPath = `🏠/${tagPath}`;
                 const lockedTagPath = `🔒/ ${tagPath}`;
 
-                // Check if status lists have lockedtagpath
-                if (fileStatusList.includes(lockedTagPath) ) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: `File already has locked tag path: ${lockedTagPath}` };
-                }
-
-                // Check if status lists have prefixedtagpath
-                const fileHasPrefix = fileStatusList.includes(prefixedTagPath);
-
-                if (fileHasPrefix ) {
-                    // Remove prefixedtagpath and add lockedtagpath
-                    fileStatusList = fileStatusList.filter(item => item !== prefixedTagPath);
-
-                }
-
-                // Add lockedtagpath to status lists
-                fileStatusList.push(lockedTagPath);
-
-                // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
-                fileUpdateContent[key] = fileStatusList;
-                
-                const fileWriteSuccess = await fileEditor.replaceMetadataSection(
-                    this.app,
+                // D-48: lock and unlock are checked transitions (see transitionNoteLock). One write, no gap
+                // between the check and the change, and a refused call writes nothing.
+                const keys = [key];
+                const result = await this.transitionNoteLock(
+                    "lock",
                     tFile,
-                    fileUpdateContent
+                    () => fileLeaf.fileMetadata(),
+                    keys,
+                    key,
+                    prefixedTagPath,
+                    lockedTagPath,
+                    {
+                        alreadyLocked: `File already has locked tag path: ${lockedTagPath}`,
+                        alreadyUnlocked: "Pinned is already unlocked",
+                        missing: "Pinned doesn't exist",
+                    },
                 );
 
-                if (!fileWriteSuccess) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "Failed to write to file metadata" };
-                }
-
-
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: true };
+                return result;
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in addToPinnedLock:", error);
+            logger.error("Error in addToPinnedLock:", error);
             return { success: false, error };
         }
     }
@@ -4479,7 +4344,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4501,67 +4366,36 @@ export class Orchestrator {
                 // Key is "🏷-Pinned"
                 const key = "🏷-Pinned";
 
-                // Read status of the key for file metadata
-                const fileMetadata = await fileLeaf.fileMetadata();
-                let fileStatusList: string[] = [];
-                
-                if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
-                }
-
-
-
                 // Construct prefixed and locked tag paths
                 const prefixedTagPath = `🏠/${tagPath}`;
                 const lockedTagPath = `🔒/ ${tagPath}`;
 
-                // Check if status lists have lockedtagpath
-                const fileHasLocked = fileStatusList.includes(lockedTagPath);
+                // D-48: lock and unlock are checked transitions (see transitionNoteLock). One write, no gap
+                // between the check and the change, and a refused call writes nothing.
+                const keys = [key];
+                const result = await this.transitionNoteLock(
+                    "unlock",
+                    tFile,
+                    () => fileLeaf.fileMetadata(),
+                    keys,
+                    key,
+                    prefixedTagPath,
+                    lockedTagPath,
+                    {
+                        alreadyLocked: `File already has locked tag path: ${lockedTagPath}`,
+                        alreadyUnlocked: "Pinned is already unlocked",
+                        missing: "Pinned doesn't exist",
+                    },
+                );
 
-                if (fileHasLocked ) {
-                    // Unlock it: remove locked, add prefixed
-                    fileStatusList = fileStatusList.filter(item => item !== lockedTagPath);
-                    fileStatusList.push(prefixedTagPath);
-
-
-                    // Write new status list to file
-                    const fileUpdateContent: Record<string, any> = {};
-                    fileUpdateContent[key] = fileStatusList;
-                    
-                    const fileWriteSuccess = await fileEditor.replaceMetadataSection(
-                        this.app,
-                        tFile,
-                        fileUpdateContent
-                    );
-
-                    if (!fileWriteSuccess) {
-                        if (owner){this.setInconsistencyFlag(false)}
-                        return { success: false, error: "Failed to write to file metadata" };
-                    }
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-                // Check if has prefixed tag path
-                if (fileStatusList.includes(prefixedTagPath)) {
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: false, error: "Pinned is already unlocked" };
-                }
-
-                // Doesn't have prefixed or locked
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: false, error: "Pinned doesn't exist" };
+                return result;
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeFromPinnedLock:", error);
+            logger.error("Error in removeFromPinnedLock:", error);
             return { success: false, error };
         }
     }
@@ -4581,7 +4415,7 @@ export class Orchestrator {
     async addPinnedToFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4594,7 +4428,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Pinned"
                 const key = "Pinned";
@@ -4602,15 +4436,13 @@ export class Orchestrator {
 
                 // If Pinned is not present
                 if (!pinnedValue) {
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         pinned: true,
                         locked: false
                     };
                     
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -4622,15 +4454,13 @@ export class Orchestrator {
                 if (pinnedValue.pinned === true) {
                     // If Pinned.locked is not present, add it
                     if (pinnedValue.locked === undefined) {
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             locked: false
                         };
                         
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4648,19 +4478,15 @@ export class Orchestrator {
                         return { success: false, error: "Pinned is locked" };
                     } else {
                         // Add Pinned.pinned and Pinned.locked
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             pinned: true,
                             locked: false
                         };
 
-                        const newModifiedDate = new Date().toISOString()
-                        updateContent["modified"] = newModifiedDate
 
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4672,11 +4498,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: false, error: "Unexpected state" };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in addToPinnedForFolder:", error);
+            logger.error("Error in addToPinnedForFolder:", error);
             return { success: false, error };
         }
     }
@@ -4696,7 +4522,7 @@ export class Orchestrator {
     async removePinnedFromFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4709,7 +4535,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Pinned"
                 const key = "Pinned";
@@ -4717,15 +4543,13 @@ export class Orchestrator {
 
                 // If Pinned is not present
                 if (!pinnedValue) {
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         pinned: false,
                         locked: false
                     };
                     
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -4742,18 +4566,14 @@ export class Orchestrator {
                         return { success: false, error: "Folder pin is locked" };
                     } else {
                         // Make Pinned.pinned false
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             pinned: false
                         };
 
-                        const newModifiedDate = new Date().toISOString()
-                        updateContent["modified"] = newModifiedDate
                         
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4771,16 +4591,14 @@ export class Orchestrator {
                         return { success: false, error: "Pinned is locked" };
                     } else {
                         // Add Pinned.pinned and Pinned.locked
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             pinned: false,
                             locked: false
                         };
                         
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4793,11 +4611,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: false, error: "Unexpected state" };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeFromPinnedForFolder:", error);
+            logger.error("Error in removeFromPinnedForFolder:", error);
             return { success: false, error };
         }
     }
@@ -4817,7 +4635,7 @@ export class Orchestrator {
     async cyclePinnedOfFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4830,7 +4648,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Pinned"
                 const key = "Pinned";
@@ -4838,18 +4656,14 @@ export class Orchestrator {
 
                 // If Pinned is not present
                 if (!pinnedValue) {
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         pinned: true,
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
                         
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -4868,19 +4682,15 @@ export class Orchestrator {
                 if (pinnedValue.locked === false || pinnedValue.locked === undefined) {
                     // If Pinned.pinned is true
                     if (pinnedValue.pinned === true) {
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             pinned: false,
                             locked: false
                         };
 
-                        const newModifiedDate = new Date().toISOString()
-                        updateContent["modified"] = newModifiedDate
                         
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4889,19 +4699,15 @@ export class Orchestrator {
                     }
                     // Else if Pinned.pinned not present or if false
                     else if (pinnedValue.pinned === undefined || pinnedValue.pinned === false) {
-                        const updateContent: Record<string, any> = {};
+                        const updateContent: MetaRecord = {};
                         updateContent[key] = {
                             ...pinnedValue,
                             pinned: true,
                             locked: false
                         };
 
-                        const newModifiedDate = new Date().toISOString()
-                        updateContent["modified"] = newModifiedDate
                         
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4914,11 +4720,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: false, error: "Unexpected state" };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in cyclePinnedForFolder:", error);
+            logger.error("Error in cyclePinnedForFolder:", error);
             return { success: false, error };
         }
     }
@@ -4938,7 +4744,7 @@ export class Orchestrator {
     async addPinnedLockToFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -4951,94 +4757,28 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Pinned"
                 const key = "Pinned";
                 const pinnedValue = metadata?.[key];
 
 
-                // If Pinned is not present 
-                if (!pinnedValue) {
-                    const updateContent: Record<string, any> = {};
-                    updateContent[key] = {
-                        ...pinnedValue,
-                        pinned: true,
-                        locked: true
-                    };
-
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
-                    
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-
-                // If Pinned.locked is true
+                // D-48: lock works unless the folder is already locked. The folder ends up pinned and locked.
                 if (pinnedValue?.locked === true) {
-                    // Make Pinned.pinned true, keep locked true
-                    const updateContent: Record<string, any> = {};
-                    updateContent[key] = {
-                        ...pinnedValue,
-                        pinned: true,
-                        locked: true
-                    };
-
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
-                    
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Folder is already locked" };
                 }
-
-                // If Pinned.locked is false or is not present
-                if (!pinnedValue || pinnedValue.locked === false || pinnedValue.locked === undefined) {
-                    const updateContent: Record<string, any> = {};
-                    updateContent[key] = {
-                        ...pinnedValue,
-                        pinned: true,
-                        locked: true
-                    };
-
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
-                    
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-
+                await this.writeFolderPinned(tagPath, metadata !== null, true);
 
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: false, error: "Unexpected state" };
+                return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in addToPinnedLockForFolder:", error);
+            logger.error("Error in addToPinnedLockForFolder:", error);
             return { success: false, error };
         }
     }
@@ -5058,7 +4798,7 @@ export class Orchestrator {
     async removePinnedLockFromFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5071,71 +4811,27 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Pinned"
                 const key = "Pinned";
                 const pinnedValue = metadata?.[key];
 
-                // If Pinned is not present
-                if (!pinnedValue) {
-                    const updateContent: Record<string, any> = {};
-                    updateContent[key] = {
-                        pinned: true,
-                        locked: false
-                    };
-
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
-                    
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-                // If Pinned.locked is true
-                if (pinnedValue?.locked === true) {
-                    const updateContent: Record<string, any> = {};
-                    updateContent[key] = {
-                        ...pinnedValue,
-                        pinned: true,
-                        locked: false
-                    };
-
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
-                    
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                }
-
-                // If Pinned.locked is false
-                if (pinnedValue?.locked === false) {
+                // D-48: unlock works only while the folder is locked, and the folder stays pinned.
+                if (pinnedValue?.locked !== true) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Folder is already unlocked" };
                 }
-
-
+                await this.writeFolderPinned(tagPath, true, false);
 
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: false, error: "Unexpected state" };
+                return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeFromPinnedLockForFolder:", error);
+            logger.error("Error in removeFromPinnedLockForFolder:", error);
             return { success: false, error };
         }
     }
@@ -5155,7 +4851,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5182,11 +4878,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -5203,7 +4895,7 @@ export class Orchestrator {
                 fileStatusList.push(prefixedTagPath);
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -5221,11 +4913,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in addToBookmarked:", error);
+            logger.error("Error in addToBookmarked:", error);
             return { success: false, error };
         }
     }
@@ -5245,7 +4937,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5272,11 +4964,7 @@ export class Orchestrator {
                 let fileStatusList: string[] = [];
                 
                 if (fileMetadata && fileMetadata[key]) {
-                    if (Array.isArray(fileMetadata[key])) {
-                        fileStatusList = fileMetadata[key];
-                    } else if (typeof fileMetadata[key] === 'string') {
-                        fileStatusList = [fileMetadata[key]];
-                    }
+                    fileStatusList = toStringList(fileMetadata[key]);
                 }
 
 
@@ -5299,7 +4987,7 @@ export class Orchestrator {
 
 
                 // Write new status list to file
-                const fileUpdateContent: Record<string, any> = {};
+                const fileUpdateContent: MetaRecord = {};
                 fileUpdateContent[key] = fileStatusList;
                 
                 const fileWriteSuccess = await fileEditor.replaceMetadataSection(
@@ -5318,11 +5006,11 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeFromBookmarked:", error);
+            logger.error("Error in removeFromBookmarked:", error);
             return { success: false, error };
         }
     }
@@ -5342,7 +5030,7 @@ export class Orchestrator {
         filePath: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5372,15 +5060,9 @@ export class Orchestrator {
                 let successStatus = true
                 let successStatusReason = ""    
 
-                await this.app.fileManager.processFrontMatter(tFile, (frontmatter) => {
+                await this.app.fileManager.processFrontMatter(tFile, (frontmatter: Frontmatter) => {
 
-                    if (frontmatter && frontmatter[key]) {
-                        if (Array.isArray(frontmatter[key])) {
-                            fileStatusList = frontmatter[key];
-                        } else if (typeof frontmatter[key] === 'string') {
-                            fileStatusList = [frontmatter[key]];
-                        }
-                    }
+                    fileStatusList = toStringList(frontmatter[key]);
 
                     if (fileStatusList.includes(prefixedTagPath)) {
                         fileStatusList = fileStatusList.filter(item => item !== prefixedTagPath);
@@ -5395,13 +5077,13 @@ export class Orchestrator {
                 })
 
                 if (owner){this.setInconsistencyFlag(false)}
-                return { success: successStatus, error: successStatusReason };
+                return successStatus ? { success: true } : { success: false, error: successStatusReason };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in cycleBookmarked:", error);
+            logger.error("Error in cycleBookmarked:", error);
             return { success: false, error };
         }
     }
@@ -5419,7 +5101,7 @@ export class Orchestrator {
     async addBookmarkToFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5432,7 +5114,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Bookmarked"
                 const key = "Bookmarked";
@@ -5441,16 +5123,12 @@ export class Orchestrator {
                 // If Bookmarked is not present or if Bookmarked is false
                 if (currentValue == false) {
                     // Add Bookmarked as true
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = true;
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
                     
                     // Update file of metadata for tagnode
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5458,16 +5136,12 @@ export class Orchestrator {
                     return { success: true };
                 } else if (currentValue == undefined) {
                     // Add Bookmarked as true
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = true;
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
                     
                     // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -5479,11 +5153,11 @@ export class Orchestrator {
                     return { success: false, error: "Bookmarked is already true" };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in addToBookmarkedForFolder:", error);
+            logger.error("Error in addToBookmarkedForFolder:", error);
             return { success: false, error };
         }
     }
@@ -5501,7 +5175,7 @@ export class Orchestrator {
     async removeBookmarkFromFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5514,25 +5188,21 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Bookmarked"
                 const key = "Bookmarked";
                 const currentValue = metadata ? metadata[key] : undefined;
 
                 // Prepare update content
-                const updateContent: Record<string, any> = {};
+                const updateContent: MetaRecord = {};
                 updateContent[key] = false;
 
-                const newModifiedDate = new Date().toISOString()
-                updateContent["modified"] = newModifiedDate
 
                 // If Bookmarked is not present or if Bookmarked is false
                 if (currentValue == false) {
                     // Add Bookmarked as false
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5541,9 +5211,7 @@ export class Orchestrator {
                     return { success: false, error: "Bookmarked is already false" };
                 } else if (currentValue == undefined) {
                     // Add Bookmarked as false
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -5552,9 +5220,7 @@ export class Orchestrator {
                     return { success: false, error: "Bookmarked is already false" };
                 } else {
                     // Bookmarked is true, set it to false
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5563,11 +5229,11 @@ export class Orchestrator {
                     
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeFromBookmarkedForFolder:", error);
+            logger.error("Error in removeFromBookmarkedForFolder:", error);
             return { success: false, error };
         }
     }
@@ -5585,7 +5251,7 @@ export class Orchestrator {
     async cycleBookmarkOfFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5598,17 +5264,15 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Bookmarked"
                 const key = "Bookmarked";
                 const currentValue = metadata ? metadata[key] : undefined;
 
                 // Prepare update content
-                const updateContent: Record<string, any> = {};
+                const updateContent: MetaRecord = {};
 
-                const newModifiedDate = new Date().toISOString()
-                updateContent["modified"] = newModifiedDate
 
                 // If Bookmarked is not present or if Bookmarked is false
                 if (currentValue == false) {
@@ -5616,9 +5280,7 @@ export class Orchestrator {
                     updateContent[key] = true;
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5628,9 +5290,7 @@ export class Orchestrator {
                     updateContent[key] = true;
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -5640,9 +5300,7 @@ export class Orchestrator {
                     updateContent[key] = false;
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5652,14 +5310,41 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in cycleBookmarkedForFolder:", error);
+            logger.error("Error in cycleBookmarkedForFolder:", error);
             return { success: false, error };
         }
     }
+
+    /**
+     * Writes a folder's `SelfLegend` value. `metadataAddNewProperty` only adds keys that are
+     * missing, so it cannot change an existing legend (that was the A4-12 bug). When the folder
+     * has a metadata file the value is replaced; otherwise the file is created with it.
+     */
+    private async writeFolderLegend(tagPath: string, hasMetadataFile: boolean, legend: string, locked: boolean): Promise<void> {
+        const updateContent: MetaRecord = {
+            SelfLegend: { legend, locked },
+        };
+        if (hasMetadataFile) {
+            await this.store.replace(tagPath, updateContent);
+        } else {
+            await this.store.add(tagPath, updateContent);
+        }
+    }
+
+    /** Writes a folder's `Pinned` value (see writeFolderLegend for why it picks replace or add). */
+    private async writeFolderPinned(tagPath: string, hasMetadataFile: boolean, locked: boolean): Promise<void> {
+        const updateContent: MetaRecord = { Pinned: { pinned: true, locked } };
+        if (hasMetadataFile) {
+            await this.store.replace(tagPath, updateContent);
+        } else {
+            await this.store.add(tagPath, updateContent);
+        }
+    }
+
 
     /**
      * Add legend to folder
@@ -5676,7 +5361,7 @@ export class Orchestrator {
         legendColor: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5689,45 +5374,39 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
                 const selfLegendValue = metadata ? metadata[key] : undefined;
 
-                // Check if SelfLegend is not present or if SelfLegend.locked is false or not present
-                if (!selfLegendValue || selfLegendValue.locked !== true) {
-                    // Add SelfLegend.legend value as legendColor
-                    // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
-                    updateContent[key] = {
-                        legend: legendColor,
-                        locked: false
-                    };
-
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
-
-                    // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                } else {
-                    // SelfLegend is locked
+                // D-42: set replaces an existing color. Refused while locked, and when the folder
+                // already has this color (nothing to change, nothing is written).
+                if (selfLegendValue?.locked === true) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "SelfLegend is locked" };
                 }
+                const currentColor = selfLegendValue?.legend ?? "";
+                if (legendColor !== "" && currentColor === legendColor) {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return { success: false, error: `This folder's legend is already ${legendColor}` };
+                }
+                if (legendColor === "" && currentColor === "") {
+                    // no color to set on a folder without one
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return { success: true };
+                }
+
+                await this.writeFolderLegend(tagPath, metadata !== null, legendColor, false);
+
+                if (owner){this.setInconsistencyFlag(false)}
+                return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in addLegendToFolder:", error);
+            logger.error("Error in addLegendToFolder:", error);
             return { success: false, error };
         }
     }
@@ -5745,7 +5424,7 @@ export class Orchestrator {
     async removeLegendFromFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5758,45 +5437,32 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
                 const selfLegendValue = metadata ? metadata[key] : undefined;
 
-                // Check if SelfLegend is not present or if SelfLegend.locked is false or not present
-                if (!selfLegendValue || selfLegendValue.locked !== true) {
-                    // Add SelfLegend.legend value as ""
-                    // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
-                    updateContent[key] = {
-                        legend: "",
-                        locked: false
-                    };
-
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
-
-                    // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                } else {
-                    // SelfLegend is locked
+                // D-42: clear stores an empty color. Refused while locked, and when there is no color.
+                if (selfLegendValue?.locked === true) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "SelfLegend is locked" };
                 }
+                if (!selfLegendValue?.legend) {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return { success: false, error: "This folder has no legend color to remove" };
+                }
+
+                await this.writeFolderLegend(tagPath, metadata !== null, "", false);
+
+                if (owner){this.setInconsistencyFlag(false)}
+                return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeLegendFromFolder:", error);
+            logger.error("Error in removeLegendFromFolder:", error);
             return { success: false, error };
         }
     }
@@ -5814,7 +5480,7 @@ export class Orchestrator {
     async cycleLegendForFolder(
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5826,14 +5492,12 @@ export class Orchestrator {
                     return { success: false, error: `TagNode not found for path: ${tagPath}` };
                 }
 
-                console.log("inside orchestrator")
-
 
                 // Maintain list of colors
                 const colorList = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", ""];
                 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
@@ -5853,57 +5517,43 @@ export class Orchestrator {
                 const nextColor = colorList[nextIndex];
 
 
-                console.log(currentIndex)
-                console.log(nextIndex)
-                console.log(nextColor)
-
 
                 // Check if SelfLegend is not present or if SelfLegend.locked is false or not present
                 if (!selfLegendValue ) {
                     // Add SelfLegend.legend value as next index color
                     // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         legend: nextColor,
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
 
-                    console.log("im hoping this went well")
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: true };
                 } else if (selfLegendValue.locked !== true) {
 
                     // Add SelfLegend.legend value as next index color
                     // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         legend: nextColor,
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
 
-                    console.log("im hoping this went well")
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: true };
                 } else {
@@ -5912,11 +5562,11 @@ export class Orchestrator {
                     return { success: false, error: "SelfLegend is locked" };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in cycleLegendForFolder:", error);
+            logger.error("Error in cycleLegendForFolder:", error);
             return { success: false, error };
         }
     }
@@ -5938,7 +5588,7 @@ export class Orchestrator {
         newColor: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -5950,14 +5600,10 @@ export class Orchestrator {
                     return { success: false, error: `TagNode not found for path: ${tagPath}` };
                 }
 
-                console.log("inside orchestrator")
 
-
-                // Maintain list of colors
-                const colorList = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", ""];
                 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
@@ -5973,55 +5619,43 @@ export class Orchestrator {
                 // Extract next index color from color list
                 const nextColor = newColor
 
-                console.log(nextColor)
-
 
                 // Check if SelfLegend is not present or if SelfLegend.locked is false or not present
                 if (!selfLegendValue ) {
                     // Add SelfLegend.legend value as next index color
                     // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         legend: nextColor,
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
 
-                    console.log("im hoping this went well")
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: true };
                 } else if (selfLegendValue.locked !== true) {
 
                     // Add SelfLegend.legend value as next index color
                     // Add SelfLegend.locked value as false
-                    const updateContent: Record<string, any> = {};
+                    const updateContent: MetaRecord = {};
                     updateContent[key] = {
                         legend: nextColor,
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
 
-                    console.log("im hoping this went well")
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: true };
                 } else {
@@ -6030,11 +5664,11 @@ export class Orchestrator {
                     return { success: false, error: "SelfLegend is locked" };
                 }
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in cycleLegendForFolder:", error);
+            logger.error("Error in cycleLegendForFolder:", error);
             return { success: false, error };
         }
     }
@@ -6054,7 +5688,7 @@ export class Orchestrator {
         legendColor: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -6067,45 +5701,30 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
                 const selfLegendValue = metadata ? metadata[key] : undefined;
 
-                // Check if SelfLegend is not present or if SelfLegend.locked is false or not present
-                if (!selfLegendValue || selfLegendValue.locked !== true) {
-                    // Add SelfLegend.legend value as legendColor
-                    // Add SelfLegend.locked value as true
-                    const updateContent: Record<string, any> = {};
-                    updateContent[key] = {
-                        legend: legendColor,
-                        locked: true
-                    };
-
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
-
-                    // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                } else {
-                    // SelfLegend is already locked
+                // D-42: lock works while the key is missing or `locked` is false. It keeps the stored
+                // color; the given color is only used when the folder has no legend yet.
+                if (selfLegendValue?.locked === true) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "SelfLegend is already locked" };
                 }
+                const lockedColor = selfLegendValue ? selfLegendValue.legend ?? "" : legendColor;
+
+                await this.writeFolderLegend(tagPath, metadata !== null, lockedColor, true);
+
+                if (owner){this.setInconsistencyFlag(false)}
+                return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in addLockedLegendToFolder:", error);
+            logger.error("Error in addLockedLegendToFolder:", error);
             return { success: false, error };
         }
     }
@@ -6125,7 +5744,7 @@ export class Orchestrator {
         legendColor: string,
         tagPath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -6138,37 +5757,29 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
-                
-                // Always set SelfLegend.legend value as legendColor and SelfLegend.locked value as false
-                const updateContent: Record<string, any> = {};
-                updateContent[key] = {
-                    legend: legendColor,
-                    locked: false
-                };
+                const selfLegendValue = metadata ? metadata[key] : undefined;
 
-                const newModifiedDate = new Date().toISOString()
-                updateContent["modified"] = newModifiedDate
+                // D-42: unlock works only while `locked` is true, and keeps the stored color. The
+                // given color is not used (it is kept in the signature for the callers).
+                if (selfLegendValue?.locked !== true) {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return { success: false, error: "SelfLegend is already unlocked" };
+                }
 
-                // Update file of metadata for tagnode
-                fileEditor.metadataAddNewProperty(
-                    this.app,
-                    tagPath,
-                    updateContent
-                );
-
+                await this.writeFolderLegend(tagPath, true, selfLegendValue.legend ?? "", false);
 
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in removeLegendLockFromFolder:", error);
+            logger.error("Error in removeLegendLockFromFolder:", error);
             return { success: false, error };
         }
     }
@@ -6185,30 +5796,26 @@ export class Orchestrator {
     async readLegendStatusOfFile(
         filePath: string,
         tagPath: string,
-        owner: boolean = true
+        _owner: boolean = false
     ): Promise<{ color: string; status: string }>  {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
-                // console.log("- fn readLegendStatusOfFile")
                 if (!this.treeRoot) {
-                    console.warn("treeRoot not initialized in readLegendStatusOfFile");
-                    if (owner){this.setInconsistencyFlag(false)}
+                    logger.warn("treeRoot not initialized in readLegendStatusOfFile");
                     return { color: "" , status: "notlocked" };
                 }
 
                 // Extract fileleaf using filepath from fileleaf map
                 const fileLeaf = this.treeRoot.fileLeafRetriever(filePath);
                 if (!fileLeaf) {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { color: "" , status: "notlocked" };
                 }
 
                 // Extract file from fileleaf
                 const tFile = fileLeaf.getTFile();
                 if (!(tFile instanceof TFile)) {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { color: "", status: "notlocked"  };
                 }
 
@@ -6219,14 +5826,8 @@ export class Orchestrator {
                 // Read file metadata
                 const fileMetadata = await fileLeaf.fileMetadata();
                 if (!fileMetadata) {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { color: "", status: "notlocked"  };
                 }
-
-                // console.log("- fileMetadata")
-                // console.log(fileMetadata)
-                // console.log("- prefixedTagPath")
-                // console.log(prefixedTagPath)
 
                 // Key list for all legend colors
                 const legendKeys = [
@@ -6241,44 +5842,27 @@ export class Orchestrator {
                 // Extract all 6 fields and check for matches
                 for (const { key, color } of legendKeys) {
                     const value = fileMetadata[key];
-                    // console.log("- value of the key ", key)
-                    // console.log(value)
                     if (!value) continue;
 
                     // Convert to array if needed
                     let statusArray: string[] = [];
-                    if (Array.isArray(value)) {
-                        statusArray = value;
-                    } else if (typeof value === 'string') {
-                        statusArray = [value];
-                    }
+                    statusArray = toStringList(value);
 
                     // Check each element in array
                     for (const element of statusArray) {
                         if (element === prefixedTagPath) {
-                            // console.log("- the matched element")
-                            // console.log(element)
-                            // console.log("- prefixedTagPath")
-                            // console.log(prefixedTagPath)
-                            if (owner){this.setInconsistencyFlag(false)}
                             return { color, status: "notlocked" };
                         }
                         if (element === lockedTagPath) {
-                            if (owner){this.setInconsistencyFlag(false)}
                             return { color, status: "locked" };
                         }
                     }
                 }
 
                 // No folder found
-                if (owner){this.setInconsistencyFlag(false)}
                 return { color: "" , status: "notlocked" };
-            }else {
-                return { color: "", status: "Inconsistency flag is true" }
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in readLegendStatus:", error);
+            logger.error("Error in readLegendStatus:", error);
             return { color: "" , status: "notlocked" };
         }
     }
@@ -6293,24 +5877,22 @@ export class Orchestrator {
     async readPinnedStatusOfFile(
         filePath: string,
         tagPath: string,
-        owner: boolean = true
+        _owner: boolean = false
     ): Promise<{ pinned: boolean; status?: string }> {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
                 if (this.treeRoot){
                     // Extract fileleaf using filepath from fileleaf map
                     const fileLeaf = this.treeRoot.fileLeafRetriever(filePath);
                     if (!fileLeaf) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false };
                     }
 
                     // Extract file from fileleaf
                     const tFile = fileLeaf.getTFile();
                     if (!(tFile instanceof TFile)) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false };
                     }
 
@@ -6321,7 +5903,6 @@ export class Orchestrator {
                     // Read file metadata
                     const fileMetadata = await fileLeaf.fileMetadata();
                     if (!fileMetadata) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false };
                     }
 
@@ -6330,43 +5911,30 @@ export class Orchestrator {
                     const value = fileMetadata[key];
                     
                     if (!value) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false };
                     }
 
                     // Convert to array if needed
                     let statusArray: string[] = [];
-                    if (Array.isArray(value)) {
-                        statusArray = value;
-                    } else if (typeof value === 'string') {
-                        statusArray = [value];
-                    }
+                    statusArray = toStringList(value);
 
                     // Check each element in array
                     for (const element of statusArray) {
                         if (element === prefixedTagPath) {
-                            if (owner){this.setInconsistencyFlag(false)}
                             return { pinned: true, status: "notlocked" };
                         }
                         if (element === lockedTagPath) {
-                            if (owner){this.setInconsistencyFlag(false)}
                             return { pinned: true, status: "locked" };
                         }
                     }
 
                     // No folder found
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { pinned: false };
                 } else {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { pinned: false };
                 }
-            }else {
-                return { pinned: false}
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in readPinnedStatus:", error);
+            logger.error("Error in readPinnedStatus:", error);
             return { pinned: false };
         }
     }
@@ -6382,24 +5950,22 @@ export class Orchestrator {
     async readBookmarkStatusOfFile(
         filePath: string,
         tagPath: string,
-        owner: boolean = false
+        _owner: boolean = false
     ): Promise<{ bookmarked: boolean }> {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
                 if (this.treeRoot && this.app){
                     // Extract fileleaf using filepath from fileleaf map
                     const fileLeaf = this.treeRoot.fileLeafRetriever(filePath);
                     if (!fileLeaf) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { bookmarked: false };
                     }
 
                     // Extract file from fileleaf
                     const tFile = fileLeaf.getTFile();
                     if (!(tFile instanceof TFile)) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { bookmarked: false };
                     }
 
@@ -6413,34 +5979,23 @@ export class Orchestrator {
                     if (fileMetadata && fileMetadata[key]) {
                         let statusList: string[] = [];
                         
-                        if (Array.isArray(fileMetadata[key])) {
-                            statusList = fileMetadata[key];
-                        } else if (typeof fileMetadata[key] === 'string') {
-                            statusList = [fileMetadata[key]];
-                        }
+                        statusList = toStringList(fileMetadata[key]);
 
                         // Check if prefixed tag path exists in the array
                         for (const element of statusList) {
                             if (element === prefixedTagPath) {
-                                if (owner){this.setInconsistencyFlag(false)}
                                 return { bookmarked: true };
                             }
                         }
                     }
 
                     // If no match found, return false
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { bookmarked: false };
                 } else{
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { bookmarked: false };
                 }
-            }else {
-                return { bookmarked: false };
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in readBookmarkedStatus:", error);
+            logger.error("Error in readBookmarkedStatus:", error);
             return { bookmarked: false };
         }
     }
@@ -6454,58 +6009,45 @@ export class Orchestrator {
      */
     readLegendStatusOfFolder(
         tagPath: string,
-        owner: boolean = true
+        _owner: boolean = false
     ): { legend: string; locked: boolean } {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
-
-                // console.log("frontnd was here")
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
                 if (!this.treeRoot) {
-                    console.warn("treeObj not initialized in readLegendStatusOfFolder");
-                    if (owner){this.setInconsistencyFlag(false)}
+                    logger.warn("treeObj not initialized in readLegendStatusOfFolder");
                     return { legend: "", locked: false };
                 }
                 if (!this.app) {
-                    // console.log("hi?")
-                    console.warn("app not initialized in readLegendStatusOfFolder");
-                    if (owner){this.setInconsistencyFlag(false)}
+                    logger.warn("app not initialized in readLegendStatusOfFolder");
                     return { legend: "", locked: false };
                 }
 
                 // Extract tagnode using tagpath from tree
                 const tagNode = this.treeRoot.getNode(tagPath);
                 if (!tagNode) {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { legend: "", locked: false };
                 }
 
                 // Read tagnode metadata
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Extract SelfLegend property
                 const selfLegendValue = metadata ? metadata["SelfLegend"] : undefined;
 
-                // console.log("selfleg",selfLegendValue )
                 if (selfLegendValue) {
                     // legend = SelfLegend.legend
                     const legend = selfLegendValue.legend || "";
                     // locked = SelfLegend.locked
                     const locked = selfLegendValue.locked || false;
 
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { legend, locked };
                 } else {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { legend: "", locked: false };
                 }
-            }else {
-                return { legend: "", locked: false };
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in readLegendStatusForFolder:", error);
+            logger.error("Error in readLegendStatusForFolder:", error);
             return { legend: "", locked: false };
         }
     }
@@ -6518,28 +6060,26 @@ export class Orchestrator {
      */
     readPinnedStatusOfFolder(
         tagPath: string,
-        owner: boolean = true
+        _owner: boolean = false
     ): { pinned: boolean; locked: boolean } {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
                 if (this.treeRoot && this.app){
                     // Extract tagnode using tagpath from tree
                     const tagNode = this.treeRoot.getNode(tagPath);
                     if (!tagNode) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false, locked: false };
                     }
 
                     // Read tagnode metadata
-                    const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                    const metadata = (this.store.get(tagPath) ?? null);
                     
                     // Extract Pinned property
                     const pinnedProperty = metadata?.["Pinned"];
                     
                     if (!pinnedProperty) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false, locked: false };
                     }
 
@@ -6547,18 +6087,12 @@ export class Orchestrator {
                     const pinned = pinnedProperty.pinned === true;
                     const locked = pinnedProperty.locked === true;
 
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { pinned, locked };
                 } else {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { pinned: false, locked: false };
                 }
-            }else {
-                return { pinned: false, locked: false };
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in readPinnedStatusForFolder:", error);
+            logger.error("Error in readPinnedStatusForFolder:", error);
             return { pinned: false, locked: false };
         }
     }
@@ -6572,45 +6106,37 @@ export class Orchestrator {
      */
     readBookmarkStatusOfFolder(
         tagPath: string,
-        owner: boolean = false
+        _owner: boolean = false
     ): { bookmarked: boolean } {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
                 if (this.treeRoot && this.app){
                     // Extract tagnode using tagpath from tree
                     const tagNode = this.treeRoot.getNode(tagPath);
                     if (!tagNode) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { bookmarked: false };
                     }
 
                     // Read tagnode metadata
-                    const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                    const metadata = (this.store.get(tagPath) ?? null);
                     
                     // Extract Bookmarked property
                     const bookmarkedValue = metadata ? metadata["Bookmarked"] : undefined;
 
                     // If Bookmarked property value is true, return true
                     if (bookmarkedValue === true) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { bookmarked: true };
                     } else {
                         // Else if Bookmarked property is false or not present return false
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { bookmarked: false };
                     }
                 }else{
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { bookmarked: false }; 
                 }
-            }else {
-                return { bookmarked: false }; 
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in readBookmarkedStatusForFolder:", error);
+            logger.error("Error in readBookmarkedStatusForFolder:", error);
             return { bookmarked: false };
         }
     }
@@ -6628,7 +6154,7 @@ export class Orchestrator {
         tagPath: string,
         filePath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
             if ((!this.getInconsistencyFlag() && owner) || !owner){
                 if (owner){this.setInconsistencyFlag(true)}
@@ -6637,12 +6163,9 @@ export class Orchestrator {
                 const fileLeaf = this.treeRoot.fileLeafRetriever(filePath);
                 if (!fileLeaf) {
                     if (owner){this.setInconsistencyFlag(false)}
-                    console.log("here?")
                     return { success: false, error: `FileLeaf not found for path: ${filePath}` };
                 }
 
-
-                console.log("fileleaf found and tagnode found")
 
                 // Extract destinationtagnode object from the tree using tagPath
                 const destinationTagNode = this.treeRoot.getNode(tagPath);
@@ -6673,13 +6196,13 @@ export class Orchestrator {
                     }
 
 
-                    const jsonObject: Record<string, any> = {}
+                    const jsonObject: MetaRecord = {}
                     const newModifiedDate = new Date().toISOString()
                     jsonObject["modified"] = newModifiedDate
                     
 
                     // Call updateMeta function with jsonobject and replace
-                    const updateSuccessDestination = destinationTagNode.updateMeta(jsonObject, 'replace');
+                    const updateSuccessDestination = await destinationTagNode.updateMeta(jsonObject, 'replace');
                     if (!updateSuccessDestination) {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: "Failed to update folder metadata" };
@@ -6706,16 +6229,27 @@ export class Orchestrator {
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
             }else {
-                return { success: false, error: "Inconsistency flag is true" }
+                return { success: false, error: BUSY_ERROR }
             }
         } catch (error) {
             if (owner){this.setInconsistencyFlag(false)}
-            console.error("Error in addFileToTagpath:", error);
+            logger.error("Error in addFileToTagpath:", error);
             return { success: false, error };
         }
     }
 
 
+
+    /**
+     * Passes the outcome of an operation on to the modal that started it. A failed operation throws,
+     * so the modal stays open and shows the reason. A successful one lets the modal close.
+     */
+    private requireSuccess(result: Result): void {
+        if (!result.success) {
+            // A message written for the user (an unsafe name) is passed on unchanged, so the modal shows it as written.
+            throw result.error instanceof UserMessageError ? result.error : new Error(errorMessage(result.error));
+        }
+    }
 
     /**
      * Rename a file/folder given the tagpath, by triggering the Rename modal.
@@ -6729,7 +6263,7 @@ export class Orchestrator {
         path: string, 
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 let cleanPath = path.replace(/\/+$/, ""); 
                 let parts = cleanPath.split("/");
@@ -6750,7 +6284,9 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.renameFile( inputValue, path)
+                        const check = checkFileName(inputValue ?? "")
+                        if (!check.valid) { throw new InvalidNameError(check.message) }
+                        this.requireSuccess(await this.renameFile( check.name, path))
                     },
                     onCancel: () => {}
                     });
@@ -6770,7 +6306,11 @@ export class Orchestrator {
                     onOpen: () => {},
                     onClose: () => {},
     
-                    onConfirm: async(inputValue) => await this.renameFolder(path, inputValue),
+                    onConfirm: async(inputValue) => {
+                        const check = checkFolderName(inputValue ?? "")
+                        if (!check.valid) { throw new InvalidNameError(check.message) }
+                        this.requireSuccess(await this.renameFolder(path, check.name))
+                    },
                     onCancel: () => {}
                     });
     
@@ -6780,16 +6320,10 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
         } catch (error) {
-            console.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerRenameModal:", error);
             return { success: false, error };
         }
     }
@@ -6807,7 +6341,7 @@ export class Orchestrator {
         type: 'folder' | 'file',  
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 if(type == "file"){
                     const modal = new InputModal(this.app, {
@@ -6824,12 +6358,12 @@ export class Orchestrator {
 
                         let newName
 
-                        if(inputValue ==""){
+                        if((inputValue ?? "").trim() == ""){
                             newName = undefined
                         } else{
                             newName = inputValue
                         }
-                        await this.createFileInTagFolder( parentpath, newName)
+                        this.requireSuccess(await this.createFileInTagFolder( parentpath, newName))
                     },
                     onCancel: () => {}
                     });
@@ -6852,12 +6386,12 @@ export class Orchestrator {
 
                         let newName
 
-                        if(inputValue ==""){
+                        if((inputValue ?? "").trim() == ""){
                             newName = undefined
                         } else{
                             newName = inputValue
                         }
-                        await this.createFolderInFolder( parentpath, newName)
+                        this.requireSuccess(await this.createFolderInFolder( parentpath, newName))
                     },
                     onCancel: () => {}
                     });
@@ -6868,44 +6402,13 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
-                console.log("the modal caller terminated terminated ")
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
 
         } catch (error) {
-            console.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerNewFileOrFolderModal:", error);
             return { success: false, error };
         }
-    }
-
-
-    toHashtagSafe(str: string) {
-    return str
-        // Replace spaces with underscores
-        .replace(/\s+/g, '_')
-        // Remove anything not allowed:
-        // - Letters (a-z, A-Z)
-        // - Numbers (0-9)
-        // - Underscore (_)
-        // - Hyphen (-)
-        // - Unicode characters (including emojis)
-        .replace(/[^\p{L}\p{N}_\-\p{Extended_Pictographic}]/gu, '');
-    }
-
-
-    toSafeFileName(name: string) {
-    return name
-        // Remove forbidden characters: [] # ^ | \ / : ?
-        .replace(/[\[\]#^|\\\/:\?]/g, '')
-        // Optional: trim whitespace from start/end
-        .trim();
     }
 
     /**
@@ -6920,7 +6423,7 @@ export class Orchestrator {
         path: string,
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 if(type == "file"){
                     const modal = new ConfirmationModal(this.app, {
@@ -6935,7 +6438,7 @@ export class Orchestrator {
     
                     onConfirm: async() => {
 
-                        await this.removeFileFromFolder( parentpath, path)
+                        this.requireSuccess(await this.removeFileFromFolder( parentpath, path))
                     },
                     onCancel: () => {}
                     });
@@ -6956,7 +6459,7 @@ export class Orchestrator {
     
                     onConfirm: async() => {
 
-                        await this.removeFolderFromFolder( path)
+                        this.requireSuccess(await this.removeFolderFromFolder( path))
                     },
                     onCancel: () => {}
                     });
@@ -6967,16 +6470,10 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
         } catch (error) {
-            console.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerDeleteModal:", error);
             return { success: false, error };
         }
     }
@@ -6995,7 +6492,7 @@ export class Orchestrator {
         path: string, 
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 let cleanPath = path.replace(/\/+$/, ""); 
                 let parts = cleanPath.split("/");
@@ -7023,7 +6520,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.moveFileToFolder(parentpath, inputValue, path)
+                        this.requireSuccess(await this.moveFileToFolder(parentpath, inputValue, path))
                     },
                     onCancel: () => {}
                     });
@@ -7046,7 +6543,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.moveFolderToFolder(parentpath, inputValue, path)
+                        this.requireSuccess(await this.moveFolderToFolder(parentpath, inputValue, path))
                     },
                     onCancel: () => {}
                     });
@@ -7057,16 +6554,10 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
         } catch (error) {
-            console.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerMoveModal:", error);
             return { success: false, error };
         }
     }
@@ -7084,7 +6575,7 @@ export class Orchestrator {
         path: string, 
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 let cleanPath = path.replace(/\/+$/, ""); 
                 let parts = cleanPath.split("/");
@@ -7113,7 +6604,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.copyFileToFolder(parentpath, inputValue, path)
+                        this.requireSuccess(await this.copyFileToFolder(parentpath, inputValue, path))
                     },
                     onCancel: () => {}
                     });
@@ -7136,7 +6627,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.recreateFolder(path, inputValue)
+                        this.requireSuccess(await this.recreateFolder(path, inputValue))
                     },
                     onCancel: () => {}
                     });
@@ -7147,16 +6638,10 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
         } catch (error) {
-            console.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerCopyModal:", error);
             return { success: false, error };
         }
     }
@@ -7175,7 +6660,7 @@ export class Orchestrator {
         path: string, 
         parentpath: string,
         owner: boolean = true
-    ): Promise<{ success: boolean; error?: any }> {
+    ): Promise<Result> {
         try {
                 let cleanPath = path.replace(/\/+$/, ""); 
                 let parts = cleanPath.split("/");
@@ -7201,7 +6686,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.updateLegendOfFile(inputValue, path, parentpath )                       
+                        this.requireSuccess(await this.updateLegendOfFile(inputValue, path, parentpath ))                       
 
                     },
                     onCancel: () => {}
@@ -7225,7 +6710,7 @@ export class Orchestrator {
                     onClose: () => {},
     
                     onConfirm: async(inputValue) => {
-                        await this.updateLegendForFolder(inputValue, path )                       
+                        this.requireSuccess(await this.updateLegendForFolder(inputValue, path ))                       
                     },
                     onCancel: () => {}
                     });
@@ -7236,16 +6721,10 @@ export class Orchestrator {
 
 
 
-                // Invalidate cache
-                this.treeRoot.invalidateCache();
-                // ---(Virtual Edits End)---
-                // ---(Frontend Refresh)---
-                this.plugin.broadcastTreeUpdate();
-                // ---(Frontend Refresh End)---
-                
+                // Nothing has changed yet: the operation runs when the user confirms, and refreshes the tree itself.
                 return { success: true };
         } catch (error) {
-            console.error("Error in addFileToTagpath:", error);
+            logger.error("Error in triggerLegendModal:", error);
             return { success: false, error };
         }
     }
@@ -7269,7 +6748,7 @@ export class Orchestrator {
         if (leftSplit?.collapsed) {
             leftSplit.expand();
             // Wait for sidebar to finish opening
-            await new Promise(resolve => setTimeout(resolve, 200));
+            await new Promise(resolve => window.setTimeout(resolve, 200));
         }
 
         let leaves = this.app.workspace.getLeavesOfType('file-explorer');
@@ -7282,15 +6761,20 @@ export class Orchestrator {
         }
 
         if (leaves.length === 0) {
-            console.warn('Could not open file explorer');
+            logger.warn('Could not open file explorer');
             return;
         }
 
 
 
-        const explorer = leaves[0].view as any;
+        const explorer = leaves[0].view;
         
         leaves[0].setEphemeralState({ focus: true });
+
+        if (!isFileExplorerView(explorer)) {
+            logger.warn('The file explorer cannot reveal files in this version of Obsidian');
+            return;
+        }
 
         await explorer.revealInFolder(tFile);
 
