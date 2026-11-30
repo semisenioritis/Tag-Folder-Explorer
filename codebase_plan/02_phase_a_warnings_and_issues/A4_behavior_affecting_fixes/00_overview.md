@@ -18,7 +18,6 @@ A1 to A3 preserve behavior. A4 does not. Isolating these changes keeps the diff 
 | 04 | [Debounce and `metadataCache` changed](04_debounce_and_metadata_changed.md) | Sync runs after re-parse, once per burst | Owner point 1 |
 | 05 | [Clipboard payload validation](05_clipboard_payload_validation.md) | Bad payload fails cleanly | A1-08 |
 | 06 | [Popout window listeners](06_popout_window_listeners.md) | Drag, timers, body class work in popouts; no leaks | Bot: `prefer-active-doc`, unreported findings |
-| 07 | [Reuse the existing leaf](07_reuse_existing_leaf.md) | The command focuses an existing view | UX |
 | 08 | [Exclusion parsing and settings recompute](08_exclusion_parsing_and_settings_recompute.md) | Trimmed lines; tree refreshes when settings change | Bug (unconfirmed) |
 | 09 | [Remove body-tag functions](09_remove_body_tag_functions.md) | Unsafe body slicing code deleted; YAML-only scope documented | Owner point 5, D-02 |
 | 10 | [Release the lock flag on every failure](10_release_lock_flag_on_every_failure.md) | A failed folder rename or file removal no longer leaves the UI locked | Bug found in A3-04 follow-up |
@@ -29,6 +28,8 @@ A1 to A3 preserve behavior. A4 does not. Isolating these changes keeps the diff 
 | 15 | [Folder `modified` timestamp](15_folder_modified_timestamp.md) | `modified` is set in one place on every successful write of a folder's JSON | D-45, found in A7-03 |
 | 16 | [Status readers do not take the flag](16_status_readers_do_not_take_the_flag.md) | Legend and pin colors show on every row, not only the first | D-46, found in A7-03 |
 | 17 | [Lock and unlock state machine](17_lock_and_unlock_state_machine.md) | Every lock and unlock is a checked transition; refused calls write nothing; no unrecoverable state | D-48, found in A7-03 |
+
+Task number 07 is unused. The task "reuse the existing leaf" was removed by the owner (D-52): the ribbon icon and the command keep opening a new tab each time. The other tasks keep their numbers, because code comments, tests and other documents refer to them.
 
 ## Exit criteria
 

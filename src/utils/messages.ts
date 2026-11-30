@@ -10,6 +10,14 @@ export const MESSAGES = {
 	moveTagsFailed: "Could not move tags into properties.",
 	openExplorerFailed: "Could not open the tag explorer.",
 	buildTreeFailed: "Tag folder explorer could not build the tag tree.",
+	/** The tag tree could not be rebuilt after the "Folders to skip in tree" setting changed. */
+	updateTreeFailed: "Could not update the tag tree after the folder setting changed.",
+	/** Entries of "Folders to skip in tree" that are not folders in the vault (at most five are named). */
+	skipFoldersMissing: (names: string[]): string => {
+		const shown = names.slice(0, 5).join(", ");
+		const more = names.length > 5 ? ` and ${names.length - 5} more` : "";
+		return `These folders to skip do not exist in the vault: ${shown}${more}.`;
+	},
 	/** Paste found no tag folder items on the clipboard (it is empty, or holds text from elsewhere). */
 	nothingToPaste: "Nothing to paste.",
 	/** The clipboard holds the plugin's type, but its content is not a payload the plugin wrote. */

@@ -165,18 +165,19 @@ describe("tree build: excluded folders", () => {
 		expect(tree.getNode("too")).toBeNull();
 	});
 
-	it("current behavior: a CRLF line break leaves a \\r on the path, so that folder is NOT excluded", async () => {
+	it("Windows line breaks (CRLF) do not leave a \\r on the path (A4-08)", async () => {
 		const { tree } = await build(notes, {
 			folderPathsToSkip: "Excluded/Deep\r\nExcludedToo\r\n",
 		});
-		expect(tree.getSkipFolderPath()).toEqual(["Excluded/Deep\r", "ExcludedToo\r"]);
-		expect(tree.getNode("too")).not.toBeNull();
-		expect(tree.fileLeafRetriever("Excluded/Deep/d.md")).not.toBeNull();
+		expect(tree.getSkipFolderPath()).toEqual(["Excluded/Deep", "ExcludedToo"]);
+		expect(tree.getNode("too")).toBeNull();
+		expect(tree.fileLeafRetriever("Excluded/Deep/d.md")).toBeNull();
 	});
 
-	it("current behavior: trailing spaces are kept, so 'Excluded ' does not exclude 'Excluded'", async () => {
-		const { tree } = await build(notes, { folderPathsToSkip: "Excluded " });
-		expect(tree.getNode("secret")).not.toBeNull();
+	it("spaces around an entry are ignored, so 'Excluded ' excludes 'Excluded' (A4-08)", async () => {
+		const { tree } = await build(notes, { folderPathsToSkip: "  Excluded \t" });
+		expect(tree.getSkipFolderPath()).toEqual(["Excluded"]);
+		expect(tree.getNode("secret")).toBeNull();
 	});
 
 	it("recomputeTree applies new exclusions from the settings it is given", async () => {

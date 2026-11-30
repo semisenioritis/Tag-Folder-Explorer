@@ -55,6 +55,9 @@ Status values: **Decided** (owner confirmed), **Default** (proposed by the plan,
 | D-49 | When the tree is built at startup | **Default (plan option (a), A4-03).** Build once at layout ready, using the metadata cache and a fresh read for notes without a cache entry. Do not wait for `resolved` (it fires again after every edit). Views opened earlier show a message and render when the build ends. Notes whose stored cache entry is older than the file are corrected by the `changed` handler of A4-04 | Default | Plan |
 | D-50 | Sync handlers and the metadata cache | **Decided (owner, A4-02 review; applied in A4-04).** The metadata cache is read only for the first build after launch. The sync handlers, including the one triggered by `metadataCache` `changed`, read the note itself. The `cache` argument of `changed` is not used, because a debounced event can carry a cache older than a plugin write made in between | Decided | Owner |
 | D-51 | Paste with items that no longer exist | **Default (plan, A4-05).** Skip them, paste the rest, and list the skipped items in the result with a one-line notice. Before, the paste was refused as a whole when the caller did not pass `blind`, and `blind` is removed. If nothing is left the paste fails with "None of the copied items can be pasted here." Sub-operations that fail halfway are not reported yet (B4-04) | Default | Plan |
+| D-52 | Opening the explorer | **Decided (owner, A4 review).** The ribbon icon and the command **Launch tag file explorer** open a new tab every time. They do not focus an existing explorer. This is intended, so task A4-07 ("reuse the existing leaf") was removed from the plan and the behavior is unchanged. Other task numbers were not changed | Decided | Owner |
+| D-53 | What an entry of "Folders to skip in tree" matches | **Open (found in A7-01, kept in A4-08).** An entry excludes the folder with that path and every path that merely starts with it, so `Excluded` also excludes `ExcludedToo` and `Subject/Maths` also excludes `Subject/Maths2`. Fixing it means matching whole path segments (the folder itself and paths that start with the entry followed by `/`). Not changed without the owner's go-ahead, because it changes which notes users see. Default: keep | Open (default: keep) | A7-01, A4-08 |
+| D-54 | Applying a changed "Folders to skip in tree" | **Default (A4-08).** The tree is rebuilt about 0.8 s after the typing pauses, only when the parsed list of folders differs from the one the tree was built with, through the shared flag (refused and retried while another action runs). Entries that are not folders get one notice. The rebuild is not a bare `recomputeTree` call because a half-built tree must not be visible to actions | Default | Plan, A4-08 |
 
 ## Items the owner has not answered yet
 
@@ -62,6 +65,7 @@ Status values: **Decided** (owner confirmed), **Default** (proposed by the plan,
 2. **D-32:** Next release version and the real `minAppVersion`.
 3. **D-31, D-33, D-34:** low-impact; defaults apply unless the owner says otherwise.
 4. **D-41:** how to handle tag segments that contain a space (notes can disappear from the tree or be filed as untagged). Decide before A4, which touches the same read and sync paths.
+5. **D-53:** whether an entry of "Folders to skip in tree" should match whole folders only (`Excluded` would no longer exclude `ExcludedToo`). Default: keep as it is.
 
 Each open item is attached to the task that needs it. That task states what to do while the item is open.
 

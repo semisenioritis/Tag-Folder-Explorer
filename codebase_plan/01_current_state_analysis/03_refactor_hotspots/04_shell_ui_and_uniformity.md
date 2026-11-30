@@ -6,7 +6,7 @@ Per `AGENTS.md`, `main.ts` should hold only `onload`, `onunload`, and command re
 
 Other facts:
 
-- `activateTagExplorerView` always calls `getLeaf(true)`, so every command or ribbon click opens a new tab; it never reuses an existing view.
+- `activateTagExplorerView` always calls `getLeaf(true)`, so every command or ribbon click opens a new tab; it never reuses an existing view. This is intended and stays (owner decision D-52).
 - `onOpen` is declared `async` without awaiting.
 - The `pull-tags-into-frontmatter` command is not awaited and is not a `checkCallback`.
 - Command names: `Launch Tag File Explorer` (Title Case) versus the ribbon text `Open Tag Explorer`.

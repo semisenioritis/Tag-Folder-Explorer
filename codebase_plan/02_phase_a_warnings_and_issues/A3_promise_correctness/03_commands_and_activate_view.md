@@ -2,7 +2,7 @@
 
 ## Goal
 
-Command and ribbon callbacks handle their promises and report failures. (Reusing an existing leaf is a behavior change handled in [A4-07](../A4_behavior_affecting_fixes/07_reuse_existing_leaf.md).)
+Command and ribbon callbacks handle their promises and report failures. Opening the explorer still opens a new tab each time. That is intended (owner decision D-52), so there is no task to reuse an existing leaf.
 
 ## Sites
 

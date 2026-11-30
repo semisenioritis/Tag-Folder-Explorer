@@ -43,7 +43,7 @@ This phase records what the code base is today. It changes nothing. Every later 
 - `interfaces.ts` (805 lines) mirrors the classes; naming is inconsistent.
 - `TagFolderPlugin` holds view tracking, tree version, and the lock.
 - `plugin.controller` and `plugin.model` are public nullable fields; a view opened before `initializeTree` finishes receives `null`, and `TagExplorer.svelte` throws "model is not initialized".
-- `activateTagExplorerView` always opens a new tab.
+- `activateTagExplorerView` always opens a new tab. (Not a defect: the owner wants this, D-52. It stays as it is.)
 - Error handling logs and returns `false`, `null`, or `{ success, error }` with three different conventions.
 
 ### C. Svelte and UI

@@ -11,7 +11,8 @@ Rules for every task (Requirement 19.10 to 19.12):
 - A task that changes behavior states the change and names the covering test or Manual_Checklist item.
 - Each sub-phase overview in `codebase_plan/` records the lint finding count before and after.
 - D-30 is decided (owner): the pull-tags command stays and is reimplemented so that it never writes the note body (task 7.9).
-- Open decisions keep their default behavior: D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides), D-41 (keep the current behavior for tag segments with a space, which `addChildNode` rewrites but callers look up by the typed name; record it as a test in A7-01 and A7-02; do not fix without the owner's go-ahead), D-49 (build the tree once at layout ready, see task 7.3), D-51 (paste skips items that no longer exist, pastes the rest and lists the skipped items; see task 7.5).
+- Open decisions keep their default behavior: D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides), D-41 (keep the current behavior for tag segments with a space, which `addChildNode` rewrites but callers look up by the typed name; record it as a test in A7-01 and A7-02; do not fix without the owner's go-ahead), D-49 (build the tree once at layout ready, see task 7.3), D-51 (paste skips items that no longer exist, pastes the rest and lists the skipped items; see task 7.5), D-53 (an entry of "Folders to skip in tree" keeps matching by path prefix; record it as a test, do not fix without the owner's go-ahead; see task 7.8).
+- D-52 is decided (owner): the ribbon icon and the command open a new tab every time. A4-07 was removed from the plan, so task 7.7 is a closed marker with no code change. D-54 is the default for applying a changed "Folders to skip in tree" (task 7.8).
 - D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Do not delete, rename, annotate or refactor the unused variables and the unenforced lock checks. The lock code is fixed, not deleted: A4-12 and A4-17 change what it does (tasks 7.17 and 7.22). The lock user interface is still not built. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 - D-42 to D-48 are decided (D-35 is superseded by D-42): the folder legend set, clear, lock and unlock really write (A4-12); a note holds one legend color per tag path (A4-13); the locked-legend message names the tag path (A4-14); `modified` is set in one place, the write layer (A4-15); the status readers do not take the flag (A4-16); lock and unlock are checked state transitions (A4-17, D-48). The D-47 quirks stay as current behavior and have no task: a bookmark remove on an unbookmarked folder returns "already false", and empty lists stay in a note's YAML. The A7-03 table changes only through A4-12 to A4-17 (Req 5.12).
@@ -284,11 +285,22 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Left unchecked until the manual checks are recorded in the Run record (owner runs them)
     - _Requirements: 6.9, 9.5_
 
-  - [ ] 7.7 Focus the existing leaf (A4-07)
+  - [x] 7.7 Keep opening a new tab each time (A4-07 removed, D-52)
+    - Removed from the plan by the owner. `activateTagExplorerView` keeps calling `getLeaf(true)`; the number is kept so the other task numbers do not move
+    - No code change. The checklist item under "Startup and view" now expects another tab on every run (D-52)
     - _Requirements: 6.10_
 
-  - [ ] 7.8 Trim exclusion lines and recompute on settings change (A4-08)
-    - _Requirements: 6.11, 6.12, 8.12_
+  - [ ] 7.8 Parse exclusion lines and recompute on settings change (A4-08)
+    - Code state (uncommitted): `utils/excludedFolders.ts` has `parseExcludedFolders(text)`; it handles `\n`, `\r\n` and `\r`, spaces and tabs, slashes at either end, backslashes (`normalizePath`), repeated slashes, blank lines and repeated entries; an entry that is only slashes is dropped (before, `/` skipped every note); case still matters; `TreeRoot.recomputeTree` uses it; the two A7-01 tests that pinned the old behavior (a `\r` left on the path, a trailing space that broke the match) assert the new behavior
+    - Code state: `saveSettings` compares the parsed list with the list the tree was built with (`getSkipFolderPath`) and schedules a rebuild only on a real difference; the wait is `EXCLUSION_UPDATE_DELAY_MS` (800 ms) with `EXCLUSION_UPDATE_MAX_WAIT_MS` (30 s) in `constants.ts`, using the batch debouncer from A4-04; the pending rebuild is disposed in `onunload`
+    - Code state: the rebuild is `Orchestrator.recomputeTreeFromSettings(settings)`, not a bare `treeRoot.recomputeTree` call, because a half-built tree must not be visible to actions; it takes the shared flag (an action started meanwhile gets the usual busy notice), reads every note fresh and tells the views once; if the flag is held when the pause ends it retries after the same delay with no notice; a setting saved during the first build is applied right after it (D-54)
+    - Code state: after a successful rebuild one notice lists entries that are not folders in the vault ("These folders to skip do not exist in the vault: A, B.", at most five names); the entries are still saved and applied; no notice at startup or per keystroke
+    - Decision D-53 (Open, default keep): an entry still matches by path prefix (`Excluded` also excludes `ExcludedToo`); not changed here
+    - Known and unchanged: file events during the rebuild are dropped as during any action (replay queue is B1, task 11.4); a tag folder that existed only through notes in a newly skipped folder stays as an empty folder because its `.TagNodeMeta` file is kept; if the open folder leaves the tree, the main view shows nothing for it until the user navigates
+    - Tests: `src/__tests__/excludedFolders.test.ts`, `src/__tests__/settingsRecompute.test.ts`, plus the updated cases in `treeBuild.test.ts`
+    - Manual checks updated in `docs/manual-test-checklist.md` (tagged "after A4-08"): the old "tree updates at once or after a reload" item with its new expectation, plus seven new checks (typing slowly, a missing folder notice, file-manager style paths, unchanged list does not rebuild, change during a long action, empty tag folders kept, the open folder losing its notes)
+    - Left unchecked until the manual checks are recorded in the Run record (owner runs them)
+    - _Requirements: 6.11, 6.12, 6.73 to 6.76, 8.12_
 
   - [ ] 7.9 Remove body-tag functions (A4-09)
     - Run a usage check, then delete the six body-tag functions
@@ -311,8 +323,8 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Cover unreadable, none, invalid and too-large clipboards, a payload whose items are all missing, and a payload with some missing items (only the existing ones are pasted and the others are listed)
     - **Validates: Requirements 6.8, 6.63, 6.64, 6.65, 6.66, 6.67, 6.68, 6.70, 6.71**
 
-  - [ ]* 7.13 Write property test for exclusion whitespace
-    - **Property 7: Exclusion matching ignores incidental whitespace**
+  - [ ]* 7.13 Write property test for exclusion parsing
+    - **Property 7: Exclusion parsing and matching ignore incidental whitespace, slashes and line breaks**
     - **Validates: Requirements 6.11**
 
   - [ ]* 7.14 Write property test for frontmatter-only tags

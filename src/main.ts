@@ -2,6 +2,9 @@ import { Plugin, ItemView, WorkspaceLeaf } from "obsidian";
 import { logger, configureLogger } from "./utils/logger";
 import { MESSAGES } from "./utils/messages";
 import { notifyError, notifyInfo } from "./utils/notify";
+import { BUSY_ERROR } from "./types/result";
+import { createBatchDebouncer, type BatchDebouncer } from "./utils/debounce";
+import { parseExcludedFolders, sameFolderList } from "./utils/excludedFolders";
 import type { ViewStateResult } from "obsidian";
 
 import { TreeRoot } from "./TreeRoot";
@@ -12,7 +15,11 @@ import { EventListener } from "./eventlistener";
 import { shiftTagsFromBodyToMetadata } from "./fileEditor";
 import { initWorkspaceHelpers } from "./windows";
 import { openDocuments } from "./utils/windowDocuments";
-import { VIEW_TYPE_TAG_EXPLORER } from "./constants";
+import {
+	EXCLUSION_UPDATE_DELAY_MS,
+	EXCLUSION_UPDATE_MAX_WAIT_MS,
+	VIEW_TYPE_TAG_EXPLORER,
+} from "./constants";
 import {
 	isNavState,
 	isTagExplorerApi,
@@ -26,6 +33,9 @@ import { mount, unmount } from "svelte";
 
 import { DEFAULT_SETTINGS, TagFolderSettingTab } from "./settings";
 import type { TagFolderPluginSettings } from "./settings";
+
+/** The one key of the debouncer that applies a change of the folders to skip. */
+const EXCLUSION_KEY = "folders-to-skip";
 
 export class TagExplorerView extends ItemView {
 	component: TagExplorerApi | undefined;
@@ -282,6 +292,13 @@ export default class TagFolderPlugin extends Plugin {
 	private treeStatus: "building" | "ready" | "failed" = "building";
 	/** Passes file changes made outside the plugin to the tree. Created before the tree is built. */
 	private eventListener: EventListener | null = null;
+	/** The orchestrator the tree is changed through. Set when the tree is built. */
+	private orchestrator: Orchestrator | null = null;
+	/**
+	 * Rebuilds the tree some time after the "Folders to skip in tree" setting changed. The text area
+	 * saves on every keystroke and a rebuild reads every note, so it waits for the typing to pause.
+	 */
+	private exclusionUpdate: BatchDebouncer<string> | null = null;
 	treeRoot: TreeRoot | null = null;
 	controller: ControllerInterface | null = null;
 	model: ModelInterface | null = null;
@@ -296,6 +313,11 @@ export default class TagFolderPlugin extends Plugin {
 		initWorkspaceHelpers(this.app);
 		await this.loadSettings();
 		configureLogger(() => this.settings.debugLogging);
+		this.exclusionUpdate = createBatchDebouncer<string>({
+			delayMs: EXCLUSION_UPDATE_DELAY_MS,
+			maxWaitMs: EXCLUSION_UPDATE_MAX_WAIT_MS,
+			run: () => this.applyExclusionChange(),
+		});
 		this.applyObsMetadataVisibility();
 
 		logger.debug("Tag Folder Plugin loaded");
@@ -379,9 +401,13 @@ export default class TagFolderPlugin extends Plugin {
 			this.model = null;
 			this.treeStatus = "failed";
 			this.eventListener?.dispose();
+			this.orchestrator = null;
+			this.exclusionUpdate?.cancel(EXCLUSION_KEY);
 			this.eventListener = null;
 			notifyError(MESSAGES.buildTreeFailed, error);
 		}
+		// A setting saved while the tree was being built was not applied by the build
+		if (this.treeStatus === "ready") this.scheduleExclusionUpdate();
 		// Views opened before this point are showing a message. Tell them to render.
 		await this.renderWaitingViews();
 	}
@@ -422,6 +448,7 @@ export default class TagFolderPlugin extends Plugin {
 
 		// Initialize controller interface for frontend access
 		const orchestrator = new Orchestrator(this.app, this.treeRoot, this);
+		this.orchestrator = orchestrator;
 		this.controller = new ControllerInterface(orchestrator);
 
 		logger.debug("Tag tree constructed successfully (metadata cache resolved)");
@@ -508,6 +535,9 @@ export default class TagFolderPlugin extends Plugin {
 		logger.debug("Tag Folder Plugin unloaded");
 		// Stop the listener first: it clears the timers of changes that are still waiting
 		this.eventListener?.dispose();
+		this.exclusionUpdate?.dispose();
+		this.exclusionUpdate = null;
+		this.orchestrator = null;
 		this.eventListener = null;
 		// Take the class off every window, popouts included
 		for (const doc of openDocuments(this.app.workspace)) {
@@ -531,6 +561,54 @@ export default class TagFolderPlugin extends Plugin {
 	async saveSettings() {
 		await this.saveData(this.settings);
 		this.applyObsMetadataVisibility();
+		this.scheduleExclusionUpdate();
+	}
+
+	/**
+	 * Rebuilds the tree when the folders to skip in the settings differ from the ones the tree was
+	 * built with. It waits for the typing to pause. A text that was changed and then changed back,
+	 * or that only differs in line breaks, spaces or slashes, does nothing. Before the tree exists
+	 * nothing is scheduled: the build reads the settings itself, and `initializeTreeSafely` checks
+	 * again when it is done.
+	 */
+	private scheduleExclusionUpdate(): void {
+		const tree = this.treeRoot;
+		if (!tree || !this.exclusionUpdate) return;
+		const wanted = parseExcludedFolders(this.settings.folderPathsToSkip);
+		if (sameFolderList(wanted, tree.getSkipFolderPath())) {
+			this.exclusionUpdate.cancel(EXCLUSION_KEY);
+			return;
+		}
+		this.exclusionUpdate.schedule(EXCLUSION_KEY);
+	}
+
+	/** Runs when the typing has paused: rebuilds the tree with the new folders and checks the entries. */
+	private async applyExclusionChange(): Promise<void> {
+		const tree = this.treeRoot;
+		const orchestrator = this.orchestrator;
+		if (!tree || !orchestrator) return;
+		const wanted = parseExcludedFolders(this.settings.folderPathsToSkip);
+		// changed back while it waited
+		if (sameFolderList(wanted, tree.getSkipFolderPath())) return;
+
+		const result = await orchestrator.recomputeTreeFromSettings(this.settings);
+		if (!result.success) {
+			if (result.error === BUSY_ERROR) {
+				// another action is running, and rebuilding now would race with it: try again soon
+				logger.debug("Folders to skip changed while an action runs. Trying again.");
+				this.exclusionUpdate?.schedule(EXCLUSION_KEY);
+				return;
+			}
+			notifyError(MESSAGES.updateTreeFailed, result.error);
+			return;
+		}
+
+		// The entries are applied as typed, so a folder created later is skipped as well. Say which
+		// ones are not folders now, because a typing mistake otherwise has no visible effect.
+		const missing = wanted.filter((entry) => !this.app.vault.getFolderByPath(entry));
+		if (missing.length > 0) {
+			notifyInfo(MESSAGES.skipFoldersMissing(missing));
+		}
 	}
 
 	/** Hides or shows Obsidian's own properties in the properties panel, in every open window. */
