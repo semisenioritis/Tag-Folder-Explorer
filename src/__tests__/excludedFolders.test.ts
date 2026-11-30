@@ -147,14 +147,62 @@ describe("what the tree skips with a setting as people type it", () => {
 		expect(tree.fileLeafRetriever("root.md")).not.toBeNull();
 	});
 
-	it("isExcludedFolder still matches the folder itself and what is inside it, and by prefix (unchanged)", async () => {
-		const tree = await build("Excluded");
+	it("isExcludedFolder matches the folder itself and what is inside it, and nothing else (D-53)", async () => {
+		const tree = await build("Subject/Maths");
 
-		expect(tree.isExcludedFolder("Excluded")).toBe(true);
-		expect(tree.isExcludedFolder("Excluded/Deep")).toBe(true);
-		// current behavior, not changed in A4-08: a path that merely starts with the entry matches
-		expect(tree.isExcludedFolder("ExcludedToo")).toBe(true);
-		expect(tree.isExcludedFolder("Projects")).toBe(false);
-		expect(tree.isExcludedFolder("Not/Excluded")).toBe(false);
+		// the folder itself, so the notes directly in it are skipped
+		expect(tree.isExcludedFolder("Subject/Maths")).toBe(true);
+		// everything inside it starts with the entry and a slash
+		expect(tree.isExcludedFolder("Subject/Maths/Algebra")).toBe(true);
+		expect(tree.isExcludedFolder("Subject/Maths/Algebra/Old")).toBe(true);
+		// a path that merely starts with the same letters is another folder
+		expect(tree.isExcludedFolder("Subject/Maths2")).toBe(false);
+		expect(tree.isExcludedFolder("Subject/Mathematics")).toBe(false);
+		expect(tree.isExcludedFolder("Subject/Mat")).toBe(false);
+		// the parent, a sibling, and the same name somewhere else
+		expect(tree.isExcludedFolder("Subject")).toBe(false);
+		expect(tree.isExcludedFolder("Subject/Physics")).toBe(false);
+		expect(tree.isExcludedFolder("Other/Subject/Maths")).toBe(false);
+		// the vault root is never skipped by a folder entry
+		expect(tree.isExcludedFolder("/")).toBe(false);
+		expect(tree.isExcludedFolder("")).toBe(false);
+	});
+
+	it("an entry typed with a trailing slash matches the same folders", async () => {
+		const tree = await build("Subject/Maths/");
+
+		expect(tree.isExcludedFolder("Subject/Maths")).toBe(true);
+		expect(tree.isExcludedFolder("Subject/Maths/Algebra")).toBe(true);
+		expect(tree.isExcludedFolder("Subject/Maths2")).toBe(false);
+	});
+
+	it("each of several entries matches by itself", async () => {
+		const tree = await build("A/B\nC");
+
+		expect(tree.isExcludedFolder("A/B/x")).toBe(true);
+		expect(tree.isExcludedFolder("C")).toBe(true);
+		expect(tree.isExcludedFolder("A")).toBe(false);
+		expect(tree.isExcludedFolder("A/Bx")).toBe(false);
+		expect(tree.isExcludedFolder("Cx")).toBe(false);
+	});
+
+	it("a folder that only shares the start of the name keeps its notes in the tree", async () => {
+		vault = createFakeVault({
+			"Subject/Maths/a.md": { frontmatter: { tags: ["gone"] } },
+			"Subject/Maths/Algebra/b.md": { frontmatter: { tags: ["gone"] } },
+			"Subject/Maths2/c.md": { frontmatter: { tags: ["kept"] } },
+			"Subject/Mathematics/d.md": { frontmatter: { tags: ["kept"] } },
+		});
+		const tree = await TreeRoot.create(vault.app, {
+			...baseSettings,
+			folderPathsToSkip: "Subject/Maths",
+		});
+
+		expect(tree.fileLeafRetriever("Subject/Maths/a.md")).toBeNull();
+		expect(tree.fileLeafRetriever("Subject/Maths/Algebra/b.md")).toBeNull();
+		expect(tree.fileLeafRetriever("Subject/Maths2/c.md")).not.toBeNull();
+		expect(tree.fileLeafRetriever("Subject/Mathematics/d.md")).not.toBeNull();
+		expect(tree.getNode("gone")).toBeNull();
+		expect(tree.getNode("kept")?.getFiles().size).toBe(2);
 	});
 });

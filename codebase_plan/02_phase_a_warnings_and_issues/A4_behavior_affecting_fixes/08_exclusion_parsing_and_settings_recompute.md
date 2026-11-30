@@ -20,7 +20,7 @@ The "folders to skip" setting is parsed robustly and a change to it takes effect
 ## What was done
 
 **What the code showed (steps 1 and the unconfirmed findings).**
-- `isExcludedFolder(path)` is `path === entry || path.startsWith(entry)`. An entry therefore excludes the folder, everything inside it, and any folder whose path merely starts with the entry (`Excluded` also excludes `ExcludedToo`). A7-01 pinned this. It is **not changed here**. It is an open question for the owner (D-53).
+- `isExcludedFolder(path)` was `path === entry || path.startsWith(entry)`. An entry therefore excluded the folder, everything inside it, and any folder whose path merely started with the entry (`Excluded` also excluded `ExcludedToo`, and `Subject/Maths` excluded `Subject/Maths2`). A7-01 pinned this. **Changed on the owner's decision (D-53):** an entry excludes the folder itself and every path that starts with the entry followed by `/`. `Subject/Maths` excludes `Subject/Maths` and `Subject/Maths/Algebra`, and no longer `Subject/Maths2` or `Subject/Mathematics`. This is a second behavior change in this task: a vault that relied on the prefix match will see more notes after updating.
 - The setting was only read when the tree was built. Nothing recomputed the tree when it changed. Confirmed.
 - The text area calls `saveSettings` on every keystroke. Confirmed.
 
