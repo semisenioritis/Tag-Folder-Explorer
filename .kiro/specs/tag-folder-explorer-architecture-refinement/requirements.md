@@ -280,6 +280,10 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 21. WHEN `load()` reads a file whose name is not the hash of the `path` stored inside the file, THE FolderMetaStore SHALL skip that file.
 22. THE FolderMetaStore SHALL drop one leading `#` from a tag path in one place before it computes the file name, so that existing files load unchanged.
 23. THE Lint_Pipeline SHALL enforce a `no-restricted-imports` rule that forbids imports of `fs`, `path`, `crypto` and `electron`, including the `node:` forms, in `src/`.
+24. THE FolderMetaStore `load()` SHALL NOT throw. IF the Metadata_Folder cannot be listed or a file cannot be read, THEN `load()` SHALL return false and SHALL keep what it read, and `TreeRoot.create` SHALL show one notice (`MESSAGES.metadataLoadFailed`) and SHALL build the Tree without that metadata (A5-04). A file skipped on purpose (wrong name, damaged JSON, no `path`) SHALL NOT count as a failure.
+25. IF a metadata file with the target name exists on disk but was not loaded, THEN a FolderMetaStore `update` (add or append) SHALL refuse to write, so that a failed or partial load never replaces a real file with a new one (A5-04).
+24. THE FolderMetaStore `load()` SHALL NOT throw. IF the Metadata_Folder cannot be listed or a file cannot be read, THEN `load()` SHALL return false and SHALL keep what it read, and `TreeRoot.create` SHALL show one notice (`MESSAGES.metadataLoadFailed`) and SHALL build the Tree without that metadata (A5-04). A file skipped on purpose (wrong name, damaged JSON, no `path`) SHALL NOT count as a failure.
+25 THE README SHALL list each deliberate behavior change in this requirement.
 
 ### Requirement 8: Release readiness (A6)
 

@@ -9,6 +9,9 @@ export const MESSAGES = {
 	openNoteFirst: "Open a note first.",
 	moveTagsFailed: "Could not move tags into properties.",
 	openExplorerFailed: "Could not open the tag explorer.",
+	/** The folder metadata files (`.TagNodeMeta`) could not be read completely when the tree was built. */
+	metadataLoadFailed:
+		"Some folder metadata could not be read. Folder descriptions, legends and pins may be missing until you reload the plugin.",
 	buildTreeFailed: "Tag folder explorer could not build the tag tree.",
 	/** The tag tree could not be rebuilt after the "Folders to skip in tree" setting changed. */
 	updateTreeFailed: "Could not update the tag tree after the folder setting changed.",

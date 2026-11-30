@@ -69,33 +69,49 @@ export class FolderMetaStore {
 	 * Reads every `.json` file of the metadata folder into memory. Does not write anything.
 	 * A file is skipped when it is not a JSON object, has no string `path`, or its name is not
 	 * the hash of that path (it was renamed or edited by hand).
+	 *
+	 * Never throws. Returns false when the folder could not be listed or a file could not be
+	 * read, so the caller can tell the user. What was read stays available.
 	 */
-	async load(): Promise<void> {
+	async load(): Promise<boolean> {
 		this.cache.clear();
-		if (!(await this.adapter.exists(META_FOLDER))) return;
-		const listed = await this.adapter.list(META_FOLDER);
-		const names = listed.files.filter((file) => file.endsWith(".json"));
-		let next = 0;
-		const worker = async (): Promise<void> => {
-			while (next < names.length) {
-				const file = names[next++];
-				await this.loadOne(file);
-			}
-		};
-		await Promise.all(Array.from({ length: Math.min(LOAD_CONCURRENCY, names.length) }, worker));
+		try {
+			if (!(await this.adapter.exists(META_FOLDER))) return true;
+			const listed = await this.adapter.list(META_FOLDER);
+			const names = listed.files.filter((file) => file.endsWith(".json"));
+			let next = 0;
+			let clean = true;
+			const worker = async (): Promise<void> => {
+				while (next < names.length) {
+					const file = names[next++];
+					if (!(await this.loadOne(file))) clean = false;
+				}
+			};
+			await Promise.all(
+				Array.from({ length: Math.min(LOAD_CONCURRENCY, names.length) }, worker),
+			);
+			return clean;
+		} catch (error) {
+			// The folder could not be listed. Go on with what was read, which may be nothing.
+			logger.error("Error reading the folder metadata folder:", error);
+			return false;
+		}
 	}
 
-	private async loadOne(file: string): Promise<void> {
+	/** Reads one file into memory. False only when the file could not be read at all. */
+	private async loadOne(file: string): Promise<boolean> {
 		try {
 			const data = parseFolderMetadata(await this.adapter.read(file));
-			if (!data || typeof data.path !== "string") return;
+			if (!data || typeof data.path !== "string") return true;
 			const tagPath = normalizeTag(data.path);
-			if (tagPath.trim() === "") return;
+			if (tagPath.trim() === "") return true;
 			const baseName = file.slice(file.lastIndexOf("/") + 1).replace(/\.json$/, "");
-			if (baseName !== (await hashTagPathAsync(tagPath))) return;
+			if (baseName !== (await hashTagPathAsync(tagPath))) return true;
 			this.cache.set(tagPath, data);
+			return true;
 		} catch (error) {
 			logger.error(`Error reading metadata file ${file}:`, error);
+			return false;
 		}
 	}
 
@@ -167,13 +183,19 @@ export class FolderMetaStore {
 	 * - a write that changes a value sets `modified` (D-45).
 	 */
 	update(tagPath: string, payload: MetaRecord, operation: UpdateOperation): Promise<boolean> {
-		return this.enqueue(() => {
-			if (!checkIfTagIsValid(tagPath)) return Promise.resolve(false);
+		return this.enqueue(async () => {
+			if (!checkIfTagIsValid(tagPath)) return false;
 			const key = this.key(tagPath);
 			const existing = this.cache.get(key) ?? null;
 			if (operation === "replace" && !existing) {
 				logger.warn("Metadata file does not exist, nothing to replace");
 				return Promise.resolve(true);
+			}
+			if (!existing && (await this.adapter.exists(await this.fileOf(key)))) {
+				// A file with this name is on disk but was not loaded (damaged, a wrong path inside,
+				// or the folder could not be read). Writing a new one would replace it.
+				logger.error("Not changing a metadata file that was not loaded:", tagPath);
+				return false;
 			}
 			const base = existing ?? {};
 			const merged =

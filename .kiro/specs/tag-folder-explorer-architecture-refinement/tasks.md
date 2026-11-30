@@ -475,10 +475,14 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Restore steps (move `<hash>.json` from `.trash/TagNodeMetadata` back to `.TagNodeMeta` and reload the plugin) go into the README in A6-03
     - _Requirements: 7.7, 7.8, 7.9, 7.15, 7.17_
 
-  - [ ] 8.4 Load metadata at startup through the adapter (A5-04)
+  - [x] 8.4 Load metadata at startup through the adapter (A5-04)
     - Load all files into the map before the tree build; no data migration
     - Note: `load()` and `TreeRoot.create` already load before the tree build; this task verifies and tests the startup load (existing files load unchanged, no migration) instead of building
-    - _Requirements: 7.4, 7.11, 7.12_
+    - Executed: the scan was built in A5-01 and runs before the first tree build since A5-02; populateEmptyTagFoldersFromMetadata is synchronous over store.allPaths()`n    - Executed: load() never throws; it returns false when the folder cannot be listed or a file cannot be read and keeps what was read; TreeRoot.create shows one notice (MESSAGES.metadataLoadFailed) and builds the tree without that metadata; a file skipped on purpose is not a failure
+    - Executed: update (add, append) refuses to write when a file with that name is on disk but was not loaded, so a failed or partial load cannot replace a real file
+    - Executed: timing on 1,000 notes and 100 tag folders (median of 7, fake vault over Node `fs`): first build with 100 files created 121 ms before A5 and 63 ms after; second build with 100 files read 76 ms and 72 ms; check the start time on a large vault once in A5-05
+    - Executed: tests in `folderMetaStore.test.ts` (load results, never overwrite a file that was not loaded, `TreeRoot.create` with a failing adapter and the notice)
+    - _Requirements: 7.4, 7.11, 7.12, 7.24, 7.25_
 
   - [ ] 8.5 Handle the async ripple and verify (A5-05)
     - Fix callers made async; confirm the hash names match the old `createHash` output against golden files
