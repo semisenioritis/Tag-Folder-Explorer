@@ -168,7 +168,7 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 
 1. WHEN the Plugin deletes a note, THE Plugin SHALL call `fileManager.trashFile`, so that deletion follows the user's deletion setting (D-19).
 2. WHEN the Plugin reads tags after a write, THE noteEditor SHALL read the note through `vault.read` and `parseYaml`, without `processFrontMatter` (D-21).
-3. WHEN the Plugin builds the initial Tree, THE Plugin SHALL use the metadata cache for notes that have a cache entry and a direct read for notes without one.
+3. WHEN the Plugin builds the first Tree after launch (`TreeRoot.create`, which calls `recomputeTree(settings, "cached")`), THE Plugin SHALL use the metadata cache for notes that have a cache entry and a direct read for notes without one.
 4. THE Plugin SHALL write tags and properties through `processFrontMatter` only.
 5. WHEN the metadata cache is not ready at startup, THE Plugin SHALL delay the initial Tree build until the cache reports readiness, and the views SHALL display a not-ready state.
 6. WHEN the metadata cache emits `changed` for a note, THE TreeSynchronizer SHALL sync that note after the re-parse.
@@ -213,6 +213,10 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 45. THE tests for A4-12 to A4-17 SHALL be written and failing on the current code before each fix, and `lockStateMachine.test.ts` SHALL cover every cell of the state tables and one seeded randomized sequence that checks the invariants.
 46. THE task A4-15 SHALL be done before or together with A4-12 and A4-17, and the tasks A4-12, A4-13 and A4-17 SHALL be done together, because they change the same methods.
 47. THE Plugin SHALL NOT build the lock user interface in this feature, and SHALL keep the D-17 lock code, including variables that look unused, without deleting or renaming it.
+48. WHEN `recomputeTree` is called by any caller other than `TreeRoot.create`, THE Plugin SHALL read every note fresh through `vault.read` and `parseYaml`, so that the result is correct when the metadata cache is stale (A4-02).
+49. THE Plugin SHALL pass the read mode (`cached` or `fresh`) as a parameter down to `processFile`, and SHALL NOT store the read mode in a field, so that the mode of the first build cannot leak into a later call (A4-02).
+50. WHEN the metadata cache emits `resolved` for the first time after launch, THE Plugin SHALL refresh the Tree with a fresh `recomputeTree` and SHALL NOT call `TreeRoot.create` again (A4-03).
+51. THE noteEditor read helpers `readAllFileYaml`, `readSpecificYamlSection`, `extractAllTagsFromYaml` and `hasFrontMatter` SHALL NOT call `processFrontMatter` with a read-only callback, and the cached and fresh readers `readFrontmatterCached`, `readFrontmatterFresh` and `readFrontmatter(app, file, mode)` SHALL live in `utils/frontmatter.ts` (A4-02).
 
 ### Requirement 7: Folder metadata storage through the vault adapter (A5)
 

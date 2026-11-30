@@ -15,6 +15,7 @@ import { TagNode } from "./TagNode";
 import { FileLeaf } from "./FileLeaf";
 import { getVaultBasePath } from "./utils/obsidianShims";
 import type { MetaRecord } from "./types/frontmatter";
+import type { ReadMode } from "./utils/frontmatter";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -133,7 +134,8 @@ export class TreeRoot implements ITreeRoot {
 	public static async create(app: App, settings: TagFolderPluginSettings): Promise<TreeRoot> {
 		const instance = new TreeRoot(app, settings);
 		instance.rootTagNode = instance.constructRootNode();
-		await instance.recomputeTree(settings);
+		// The one build that reads the metadata cache: the first build after launch (A4-02).
+		await instance.recomputeTree(settings, "cached");
 		return instance;
 	}
 
@@ -678,11 +680,17 @@ export class TreeRoot implements ITreeRoot {
 	 * 4. Attaching FileLeaf objects to appropriate TagNodes
 	 * 5. Collecting untagged files
 	 *
+	 * @param mode - How the notes are read. The default, `fresh`, reads each note from disk, so a
+	 *   recompute is correct even while Obsidian's metadata cache is behind a write. Only the first
+	 *   build after launch (`TreeRoot.create`) passes `cached`.
 	 * @returns void
 	 *
 	 * Used when: Initial tree creation, tree refresh, bulk changes
 	 */
-	public async recomputeTree(currentSettings: TagFolderPluginSettings): Promise<void> {
+	public async recomputeTree(
+		currentSettings: TagFolderPluginSettings,
+		mode: ReadMode = "fresh",
+	): Promise<void> {
 		// Clear existing tree
 		this.rootTags.clear();
 		this.rootTagsByName = {};
@@ -702,7 +710,7 @@ export class TreeRoot implements ITreeRoot {
 		// Build file path dictionary BEFORE tree construction
 		this.filePathToLeafMap = this.buildFilePathDictionary();
 		// Recursively process all files
-		await this.processVaultFolder(vaultRoot);
+		await this.processVaultFolder(vaultRoot, mode);
 
 		// After computing tree from files, populate empty tag folders from metadata
 		this.populateEmptyTagFoldersFromMetadata();
@@ -871,7 +879,7 @@ export class TreeRoot implements ITreeRoot {
 	 *
 	 * @param folder - The folder to process
 	 */
-	private async processVaultFolder(folder: TFolder): Promise<void> {
+	private async processVaultFolder(folder: TFolder, mode: ReadMode): Promise<void> {
 		// Check if this folder should be excluded
 		if (this.isExcludedFolder(folder.path)) {
 			return;
@@ -881,10 +889,10 @@ export class TreeRoot implements ITreeRoot {
 		for (const child of folder.children) {
 			if (child instanceof TFolder) {
 				// Recursively process subfolders
-				await this.processVaultFolder(child);
+				await this.processVaultFolder(child, mode);
 			} else if (child instanceof TFile) {
 				// Process file
-				await this.processFile(child);
+				await this.processFile(child, mode);
 			}
 		}
 	}
@@ -894,7 +902,7 @@ export class TreeRoot implements ITreeRoot {
 	 *
 	 * @param file - The file to process
 	 */
-	private async processFile(file: TFile): Promise<void> {
+	private async processFile(file: TFile, mode: ReadMode): Promise<void> {
 		try {
 			// Retriveing the file from the file map
 			const fileLeaf = this.fileLeafRetriever(file.path.trim());
@@ -905,7 +913,9 @@ export class TreeRoot implements ITreeRoot {
 
 			if (fileLeaf) {
 				// Get all tags from the file
-				const tagPaths = await fileLeaf.retrieveAllTagPaths();
+				// `cached` only for the first build after launch (see `create`). A later recompute
+				// can run while the cache is behind a write, so it reads the notes themselves.
+				const tagPaths = await fileLeaf.retrieveAllTagPaths(mode);
 
 				if (tagPaths.length === 0) {
 					// No tags, add to untagged files

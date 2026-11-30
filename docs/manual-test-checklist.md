@@ -57,6 +57,11 @@ Add one empty tag folder from the plugin (create it, leave it empty) so a `.TagN
 - [ ] Tag a note `my tag` (with a space) in the property editor. **Current behavior (D-41):** the note is filed as untagged or missing, and an empty `my_tag` folder may appear. Record what you see.
 - [ ] Change **Folders to skip in tree**: record whether the tree updates at once or only after a reload. Expected today: after a reload **(after A4-08: at once)**.
 - [ ] In **Folders to skip in tree**, put `Excluded` and `Ex` on two lines: record that `Ex` also excludes `Excluded` (prefix match, **current behavior**).
+- [ ] Reading never edits notes **(after A4-02)**: note the modified time of five notes, restart Obsidian with the view open, scroll the tree and open each note's details. No note's modified time or content changed (with a synced vault or git, no file shows as changed).
+- [ ] Unusual properties read the same as before **(after A4-02)**: a note with `tags:` written as a block list, as `[a, b]`, as one string, with a leading `#`, with quotes, and one with Windows line endings. Each shows under the right tag folders, and the right panel shows its other properties unchanged.
+- [ ] A note whose properties block is damaged (for example `tags: [a`) shows as untagged and the plugin keeps working.
+- [ ] Pin a note, and at once open its details: the pin shows without waiting **(after A4-02)**.
+- [ ] Startup is the only build that trusts Obsidian's cache **(after A4-02)**: there is no UI that recomputes the tree yet, so this is covered by `freshRead.test.ts`. When a refresh control is added, edit a note's tags, refresh at once, and check the tree shows the new tags.
 - [ ] Toggle **Show metadata created by Obsidian** and edit **Metadata fields to skip while rendering sidebar**: the right panel shows or hides those fields.
 
 ## File and folder operations

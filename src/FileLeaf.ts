@@ -1,7 +1,8 @@
 import { TFile, App } from "obsidian";
 import { logger } from "./utils/logger";
 import type { IFileLeaf } from "./interfaces";
-import { getTags, parseJsonRecord, type Frontmatter } from "./types/frontmatter";
+import { getTags, parseJsonRecord } from "./types/frontmatter";
+import { readFrontmatter, type ReadMode } from "./utils/frontmatter";
 import type { FileMetadata } from "./types/metadata";
 
 /**
@@ -114,27 +115,20 @@ export class FileLeaf implements IFileLeaf {
 	/**
 	 * Retrieves all the tag paths that this file exists under
 	 *
-	 * Reads the actual file and extracts all the tags that are present in this file,
-	 * both in the metadata and file body. These represent all the "paths" or locations
-	 * where this file appears in the tag tree.
+	 * Reads the note's properties (not the body) and extracts the tags in them. These represent
+	 * all the "paths" or locations where this file appears in the tag tree. Reading never writes.
 	 *
+	 * @param mode - `fresh` (default) reads the file, so it is current right after a write.
+	 *   `cached` uses the metadata cache and is for the first build of the tree only. A note
+	 *   without a cache entry is read fresh.
 	 * @returns string[] - List of all tag paths as strings (e.g., ["subject/math", "homework"])
 	 *
 	 * Used when: Building tree structure, updating file positions, tree validation
 	 */
-	public async retrieveAllTagPaths(): Promise<string[]> {
+	public async retrieveAllTagPaths(mode: ReadMode = "fresh"): Promise<string[]> {
 		try {
-			// Extract all tags from file body
-			// 🔴🔴  ONLY PARTIAL SECTION OF FUNCTION IS DEPRECATED
-			// Since we are not handling the existence of tags inside the body, because deleting them from the body is a very tedious task, right now we are not using this at all.
-
-			const allTags: string[] = [];
-
-			await this.app.fileManager.processFrontMatter(this.file, (frontmatter: Frontmatter) => {
-				allTags.push(...getTags(frontmatter));
-			});
-
-			return allTags;
+			// Only the note's properties are read (D-02: YAML tags only). Reading never writes.
+			return getTags(await readFrontmatter(this.app, this.file, mode));
 		} catch (error) {
 			logger.error("Failed to retrieve all paths:", error);
 			return [];
@@ -151,16 +145,11 @@ export class FileLeaf implements IFileLeaf {
 	 *
 	 * Used when: Displaying file properties, metadata-based operations, file analysis
 	 */
-	public async fileMetadata(): Promise<FileMetadata> {
+	public async fileMetadata(mode: ReadMode = "fresh"): Promise<FileMetadata> {
 		try {
-			let metadataData: FileMetadata = {};
-			await this.app.fileManager.processFrontMatter(this.file, (frontmatter: Frontmatter) => {
-				if (frontmatter) {
-					// Make a deep copy to ensure we don't accidentally hold references to Obsidian's internal object
-					metadataData = parseJsonRecord(JSON.stringify(frontmatter));
-				}
-			});
-			return metadataData;
+			const frontmatter = await readFrontmatter(this.app, this.file, mode);
+			// A deep copy, so the caller never holds a reference into Obsidian's cache
+			return parseJsonRecord(JSON.stringify(frontmatter));
 		} catch (error) {
 			logger.error("Failed to retrieve file metadata:", error);
 			return {};

@@ -224,11 +224,22 @@ Rules for every task (Requirement 19.10 to 19.12):
     - `noteEditor` reads through `vault.read` plus `parseYaml`; writes only through `processFrontMatter`
     - Initial build uses the cache when an entry exists, otherwise a direct read
     - Treat notes with only inline `#tags` as untagged
-    - _Requirements: 6.2, 6.3, 6.4, 6.16_
+    - Code state (uncommitted): `src/utils/frontmatter.ts` has `readFrontmatterCached`, `readFrontmatterFresh` and `readFrontmatter(app, file, mode)` with `ReadMode` (`"cached" | "fresh"`); the cached reader answers `null` for a note without a cache entry, and `readFrontmatter("cached")` then reads fresh
+    - Code state: `FileLeaf.retrieveAllTagPaths(mode)` and `fileMetadata(mode)` default to fresh; the mode is a parameter passed down to `processFile`, never a field, so it cannot leak into a later call
+    - Code state: only `TreeRoot.create` builds from the cache (`recomputeTree(settings, "cached")`); `recomputeTree` defaults to fresh, so the sync handlers, attribute methods, remove methods and right panel read from disk
+    - Code state: `fileEditor.ts` read helpers (`readAllFileYaml`, `readSpecificYamlSection`, `extractAllTagsFromYaml`) read fresh and never call `processFrontMatter`; `hasFrontMatter` now looks for a properties block in the text (the old one returned true for every readable note; it has no caller, so users see no change)
+    - Code state: the four `processFrontMatter` calls in `orchestrator.ts` (cycle legend, update legend, cycle pinned, cycle bookmark) are real read-modify-write calls and stay
+    - Tests: `src/__tests__/freshRead.test.ts`; the fake vault gained `staleCache()` and `uncached` and records `vault.read` and `processFrontMatter` calls; `yaml` is a dev dependency used by the mock `parseYaml`
+    - Manual checks added to `docs/manual-test-checklist.md` (tagged "after A4-02"): reading never edits notes, unusual property forms read the same, a pin shows at once, and startup is the only build that trusts the cache
+    - One-time manual step: Obsidian's own parser differs from the `yaml` package used in the test mock, so compare the fresh reader against `processFrontMatter` on a sample set of notes in a test vault
+    - Not done here: using the `cache` argument of the `changed` event and the debounce (A4-04); making the read and write of lock changes one atomic call (A4-17) and of the other attribute changes (B3)
+    - Left unchecked until the manual parser comparison is recorded
+    - _Requirements: 6.2, 6.3, 6.4, 6.16, 6.48, 6.49, 6.51_
 
   - [ ] 7.3 Gate startup on metadata cache readiness (A4-03)
     - Delay the initial tree build until the cache is ready; views show a not-ready state
-    - _Requirements: 6.5, 17.14_
+    - The refresh after the first `resolved` event must call `recomputeTree` (fresh, decided in A4-02) and never `TreeRoot.create` again
+    - _Requirements: 6.5, 6.50, 17.14_
 
   - [ ] 7.4 Debounce modify events and handle `metadataCache` `changed` (A4-04)
     - One sync per note per burst; sync after the re-parse

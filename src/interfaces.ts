@@ -3,6 +3,7 @@ import { TFile } from "obsidian";
 import type { TagFolderPluginSettings } from "./settings";
 import type { MetaRecord } from "./types/frontmatter";
 import type { FileMetadata, FolderMetadata } from "./types/metadata";
+import type { ReadMode } from "./utils/frontmatter";
 
 /**
  * Interface for FileLeaf objects - represents individual files as leaf nodes in the tag tree
@@ -102,15 +103,16 @@ export interface IFileLeaf {
 	/**
 	 * Retrieves all the tag paths that this file exists under
 	 *
-	 * Reads the actual file and extracts all the tags that are present in this file,
-	 * both in the metadata and file body. These represent all the "paths" or locations
-	 * where this file appears in the tag tree.
+	 * Reads the note's properties (not the body) and extracts the tags in them. These represent
+	 * all the "paths" or locations where this file appears in the tag tree. Reading never writes.
+	 * `fresh` (default) reads the file. `cached` uses the metadata cache, for the first build of
+	 * the tree only; a note without a cache entry is read fresh.
 	 *
 	 * @returns string[] - List of all tag paths as strings (e.g., ["subject/math", "homework"])
 	 *
 	 * Used when: Building tree structure, updating file positions, tree validation
 	 */
-	retrieveAllTagPaths(): Promise<string[]>;
+	retrieveAllTagPaths(mode?: ReadMode): Promise<string[]>;
 
 	/**
 	 * Retrieves the metadata of the actual file
@@ -122,7 +124,7 @@ export interface IFileLeaf {
 	 *
 	 * Used when: Displaying file properties, metadata-based operations, file analysis
 	 */
-	fileMetadata(): Promise<FileMetadata>;
+	fileMetadata(mode?: ReadMode): Promise<FileMetadata>;
 
 	/**
 	 * Reads the files created and modified timestamps created by obsidian.
@@ -517,11 +519,14 @@ export interface ITreeRoot {
 	/**
 	 * Dumps the current computed tree, computed snapshots and recomputes the whole tree datastructure and updates all static snapshots
 	 *
+	 * `mode` defaults to `fresh`: every note is read from disk, so a recompute never depends on the
+	 * metadata cache being up to date. Only the first build after launch uses `cached`.
+	 *
 	 * @returns void
 	 *
 	 * Used when: We need to recompute the entire tree from scratch, such as after bulk changes
 	 */
-	recomputeTree(currentSettings: TagFolderPluginSettings): Promise<void>;
+	recomputeTree(currentSettings: TagFolderPluginSettings, mode?: ReadMode): Promise<void>;
 
 	// im not pre computing or sorting right now so will handle this later
 	// /**
