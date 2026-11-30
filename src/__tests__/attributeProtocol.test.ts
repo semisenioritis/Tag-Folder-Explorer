@@ -170,19 +170,20 @@ describe("readers of note attributes", () => {
 		expect((await read()).color).toBe("Red");
 	});
 
-	it("read legend: defaults for an unknown note, and the busy text as status while the flag is held", async () => {
+	it("read legend: defaults for an unknown note, and a held flag does not change the answer (A4-16)", async () => {
 		env = await createAttrEnv();
+		await env.orchestrator.addLegendToFile("Red", FILE, TAG);
 		expect(await env.orchestrator.readLegendStatusOfFile("missing.md", TAG)).toEqual({
 			color: "",
 			status: "notlocked",
 		});
 		env.setFlag(true);
 		expect(await env.orchestrator.readLegendStatusOfFile(FILE, TAG)).toEqual({
-			color: "",
-			status: BUSY_ERROR,
+			color: "Red",
+			status: "notlocked",
 		});
-		expect(await env.orchestrator.readLegendStatusOfFile(FILE, TAG, false)).toEqual({
-			color: "",
+		expect(await env.orchestrator.readLegendStatusOfFile(FILE, TAG, true)).toEqual({
+			color: "Red",
 			status: "notlocked",
 		});
 	});
@@ -198,15 +199,18 @@ describe("readers of note attributes", () => {
 		expect(await read()).toEqual({ pinned: true, status: "locked" });
 	});
 
-	it("read pinned: unknown note and held flag both give pinned false", async () => {
+	it("read pinned: unknown note gives pinned false, and a held flag does not change the answer (A4-16)", async () => {
 		env = await createAttrEnv();
 		await env.orchestrator.addPinnedToFile(FILE, TAG);
 		expect(await env.orchestrator.readPinnedStatusOfFile("missing.md", TAG)).toEqual({
 			pinned: false,
 		});
 		env.setFlag(true);
-		expect(await env.orchestrator.readPinnedStatusOfFile(FILE, TAG)).toEqual({ pinned: false });
-		expect(await env.orchestrator.readPinnedStatusOfFile(FILE, TAG, false)).toEqual({
+		expect(await env.orchestrator.readPinnedStatusOfFile(FILE, TAG)).toEqual({
+			pinned: true,
+			status: "notlocked",
+		});
+		expect(await env.orchestrator.readPinnedStatusOfFile(FILE, TAG, true)).toEqual({
 			pinned: true,
 			status: "notlocked",
 		});
@@ -224,53 +228,117 @@ describe("readers of note attributes", () => {
 		});
 	});
 
-	it("current behavior: the bookmark reader does not take the flag by default, the other two do", async () => {
+	it("no reader touches the flag, with or without the owner argument (A4-16)", async () => {
 		env = await createAttrEnv();
-		await env.orchestrator.readBookmarkStatusOfFile(FILE, TAG);
+		const o = env.orchestrator;
+		for (const owner of [undefined, true, false]) {
+			await o.readLegendStatusOfFile(FILE, TAG, owner);
+			await o.readPinnedStatusOfFile(FILE, TAG, owner);
+			await o.readBookmarkStatusOfFile(FILE, TAG, owner);
+			await o.readLegendStatusOfFile("missing.md", TAG, owner);
+			await o.readPinnedStatusOfFile("missing.md", TAG, owner);
+			await o.readBookmarkStatusOfFile("missing.md", TAG, owner);
+			o.readLegendStatusOfFolder(TAG, owner);
+			o.readPinnedStatusOfFolder(TAG, owner);
+			o.readBookmarkStatusOfFolder(TAG, owner);
+			o.readLegendStatusOfFolder("nope", owner);
+			o.readPinnedStatusOfFolder("nope", owner);
+			o.readBookmarkStatusOfFolder("nope", owner);
+		}
 		expect(env.flagWrites).toEqual([]);
-		await env.orchestrator.readLegendStatusOfFile(FILE, TAG);
-		await env.orchestrator.readPinnedStatusOfFile(FILE, TAG);
-		expect(env.flagWrites).toEqual([true, false, true, false]);
 	});
 
-	it("every reader releases the flag, also for an unknown note", async () => {
+	it("a reader never changes the flag that a running action holds (A4-16)", async () => {
 		env = await createAttrEnv();
-		await env.orchestrator.readLegendStatusOfFile("missing.md", TAG);
-		await env.orchestrator.readPinnedStatusOfFile("missing.md", TAG);
-		await env.orchestrator.readBookmarkStatusOfFile("missing.md", TAG, true);
-		expect(env.flagWrites).toEqual([true, false, true, false, true, false]);
+		env.setFlag(true);
+		await env.orchestrator.readLegendStatusOfFile(FILE, TAG, true);
+		await env.orchestrator.readPinnedStatusOfFile(FILE, TAG, true);
+		await env.orchestrator.readBookmarkStatusOfFile(FILE, TAG, true);
+		expect(env.flag()).toBe(true);
+		expect(env.flagWrites).toEqual([]);
 	});
 
-	it("current behavior (fixed in A4-16): readers started together, as MainView does with Promise.all, only answer for the first one", async () => {
-		// The UI calls the controller, which calls the reader with the default owner = true. The
-		// first reader takes the flag and then awaits the note's metadata. The others start while
-		// the flag is held and return the defaults without looking at their note.
+	it("readers started together, as MainView does with Promise.all, all answer for their own note (A4-16)", async () => {
 		env = await createAttrEnv({
-			"a.md": { frontmatter: { tags: [TAG], [PINNED_KEY]: [`${OWNED}${TAG}`] } },
-			"b.md": { frontmatter: { tags: [TAG], [PINNED_KEY]: [`${OWNED}${TAG}`] } },
+			"a.md": {
+				frontmatter: {
+					tags: [TAG],
+					[PINNED_KEY]: [`${OWNED}${TAG}`],
+					[LEGEND_KEY + "Red"]: [`${OWNED}${TAG}`],
+				},
+			},
+			"b.md": {
+				frontmatter: {
+					tags: [TAG],
+					[PINNED_KEY]: [`${OWNED}${TAG}`],
+					[LEGEND_KEY + "Blue"]: [`${LOCKED}${TAG}`],
+				},
+			},
 			"c.md": { frontmatter: { tags: [TAG], [PINNED_KEY]: [`${OWNED}${TAG}`] } },
+			"d.md": { frontmatter: { tags: [TAG] } },
 		});
 		const o = env.orchestrator;
-		const results = await Promise.all(
-			["a.md", "b.md", "c.md"].map((p) => o.readPinnedStatusOfFile(p, TAG)),
+		const pinned = await Promise.all(
+			["a.md", "b.md", "c.md", "d.md"].map((p) => o.readPinnedStatusOfFile(p, TAG)),
 		);
-		expect(results).toEqual([
+		expect(pinned).toEqual([
 			{ pinned: true, status: "notlocked" },
-			{ pinned: false },
+			{ pinned: true, status: "notlocked" },
+			{ pinned: true, status: "notlocked" },
 			{ pinned: false },
 		]);
 		const legends = await Promise.all(
-			["a.md", "b.md"].map((p) => o.readLegendStatusOfFile(p, TAG)),
+			["a.md", "b.md", "d.md"].map((p) => o.readLegendStatusOfFile(p, TAG)),
 		);
-		expect(legends[1]).toEqual({ color: "", status: BUSY_ERROR });
+		expect(legends).toEqual([
+			{ color: "Red", status: "notlocked" },
+			{ color: "Blue", status: "locked" },
+			{ color: "", status: "notlocked" },
+		]);
+		expect(env.flagWrites).toEqual([]);
 	});
 
-	it("a read while the flag is held with owner = true on the bookmark reader gives false", async () => {
+	it("reading the statuses of 50 notes at once gives 50 real answers (A4-16)", async () => {
+		const notes: Record<string, { frontmatter: Record<string, unknown> }> = {};
+		for (let i = 0; i < 50; i++) {
+			notes[`n${i}.md`] = {
+				frontmatter: { tags: [TAG], [PINNED_KEY]: [`${OWNED}${TAG}`] },
+			};
+		}
+		env = await createAttrEnv(notes);
+		const o = env.orchestrator;
+		const results = await Promise.all(
+			Object.keys(notes).map((path) => o.readPinnedStatusOfFile(path, TAG)),
+		);
+		expect(results).toHaveLength(50);
+		expect(results.every((r) => r.pinned && r.status === "notlocked")).toBe(true);
+	});
+
+	it("a read during a running write gives the old or the new value, never a blank or the busy text (A4-16)", async () => {
+		env = await createAttrEnv();
+		const o = env.orchestrator;
+		const write = o.addPinnedToFile(FILE, TAG);
+		expect(env.flag(), "the write holds the flag").toBe(true);
+		const duringPinned = await o.readPinnedStatusOfFile(FILE, TAG);
+		expect(typeof duringPinned.pinned).toBe("boolean");
+		const legendWrite = o.addLegendToFile("Red", FILE, TAG);
+		const duringLegend = await o.readLegendStatusOfFile(FILE, TAG);
+		expect(duringLegend.status).not.toBe(BUSY_ERROR);
+		expect(["", "Red"]).toContain(duringLegend.color);
+		await write;
+		await legendWrite;
+		expect(await o.readPinnedStatusOfFile(FILE, TAG)).toEqual({
+			pinned: true,
+			status: "notlocked",
+		});
+	});
+
+	it("a read while the flag is held gives the stored bookmark (A4-16)", async () => {
 		env = await createAttrEnv();
 		await env.orchestrator.addBookmarkToFile(FILE, TAG);
 		env.setFlag(true);
 		expect(await env.orchestrator.readBookmarkStatusOfFile(FILE, TAG, true)).toEqual({
-			bookmarked: false,
+			bookmarked: true,
 		});
 	});
 });
@@ -322,28 +390,25 @@ describe("readers of folder attributes", () => {
 		expect(env.orchestrator.readBookmarkStatusOfFolder("nope")).toEqual({ bookmarked: false });
 	});
 
-	it("while the flag is held, the legend and pinned readers give the defaults and the others still read", async () => {
+	it("while the flag is held, every folder reader still reads the stored value (A4-16)", async () => {
 		env = await createAttrEnv();
 		await env.orchestrator.addPinnedToFolder(TAG);
 		await env.orchestrator.addBookmarkToFolder(TAG);
+		await env.orchestrator.addLegendToFolder("Green", TAG);
 		env.setFlag(true);
-		expect(env.orchestrator.readPinnedStatusOfFolder(TAG)).toEqual({
-			pinned: false,
-			locked: false,
-		});
-		expect(env.orchestrator.readPinnedStatusOfFolder(TAG, false)).toEqual({
-			pinned: true,
-			locked: false,
-		});
-		// current behavior: the bookmark reader defaults to owner = false, so it ignores the flag
-		expect(env.orchestrator.readBookmarkStatusOfFolder(TAG)).toEqual({ bookmarked: true });
-	});
-
-	it("the owner readers release the flag", async () => {
-		env = await createAttrEnv();
-		env.orchestrator.readLegendStatusOfFolder(TAG);
-		env.orchestrator.readPinnedStatusOfFolder("nope");
-		expect(env.flagWrites).toEqual([true, false, true, false]);
+		for (const owner of [undefined, true, false]) {
+			expect(env.orchestrator.readPinnedStatusOfFolder(TAG, owner)).toEqual({
+				pinned: true,
+				locked: false,
+			});
+			expect(env.orchestrator.readBookmarkStatusOfFolder(TAG, owner)).toEqual({
+				bookmarked: true,
+			});
+			expect(env.orchestrator.readLegendStatusOfFolder(TAG, owner)).toEqual({
+				legend: "Green",
+				locked: false,
+			});
+		}
 	});
 });
 

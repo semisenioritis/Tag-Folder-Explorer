@@ -5969,29 +5969,26 @@ export class Orchestrator {
     async readLegendStatusOfFile(
         filePath: string,
         tagPath: string,
-        owner: boolean = true
+        _owner: boolean = false
     ): Promise<{ color: string; status: string }>  {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
                 if (!this.treeRoot) {
                     logger.warn("treeRoot not initialized in readLegendStatusOfFile");
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { color: "" , status: "notlocked" };
                 }
 
                 // Extract fileleaf using filepath from fileleaf map
                 const fileLeaf = this.treeRoot.fileLeafRetriever(filePath);
                 if (!fileLeaf) {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { color: "" , status: "notlocked" };
                 }
 
                 // Extract file from fileleaf
                 const tFile = fileLeaf.getTFile();
                 if (!(tFile instanceof TFile)) {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { color: "", status: "notlocked"  };
                 }
 
@@ -6002,7 +5999,6 @@ export class Orchestrator {
                 // Read file metadata
                 const fileMetadata = await fileLeaf.fileMetadata();
                 if (!fileMetadata) {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { color: "", status: "notlocked"  };
                 }
 
@@ -6028,24 +6024,17 @@ export class Orchestrator {
                     // Check each element in array
                     for (const element of statusArray) {
                         if (element === prefixedTagPath) {
-                            if (owner){this.setInconsistencyFlag(false)}
                             return { color, status: "notlocked" };
                         }
                         if (element === lockedTagPath) {
-                            if (owner){this.setInconsistencyFlag(false)}
                             return { color, status: "locked" };
                         }
                     }
                 }
 
                 // No folder found
-                if (owner){this.setInconsistencyFlag(false)}
                 return { color: "" , status: "notlocked" };
-            }else {
-                return { color: "", status: BUSY_ERROR }
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
             logger.error("Error in readLegendStatus:", error);
             return { color: "" , status: "notlocked" };
         }
@@ -6061,24 +6050,22 @@ export class Orchestrator {
     async readPinnedStatusOfFile(
         filePath: string,
         tagPath: string,
-        owner: boolean = true
+        _owner: boolean = false
     ): Promise<{ pinned: boolean; status?: string }> {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
                 if (this.treeRoot){
                     // Extract fileleaf using filepath from fileleaf map
                     const fileLeaf = this.treeRoot.fileLeafRetriever(filePath);
                     if (!fileLeaf) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false };
                     }
 
                     // Extract file from fileleaf
                     const tFile = fileLeaf.getTFile();
                     if (!(tFile instanceof TFile)) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false };
                     }
 
@@ -6089,7 +6076,6 @@ export class Orchestrator {
                     // Read file metadata
                     const fileMetadata = await fileLeaf.fileMetadata();
                     if (!fileMetadata) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false };
                     }
 
@@ -6098,7 +6084,6 @@ export class Orchestrator {
                     const value = fileMetadata[key];
                     
                     if (!value) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false };
                     }
 
@@ -6109,27 +6094,19 @@ export class Orchestrator {
                     // Check each element in array
                     for (const element of statusArray) {
                         if (element === prefixedTagPath) {
-                            if (owner){this.setInconsistencyFlag(false)}
                             return { pinned: true, status: "notlocked" };
                         }
                         if (element === lockedTagPath) {
-                            if (owner){this.setInconsistencyFlag(false)}
                             return { pinned: true, status: "locked" };
                         }
                     }
 
                     // No folder found
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { pinned: false };
                 } else {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { pinned: false };
                 }
-            }else {
-                return { pinned: false}
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
             logger.error("Error in readPinnedStatus:", error);
             return { pinned: false };
         }
@@ -6146,24 +6123,22 @@ export class Orchestrator {
     async readBookmarkStatusOfFile(
         filePath: string,
         tagPath: string,
-        owner: boolean = false
+        _owner: boolean = false
     ): Promise<{ bookmarked: boolean }> {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
                 if (this.treeRoot && this.app){
                     // Extract fileleaf using filepath from fileleaf map
                     const fileLeaf = this.treeRoot.fileLeafRetriever(filePath);
                     if (!fileLeaf) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { bookmarked: false };
                     }
 
                     // Extract file from fileleaf
                     const tFile = fileLeaf.getTFile();
                     if (!(tFile instanceof TFile)) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { bookmarked: false };
                     }
 
@@ -6182,24 +6157,17 @@ export class Orchestrator {
                         // Check if prefixed tag path exists in the array
                         for (const element of statusList) {
                             if (element === prefixedTagPath) {
-                                if (owner){this.setInconsistencyFlag(false)}
                                 return { bookmarked: true };
                             }
                         }
                     }
 
                     // If no match found, return false
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { bookmarked: false };
                 } else{
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { bookmarked: false };
                 }
-            }else {
-                return { bookmarked: false };
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
             logger.error("Error in readBookmarkedStatus:", error);
             return { bookmarked: false };
         }
@@ -6214,27 +6182,24 @@ export class Orchestrator {
      */
     readLegendStatusOfFolder(
         tagPath: string,
-        owner: boolean = true
+        _owner: boolean = false
     ): { legend: string; locked: boolean } {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
                 if (!this.treeRoot) {
                     logger.warn("treeObj not initialized in readLegendStatusOfFolder");
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { legend: "", locked: false };
                 }
                 if (!this.app) {
                     logger.warn("app not initialized in readLegendStatusOfFolder");
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { legend: "", locked: false };
                 }
 
                 // Extract tagnode using tagpath from tree
                 const tagNode = this.treeRoot.getNode(tagPath);
                 if (!tagNode) {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { legend: "", locked: false };
                 }
 
@@ -6250,17 +6215,11 @@ export class Orchestrator {
                     // locked = SelfLegend.locked
                     const locked = selfLegendValue.locked || false;
 
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { legend, locked };
                 } else {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { legend: "", locked: false };
                 }
-            }else {
-                return { legend: "", locked: false };
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
             logger.error("Error in readLegendStatusForFolder:", error);
             return { legend: "", locked: false };
         }
@@ -6274,17 +6233,16 @@ export class Orchestrator {
      */
     readPinnedStatusOfFolder(
         tagPath: string,
-        owner: boolean = true
+        _owner: boolean = false
     ): { pinned: boolean; locked: boolean } {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
                 if (this.treeRoot && this.app){
                     // Extract tagnode using tagpath from tree
                     const tagNode = this.treeRoot.getNode(tagPath);
                     if (!tagNode) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false, locked: false };
                     }
 
@@ -6295,7 +6253,6 @@ export class Orchestrator {
                     const pinnedProperty = metadata?.["Pinned"];
                     
                     if (!pinnedProperty) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { pinned: false, locked: false };
                     }
 
@@ -6303,17 +6260,11 @@ export class Orchestrator {
                     const pinned = pinnedProperty.pinned === true;
                     const locked = pinnedProperty.locked === true;
 
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { pinned, locked };
                 } else {
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { pinned: false, locked: false };
                 }
-            }else {
-                return { pinned: false, locked: false };
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
             logger.error("Error in readPinnedStatusForFolder:", error);
             return { pinned: false, locked: false };
         }
@@ -6328,17 +6279,16 @@ export class Orchestrator {
      */
     readBookmarkStatusOfFolder(
         tagPath: string,
-        owner: boolean = false
+        _owner: boolean = false
     ): { bookmarked: boolean } {
         try {
-            if ((!this.getInconsistencyFlag() && owner) || !owner){
-                if (owner){this.setInconsistencyFlag(true)}
+            // A4-16: a reader never takes or reads the flag. It reads the stored data, so a read during a
+            // running action answers with the data as it is (before or after the change).
 
                 if (this.treeRoot && this.app){
                     // Extract tagnode using tagpath from tree
                     const tagNode = this.treeRoot.getNode(tagPath);
                     if (!tagNode) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { bookmarked: false };
                     }
 
@@ -6350,22 +6300,15 @@ export class Orchestrator {
 
                     // If Bookmarked property value is true, return true
                     if (bookmarkedValue === true) {
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { bookmarked: true };
                     } else {
                         // Else if Bookmarked property is false or not present return false
-                        if (owner){this.setInconsistencyFlag(false)}
                         return { bookmarked: false };
                     }
                 }else{
-                    if (owner){this.setInconsistencyFlag(false)}
                     return { bookmarked: false }; 
                 }
-            }else {
-                return { bookmarked: false }; 
-            }
         } catch (error) {
-            if (owner){this.setInconsistencyFlag(false)}
             logger.error("Error in readBookmarkedStatusForFolder:", error);
             return { bookmarked: false };
         }
