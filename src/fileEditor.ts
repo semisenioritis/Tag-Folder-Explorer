@@ -1,4 +1,5 @@
-import { App, TFile, getFrontMatterInfo, normalizePath } from "obsidian";
+import { App, TFile, getFrontMatterInfo, normalizePath, parseYaml } from "obsidian";
+import { extractBodyTags } from "./utils/bodyTags";
 import { readFrontmatterFresh } from "./utils/frontmatter";
 import { logger } from "./utils/logger";
 import * as path from "path";
@@ -215,127 +216,6 @@ export async function extractAllTagsFromYaml(app: App, file: TFile): Promise<str
 }
 
 /**
- * Extract all tags from file body (not from YAML frontmatter)
- * @param app - Obsidian App instance
- * @param file - TFile object to extract tags from
- * @returns Array of tag strings from file body
- */
-// 🔴🔴 DEPRECATED
-// reading tags from the body is not a bad idea, but just that im reading from the cache.
-// which means this could be stale at any point.
-// we have shifted away from this because functions end up using this function to read the state the write to physical.
-// if done frequently enough it will corrupt the cache, since the file changes mid read.
-export async function extractAllTagsFromFileBody(app: App, file: TFile): Promise<string[]> {
-	try {
-		//
-		const cache = app.metadataCache.getFileCache(file);
-		if (!cache?.tags) {
-			return [];
-		}
-
-		// Get tags from the cache (these are inline tags with positions)
-		const bodyTags = cache.tags.map((tagCache) => {
-			// Remove '#' prefix from tag
-			return normalizeTag(tagCache.tag);
-		});
-
-		return bodyTags;
-	} catch (error) {
-		logger.error("Error extracting tags from file body:", error);
-		return [];
-	}
-}
-
-/**
- * Extract all tags from a file (both frontmatter and body)
- * @param app - Obsidian App instance
- * @param file - TFile object to extract tags from
- * @returns Array of all tag strings from the file
- */
-export async function readAllTagsFromFile(app: App, file: TFile): Promise<string[]> {
-	try {
-		const yamlTags = await extractAllTagsFromYaml(app, file);
-		const bodyTags = await extractAllTagsFromFileBody(app, file);
-
-		// Combine and deduplicate tags
-		const allTags = [...new Set([...yamlTags, ...bodyTags])];
-
-		// Filter out invalid tags
-		const validTags = allTags.filter((tag) => checkIfTagIsValid(tag));
-
-		return validTags;
-	} catch (error) {
-		logger.error("Error reading all tags from file:", error);
-		return [];
-	}
-}
-
-/**
- * Check if a specific tag exists in a file (searches both frontmatter and body)
- * @param app - Obsidian App instance
- * @param file - TFile object to check
- * @param tag - Tag to search for (with or without '#' prefix)
- * @returns Boolean indicating if the tag exists
- */
-export async function hasTag(app: App, file: TFile, tag: string): Promise<boolean> {
-	try {
-		// Check if the tag is valid
-		if (!checkIfTagIsValid(tag)) {
-			return false;
-		}
-
-		// Normalize the search tag (remove '#' if present)
-		const normalizedSearchTag = normalizeTag(tag);
-
-		// Get all tags from the file (already without '#')
-		const allTags = await readAllTagsFromFile(app, file);
-
-		// Check if the normalized tag exists in the file
-		return allTags.includes(normalizedSearchTag);
-	} catch (error) {
-		logger.error("Error checking for tag:", error);
-		return false;
-	}
-}
-
-/**
- * Check if a specific tag exists as a parent of any tags in a file
- * @param app - Obsidian App instance
- * @param file - TFile object to check
- * @param tag - Tag to search for (with or without '#' prefix)
- * @returns Boolean indicating if the tag exists as a parent or exact match
- * @example
- * // If file contains "#a/b/c/d/e"
- * hasTagAnywhere(app, file, "#a/b/c/d") // returns true
- * // If file contains "#i/a/b/c/d/e"
- * hasTagAnywhere(app, file, "#a/b/c/d") // returns false
- */
-export async function hasTagAnywhere(app: App, file: TFile, tag: string): Promise<boolean> {
-	try {
-		// Check if the tag is valid
-		if (!checkIfTagIsValid(tag)) {
-			return false;
-		}
-
-		// Normalize the search tag (remove '#' if present)
-		const normalizedSearchTag = normalizeTag(tag);
-
-		// Get all tags from the file (already without '#')
-		const allTags = await readAllTagsFromFile(app, file);
-
-		// Check if any tag starts with the normalized search tag
-		// Either exact match or starts with searchTag/
-		return allTags.some(
-			(fileTag) =>
-				fileTag === normalizedSearchTag || fileTag.startsWith(normalizedSearchTag + "/"),
-		);
-	} catch (error) {
-		logger.error("Error checking for tag anywhere:", error);
-		return false;
-	}
-}
-
-/**
  * Remove a specific tag from the YAML frontmatter tags list
  * @param app - Obsidian App instance
  * @param file - TFile object to modify
@@ -377,101 +257,6 @@ export async function removeTagFromFileYaml(app: App, file: TFile, tag: string):
 		return true;
 	} catch (error) {
 		logger.error("Error removing tag from frontmatter:", error);
-		return false;
-	}
-}
-
-/**
- * Remove a specific tag from the file body (not from YAML frontmatter)
- * Tags inside code blocks are automatically excluded by the metadata cache
- * @param app - Obsidian App instance
- * @param file - TFile object to modify
- * @param tag - Tag to remove (with or without '#' prefix)
- * @returns Boolean indicating if the operation was successful
- */
-// 🔴🔴 DEPRECATED
-// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated.
-// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it.
-export async function removeTagFromFileBody(app: App, file: TFile, tag: string): Promise<boolean> {
-	try {
-		// Check if the tag is valid
-		if (!checkIfTagIsValid(tag)) {
-			return false;
-		}
-
-		// Normalize the tag (ensure it has '#' prefix for matching)
-		const normalizedTag = tag.startsWith("#") ? tag : "#" + tag;
-
-		// Get tag positions from metadata cache
-		const cache = app.metadataCache.getFileCache(file);
-		if (!cache?.tags) {
-			return true; // No tags in body
-		}
-
-		// Filter tags that match our target tag
-		// MetadataCache automatically excludes tags in code blocks
-		const matchingTags = cache.tags.filter((tagCache) => tagCache.tag === normalizedTag);
-
-		if (matchingTags.length === 0) {
-			return true; // Tag not found
-		}
-
-		// Sort tags in descending order by start offset to preserve offsets during removal
-		matchingTags.sort((a, b) => b.position.start.offset - a.position.start.offset);
-
-		// Use vault.process to atomically modify the file
-		await app.vault.process(file, (content) => {
-			let modifiedContent = content;
-
-			// Remove each tag occurrence from end to start
-			for (const tagCache of matchingTags) {
-				const startOffset = tagCache.position.start.offset - 1;
-				const endOffset = tagCache.position.end.offset;
-
-				// Remove the tag from the content
-				modifiedContent =
-					modifiedContent.slice(0, startOffset) + modifiedContent.slice(endOffset);
-			}
-
-			return modifiedContent;
-		});
-
-		return true;
-	} catch (error) {
-		logger.error("Error removing tag from file body:", error);
-		return false;
-	}
-}
-
-/**
- * Remove a specific tag from both the file body and YAML frontmatter
- * @param app - Obsidian App instance
- * @param file - TFile object to modify
- * @param tag - Tag to remove (with or without '#' prefix)
- * @returns Boolean indicating if the operation was successful
- */
-// 🔴🔴 DEPRECATED
-// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated.
-// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it.
-export async function removeTagFromFile(app: App, file: TFile, tag: string): Promise<boolean> {
-	try {
-		// Check if the tag is valid
-		if (!checkIfTagIsValid(tag)) {
-			return false;
-		}
-
-		// Removing from body first and then yaml, since once a single function is complete, cache isnt refreshed. so indexing gets messed up. deleting yaml first would mess up the indexing for body.
-
-		// Remove from file body
-		const bodySuccess = await removeTagFromFileBody(app, file, tag);
-
-		// Remove from YAML frontmatter
-		const yamlSuccess = await removeTagFromFileYaml(app, file, tag);
-
-		// Return true only if both operations succeeded
-		return yamlSuccess && bodySuccess;
-	} catch (error) {
-		logger.error("Error removing tag from file:", error);
 		return false;
 	}
 }
@@ -573,213 +358,39 @@ export async function replaceTagInFileYaml(
 }
 
 /**
- * Replace all instances of an old tag with a new tag in the file body (not in YAML frontmatter)
- * Tags inside code blocks are automatically excluded by the metadata cache
- * @param app - Obsidian App instance
- * @param file - TFile object to modify
- * @param oldTag - Tag to replace (with or without '#' prefix)
- * @param newTag - New tag to replace with (with or without '#' prefix)
- * @returns Boolean indicating if the operation was successful
- */
-// 🔴🔴 DEPRECATED
-// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated.
-// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it.
-export async function replaceTagInFileBody(
-	app: App,
-	file: TFile,
-	oldTag: string,
-	newTag: string,
-): Promise<boolean> {
-	try {
-		// Check if the tag is valid
-		if (!checkIfTagIsValid(oldTag)) {
-			return false;
-		}
-
-		// Check if the tag is valid
-		if (!checkIfTagIsValid(newTag)) {
-			return false;
-		}
-		// Normalize the tags (ensure they have '#' prefix for matching)
-		const normalizedOldTag = oldTag.startsWith("#") ? oldTag : "#" + oldTag;
-		const normalizedNewTag = newTag.startsWith("#") ? newTag : "#" + newTag;
-
-		// Get tag positions from metadata cache
-		const cache = app.metadataCache.getFileCache(file);
-		if (!cache?.tags) {
-			return true; // No tags in body
-		}
-
-		// Filter tags that match our old tag
-		// MetadataCache automatically excludes tags in code blocks
-		const matchingTags = cache.tags.filter((tagCache) => tagCache.tag === normalizedOldTag);
-
-		if (matchingTags.length === 0) {
-			return true; // Old tag not found
-		}
-
-		// Sort tags in descending order by start offset to preserve offsets during replacement
-		matchingTags.sort((a, b) => b.position.start.offset - a.position.start.offset);
-
-		// Use vault.process to atomically modify the file
-		await app.vault.process(file, (content) => {
-			let modifiedContent = content;
-
-			// Replace each tag occurrence from end to start
-			for (const tagCache of matchingTags) {
-				const startOffset = tagCache.position.start.offset;
-				const endOffset = tagCache.position.end.offset;
-
-				// Replace the old tag with the new tag
-				modifiedContent =
-					modifiedContent.slice(0, startOffset) +
-					normalizedNewTag +
-					modifiedContent.slice(endOffset);
-			}
-
-			return modifiedContent;
-		});
-
-		return true;
-	} catch (error) {
-		logger.error("Error replacing tag in file body:", error);
-		return false;
-	}
-}
-
-/**
- * Replace an old tag with a new tag in both the file body and YAML frontmatter
- * @param app - Obsidian App instance
- * @param file - TFile object to modify
- * @param oldTag - Tag to replace (with or without '#' prefix)
- * @param newTag - New tag to replace with (with or without '#' prefix)
- * @returns Boolean indicating if the operation was successful
- */
-// 🔴🔴 DEPRECATED
-// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated.
-// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it.
-export async function replaceTagInFile(
-	app: App,
-	file: TFile,
-	oldTag: string,
-	newTag: string,
-): Promise<boolean> {
-	try {
-		// Check if the tag is valid
-		if (!checkIfTagIsValid(oldTag)) {
-			return false;
-		}
-
-		// Check if the tag is valid
-		if (!checkIfTagIsValid(newTag)) {
-			return false;
-		}
-		// Replace in file body
-		const bodySuccess = await replaceTagInFileBody(app, file, oldTag, newTag);
-
-		// Replace in YAML frontmatter
-		const yamlSuccess = await replaceTagInFileYaml(app, file, oldTag, newTag);
-
-		// Return true only if both operations succeeded
-		return yamlSuccess && bodySuccess;
-	} catch (error) {
-		logger.error("Error replacing tag in file:", error);
-		return false;
-	}
-}
-
-/**
- * Copy all tags from file body to YAML frontmatter (without removing them from body)
- * Useful for migrating to a frontmatter-only system
- * @param app - Obsidian App instance
- * @param file - TFile object to modify
- * @returns Boolean indicating if the operation was successful
+ * Copy the tags written in the note body into the `tags` property. The body is never written:
+ * the note is read once, and only `processFrontMatter` writes, so the text after the properties
+ * block is not touched. Tags that are already in `tags` are not added again, and when there is
+ * nothing to add the note is not written at all. Tags the plugin cannot use are skipped.
+ * @returns false when the note could not be read or written
  */
 export async function shiftTagsFromBodyToMetadata(app: App, file: TFile): Promise<boolean> {
 	try {
-		// Get all tags from the file body
-		let bodyTags = await extractAllTagsFromFileBody(app, file);
+		const content = await app.vault.read(file);
+		const info = getFrontMatterInfo(content);
+		const bodyTags = extractBodyTags(content.slice(info.contentStart)).filter(
+			checkIfTagIsValid,
+		);
 
-		if (bodyTags.length === 0) {
-			return true; // No tags to shift
-		}
-
-		const normalizedTags: string[] = [];
-
-		for (const rawTag of bodyTags) {
-			const tag = normalizeTag(rawTag);
-
-			if (!checkIfTagIsValid(tag)) {
-				return false;
-			}
-
-			normalizedTags.push(tag);
-		}
-
-		bodyTags = normalizedTags;
+		const parsed: unknown = info.exists ? parseYaml(info.frontmatter) : null;
+		const existing = new Set(getTags(isFrontmatter(parsed) ? parsed : null));
+		const missing = bodyTags.filter((tag) => !existing.has(tag));
+		if (missing.length === 0) return true;
 
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
-			if (!frontmatter.tags) {
-				frontmatter.tags = [];
-			}
-
-			const existingTags = asList(frontmatter.tags).map((t) =>
-				typeof t === "string" && t.startsWith("#") ? t.slice(1) : t,
-			);
-
-			const combined = [...existingTags, ...normalizedTags];
-			const uniqueTags = Array.from(new Set(combined));
-
-			frontmatter.tags = uniqueTags;
+			const tags = frontmatter.tags === undefined ? [] : asList(frontmatter.tags);
+			const present = new Set(getTags({ tags }));
+			frontmatter.tags = [...tags, ...missing.filter((tag) => !present.has(tag))];
 		});
-
 		return true;
 	} catch (error) {
-		logger.error("Error shifting tags from body to metadata:", error);
+		logger.error("Error pulling tags from the body into the properties:", error);
 		return false;
 	}
 }
 
-/**
- * Convert all tags from file body to YAML frontmatter and remove them from body
- * Useful for migrating to a frontmatter-only system
- * @param app - Obsidian App instance
- * @param file - TFile object to modify
- * @returns Boolean indicating if the operation was successful
- */
-// 🔴🔴 DEPRECATED
-// Major issue with this function is that it manually slices the files based on a cache. this is ok as long as the cache is consistently updated.
-// However when the function to remove tags is called conscutively for different tags without updating the cache, we endup in a situation where the the cache is old and the function ends up slicing the wrong parts of the file, thus corrupting it.
-export async function convertBodyTagsToYaml(app: App, file: TFile): Promise<boolean> {
-	try {
-		// Get all tags from the file body first (before removal)
-		const bodyTags = await extractAllTagsFromFileBody(app, file);
-
-		if (bodyTags.length === 0) {
-			return true; // No tags to convert
-		}
-
-		// Add each tag to frontmatter (addTagToFileYaml handles duplicates)
-		for (const tag of bodyTags) {
-			const success = await addTagToFileYaml(app, file, tag);
-			if (!success) {
-				return false;
-			}
-		}
-
-		// Remove each tag from the body
-		for (const tag of bodyTags) {
-			const success = await removeTagFromFileBody(app, file, tag);
-			if (!success) {
-				return false;
-			}
-		}
-
-		return true;
-	} catch (error) {
-		logger.error("Error converting body tags to YAML:", error);
-		return false;
-	}
+function isFrontmatter(value: unknown): value is Frontmatter {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -904,7 +515,6 @@ export async function replaceMetadataSection(
 		await app.fileManager.processFrontMatter(file, (frontmatter: Frontmatter) => {
 			// Iterate through each key in the content object
 			for (const key in content) {
-
 				// only check if the key already exists. only if exists get its widget. else if it is new then just create it
 				// Update if exists, create if doesn't exist
 				frontmatter[key] = content[key];

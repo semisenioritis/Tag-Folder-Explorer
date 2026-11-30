@@ -103,7 +103,7 @@ Use the row menus (right-click, or the row's menu button) and the toolbar button
 - [ ] Drag a note onto the root (empty path) of the left tree: the tag is removed.
 - [ ] Drag a note from Obsidian's own file explorer onto a tag folder: the tag is added.
 - [ ] Reveal: the **Reveal File** menu item shows the note in Obsidian's file explorer.
-- [ ] **Pull all tags from body into metadata** on a note with inline tags: they move into the `tags` property. The command is the only place body tags are read. It is under review (D-30).
+- [ ] **Pull all tags from body into metadata** on a note with inline tags **(A4-09)**: they are added to the `tags` property after the tags already there. The body is exactly as it was (compare with File recovery or a copy). Tags inside code blocks, inline code and headings are not added. Run it a second time: nothing changes and the file is not rewritten. Tags that the plugin does not accept (such as `#café`) are skipped and the others are still added.
 - [ ] Not reachable from the UI today, so not tested by hand: copy, cut and paste of items, and hard delete of a file (it now uses the Obsidian deletion setting, A4-01, and is covered by `hardDeleteFile.test.ts`). The unit tests cover the clipboard (`pasteClipboard.test.ts`, A4-05). When a hard-delete control is added, test it once with each **Files and links → Deleted files** setting. When copy, cut and paste controls are added, test paste with an empty clipboard ("Nothing to paste."), with text copied from another application ("Nothing to paste."), after copying notes and then deleting one of them (the others are pasted, and one notice says an item was skipped), and with a note copied in one vault and pasted in another (the notes do not exist there: "None of the copied items can be pasted here.").
 
 ## Naming and dialogs
@@ -150,7 +150,7 @@ Show hidden folders in your file manager to look inside the vault.
 A failure of something you started shows a notice. A normal success shows none. Run each item and read the notice.
 
 - Run **Pull all tags from body into metadata** with no note open: "Open a note first."
-- Run it on a note whose body has an inline tag the plugin does not accept, such as `#café` (tags are limited to A-Z, numbers, `_`, `-` and `/`): "Could not move tags into properties."
+- Run it on a note whose body has an inline tag the plugin does not accept, such as `#café`: no notice. The tag is skipped and the other tags are added (A4-09). "Could not move tags into properties." appears only when the note cannot be read or written.
 - Rename a note to `???`, to `a/b` and to an empty name: the dialog stays open and the notice names the problem. Rename it to a name that already exists: no notice, the new note gets `name 1`.
 - Rename or create a folder with `my folder?`: the notice lists `?`. With `my  folder`: no notice, the folder is `my_folder`.
 - Start an action while another one is running (for example drag a folder with many notes, then pin a note straight away): "Another action is still running. Try again in a moment." Nothing else changes.
