@@ -36,3 +36,11 @@ Yes. Adding a legend color to a note that has another one now replaces it. Notes
 ## Depends on
 
 A7-03. Followed by B3-03.
+
+
+## Result (done)
+- `addLegendToFile` checks and writes inside one `processFrontMatter` callback (after a pre-check with a fresh read, so a refused call writes nothing). It drops the tag path's entry from every other color list, adds it to the new color, and refuses the same color ("This note's legend is already <color>") and any locked entry under any color ("File already has locked tag path: ...").
+- `cycleLegendOfFile` and `updateLegendOfFile` also remove the entry from every other color list when they change a color, so a note an older version left with two colors is repaired by the next set, cycle or update. Nothing rewrites notes at load time.
+- Tests: file legend rows of the scenario table, the new `legendOneColor.test.ts` (12 tests, 9 fail on the old code), one reader test in `attributeProtocol.test.ts` adjusted (it relied on setting two colors next to a locked entry).
+- Correction to the callers step: `moveFileToFolder` and `copyFileToFolder` do not carry a legend (move only removes it from the source tag, copy does not touch it). The callers that add a legend for a new tag path are `moveFolderToFolder`, `duplicateFolder` and `recreateFolder`; they are tested in `legendOneColor.test.ts` (recreate and move).
+- Known leftover: with two colors on one tag path (old data), the reader shows the first color in the order Red to Purple, while cycle and update start from the last. The next change repairs it.

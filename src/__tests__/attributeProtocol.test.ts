@@ -158,10 +158,16 @@ describe("readers of note attributes", () => {
 		expect(await read()).toEqual({ color: "Green", status: "notlocked" });
 		await env.orchestrator.addLegendLockToFile("Green", FILE, TAG);
 		expect(await read()).toEqual({ color: "Green", status: "locked" });
-		// current behavior: with two colors set, the first in the order Red..Purple wins
+		// a locked entry refuses a new color under any color (A4-13), so unlock first
+		await env.orchestrator.removeLegendLockFromFile("Green", FILE, TAG);
 		await env.orchestrator.addLegendToFile("Blue", FILE, TAG);
 		await env.orchestrator.addLegendToFile("Orange", FILE, TAG);
 		expect((await read()).color).toBe("Orange");
+		// current behavior: a note an older version left with two colors reports the first in the
+		// order Red..Purple (the next set or cycle repairs it, see legendOneColor.test.ts)
+		const fm = env.vault.frontmatter.get(FILE)!;
+		fm[LEGEND_KEY + "Red"] = [fm[LEGEND_KEY + "Orange"] as string[]][0];
+		expect((await read()).color).toBe("Red");
 	});
 
 	it("read legend: defaults for an unknown note, and the busy text as status while the flag is held", async () => {
