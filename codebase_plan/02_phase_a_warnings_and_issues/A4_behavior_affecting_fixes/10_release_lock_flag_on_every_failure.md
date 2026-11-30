@@ -25,3 +25,8 @@ After one of these failures the flag stays true. Every later action is rejected 
 Bug fix. A failure no longer locks the plugin.
 ## Depends on
 A7-03 (the lock-protocol table test). Replaced structurally by B1-02.
+
+## Result (done)
+- Two real leaks fixed in `orchestrator.ts`: `renameFolder` (failed removal of the old tag) and `removeFileFromFolder` (missing TFile). Each now resets the flag before returning.
+- Scan re-run over the 53 methods that take the flag (54 catch blocks, all reset). The other hits were not leaks: the two name checks in `createFileInTagFolder` and `createFolderInFolder` return before the flag is taken, and `recomputeTreeFromSettings` resets in a `finally`. The scan is a heuristic, so `flagRelease.test.ts` checks the behavior.
+- Tests: `src/__tests__/flagRelease.test.ts` (11 tests: each error branch of `renameFolder`, the missing-TFile branch of `removeFileFromFolder`, a retry after a failure). 3 failed on the old code. The old characterization test in `attributeProtocol.test.ts` that pinned the leak now expects the flag released.

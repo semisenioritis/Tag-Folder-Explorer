@@ -753,6 +753,7 @@ export class Orchestrator {
                                     oldTagPath
                                 );
                                 if (!removeSuccess) {
+                                    if (owner){this.setInconsistencyFlag(false)}
                                     return { success: false, error: `Failed to remove old tag from file: ${fileLeaf.getPath()}` };
                                 }
                                 
@@ -941,6 +942,7 @@ export class Orchestrator {
                     // Extract tfile from fileleaf object
                     const tFile = fileLeaf.getTFile();
                     if (!(tFile instanceof TFile)) {
+                        if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: `TFile not found at path: ${filePath}` };
                     }
 
