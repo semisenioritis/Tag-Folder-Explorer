@@ -16,6 +16,7 @@ import { FileLeaf } from "./FileLeaf";
 import { getVaultBasePath } from "./utils/obsidianShims";
 import type { MetaRecord } from "./types/frontmatter";
 import type { ReadMode } from "./utils/frontmatter";
+import { parseExcludedFolders } from "./utils/excludedFolders";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -703,9 +704,8 @@ export class TreeRoot implements ITreeRoot {
 			return;
 		}
 
-		this.excludedFolders = new Set(
-			currentSettings.folderPathsToSkip.split("\n").filter((line) => line.length > 0),
-		);
+		// One folder per line. Line breaks, spaces and slashes are handled (A4-08).
+		this.excludedFolders = new Set(parseExcludedFolders(currentSettings.folderPathsToSkip));
 
 		// Build file path dictionary BEFORE tree construction
 		this.filePathToLeafMap = this.buildFilePathDictionary();

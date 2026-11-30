@@ -101,7 +101,11 @@ beforeEach(() => {
 	notices().reset();
 	h.shift.mockReset();
 	h.createTree.mockReset();
-	h.createTree.mockResolvedValue({ getTreeVersion: () => 1, getSortedTree: () => ({}) });
+	h.createTree.mockResolvedValue({
+		getTreeVersion: () => 1,
+		getSortedTree: () => ({}),
+		getSkipFolderPath: () => [],
+	});
 });
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -273,7 +277,11 @@ describe("building the tag tree at startup", () => {
 		]);
 		expect(env.app.metadataCache.on.mock.calls.map((c) => c[0])).toEqual(["changed"]);
 
-		building.resolve({ getTreeVersion: () => 1, getSortedTree: () => ({}) });
+		building.resolve({
+			getTreeVersion: () => 1,
+			getSortedTree: () => ({}),
+			getSkipFolderPath: () => [],
+		});
 		await startup;
 		expect(env.plugin.getTreeStatus()).toBe("ready");
 	});

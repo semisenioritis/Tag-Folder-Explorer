@@ -12,6 +12,7 @@ import { isFileExplorerView } from "./utils/obsidianShims";
 import { checkFileName, checkFolderName, InvalidNameError } from "./utils/nameValidation";
 
 import type TagFolderPlugin from "./main";
+import type { TagFolderPluginSettings } from "./settings";
 
 import { inconsistencyFlag } from './store';
 
@@ -95,6 +96,33 @@ export class Orchestrator {
                 this.batchDirty = false;
                 this.treeChanged();
             }
+        }
+    }
+
+    /**
+     * Rebuilds the whole tree from the vault, for example after the "Folders to skip in tree"
+     * setting changed. Every note is read from disk.
+     *
+     * It takes the shared flag like every other operation, so no action runs against a half-built
+     * tree, and it is refused with BUSY_ERROR while another action runs. File events that arrive
+     * during the rebuild are dropped, as they are during any action (the replay queue is B1).
+     *
+     * @param settings - The settings to build with (the tree reads the folders to skip from them)
+     */
+    async recomputeTreeFromSettings(settings: TagFolderPluginSettings): Promise<Result> {
+        if (this.getInconsistencyFlag()) {
+            return { success: false, error: BUSY_ERROR };
+        }
+        this.setInconsistencyFlag(true);
+        try {
+            await this.treeRoot.recomputeTree(settings);
+            this.plugin.broadcastTreeUpdate();
+            return { success: true };
+        } catch (error) {
+            logger.error("Error in recomputeTreeFromSettings:", error);
+            return { success: false, error };
+        } finally {
+            this.setInconsistencyFlag(false);
         }
     }
 

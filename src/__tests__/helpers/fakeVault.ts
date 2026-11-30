@@ -127,6 +127,7 @@ export function createFakeVault(notes: Record<string, FakeNote> = {}): FakeVault
 				readCalls.push(file.path);
 				return Promise.resolve(diskText(file.path));
 			},
+			getFolderByPath: (path: string) => folders.get(path) ?? null,
 			adapter,
 		},
 		metadataCache: {

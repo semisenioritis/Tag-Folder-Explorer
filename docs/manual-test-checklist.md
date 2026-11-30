@@ -33,7 +33,7 @@ Add one empty tag folder from the plugin (create it, leave it empty) so a `.TagN
 
 - [ ] Enable the plugin: the ribbon icon **Open tag explorer** and the commands **Launch tag file explorer** and **Pull all tags from body into metadata** appear.
 - [ ] Run **Launch tag file explorer**: the view opens and the tree builds. With **Enable debug logging** off, the console shows no errors and no plugin output.
-- [ ] Run **Launch tag file explorer** again while a view is open: today it opens a second tab. **current behavior**. After A4-07 it focuses the existing one.
+- [ ] Run **Launch tag file explorer** (or click the ribbon icon) while a view is open: it opens another tab each time, and the first one is not changed. This is intended (D-52).
 - [ ] Turn **Enable debug logging** on: the console shows diagnostic lines. Turn it off again.
 - [ ] Open the view right after launching Obsidian, before the tree is built: it shows "Building tag tree..." and then the tree, never an exception **(after A4-03)**. With a large vault this is easiest to see by opening the view from the ribbon as soon as the workspace appears.
 - [ ] Start Obsidian with the view already open in the layout (restore): the message first, then the tree, with the same open folder and back and forward history **(after A4-03)**.
@@ -70,7 +70,14 @@ Add one empty tag folder from the plugin (create it, leave it empty) so a `.TagN
 - [ ] Move a note into `Excluded` in Obsidian's file explorer. **Current behavior (D-37):** it stays in the tree. After the D-37 fix it disappears.
 - [ ] Remove the last tag from a note: it moves to untagged, the old tag folder stays as an empty folder (**current behavior**).
 - [ ] Tag a note `my tag` (with a space) in the property editor. **Current behavior (D-41):** the note is filed as untagged or missing, and an empty `my_tag` folder may appear. Record what you see.
-- [ ] Change **Folders to skip in tree**: record whether the tree updates at once or only after a reload. Expected today: after a reload **(after A4-08: at once)**.
+- [ ] Type `Excluded` into **Folders to skip in tree** with the explorer open, and stop typing: about a second later the notes of that folder leave the tree, without reloading anything **(after A4-08)**. Delete the text: they come back.
+- [ ] Type the path slowly, one letter at a time: the tree does not flicker per letter, and changes once, after you stop **(after A4-08)**.
+- [ ] Type `Excluded` and then `Nope` on a second line: one notice says `Nope` is not a folder in the vault, and `Excluded` is still skipped **(after A4-08)**. Type only existing folders: no notice.
+- [ ] Type the folders as you would in a file manager: `/Excluded/`, `Excluded\` and `  Excluded  ` each skip the folder. A line with only `/` skips nothing **(after A4-08)**.
+- [ ] Save the same list again with different spacing, blank lines or line breaks: the tree does not rebuild (it stays as it is, no flicker) **(after A4-08)**.
+- [ ] Start a long action (move a folder with many notes) and change the setting during it: the tree updates after the action ends, without a notice **(after A4-08)**.
+- [ ] After the change, the tag folders that only had notes in the skipped folder are still listed, empty (their saved folder data is kept). Record what you see **(after A4-08)**.
+- [ ] With the explorer open on a tag folder, skip a folder so that tag folder loses its notes: the main view is empty or shows the folder as empty, and no error appears in the console **(after A4-08)**.
 - [ ] In **Folders to skip in tree**, put `Excluded` and `Ex` on two lines: record that `Ex` also excludes `Excluded` (prefix match, **current behavior**).
 - [ ] Reading never edits notes **(after A4-02)**: note the modified time of five notes, restart Obsidian with the view open, scroll the tree and open each note's details. No note's modified time or content changed (with a synced vault or git, no file shows as changed).
 - [ ] Unusual properties read the same as before **(after A4-02)**: a note with `tags:` written as a block list, as `[a, b]`, as one string, with a leading `#`, with quotes, and one with Windows line endings. Each shows under the right tag folders, and the right panel shows its other properties unchanged.
