@@ -28,7 +28,7 @@ The tag tree is built when it is safe to do so, and views never receive `null` s
 - **Views.** `TagExplorerView.doRender` mounts only when the tree, controller and model exist. Before that it shows "Building tag tree..." (or "The tag tree could not be built. Reload the plugin to try again." after a failure) using Obsidian's `pane-empty` class, so no CSS was added. When the build ends the plugin calls `renderIfNotMounted()` on every open view. That call runs inside the render queue, so two calls mount one component, and a closed view mounts nothing. A saved layout keeps its navigation state through the placeholder.
 - **Not changed, on purpose:**
   - Step 4 (build from `getMarkdownFiles()` and skip leaves for other file types). A7-01 pins that every file enters the file map today, and nothing shows that the UI needs fewer. Revisit in B6.
-  - A note whose persisted cache entry is older than the file on disk (edited while Obsidian was closed) is read from that older entry. Obsidian parses such notes again and fires `changed`, which A4-04 handles. Until A4-04 lands, the tree can show the old tags of such a note until it is edited.
+  - A note whose persisted cache entry is older than the file on disk (edited while Obsidian was closed) is read from that older entry. Obsidian parses such notes again and fires `changed`. A4-04 handles it: the listener is subscribed before the build, so the event is not missed, and the note is synced after the build.
   - `TagExplorer.svelte` still throws "model is not initialized". The view no longer mounts it without a model, so the throw is unreachable.
 
 ## Acceptance

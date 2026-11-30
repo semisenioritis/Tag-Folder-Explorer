@@ -8,6 +8,8 @@ This feature delivers the plan in `codebase_plan/`. Phase A fixes review warning
 
 Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-31 to D-34, D-37, D-40, D-41 and D-49) have a stated default behavior below. D-30, D-38 and D-39 are decided and are reflected in the requirements below. D-30 (owner): the command "Pull all tags from body into metadata" stays and is reimplemented so that it never writes the note body.
 
+D-50 is decided (owner, A4-02 review, applied in A4-04): the metadata cache is read only for the first build after launch, and every sync handler, including the one triggered by the metadata cache `changed` event, reads the note itself. D-49 stays open with its default behavior.
+
 D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tasks A4-12 to A4-17) and are reflected in the requirements below.
 
 ## Glossary
@@ -21,6 +23,9 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 - **Journal**: A hook interface that receives operations grouped by `batchId`, for future undo and redo. It is a no-op in this feature.
 - **ChangeBus**: The publisher of scoped change events (`tree`, `node:<path>`, `file:<path>`).
 - **TreeSynchronizer**: The component that applies external vault and metadata changes to the Tree.
+- **EventListener**: The component in `eventlistener.ts` (renamed `eventListener.ts` in B1-04) that subscribes to the vault and metadata cache events and passes them to the Orchestrator sync handlers.
+- **Batch_Debouncer**: The utility `createBatchDebouncer({ delayMs, maxWaitMs, run })` in `utils/debounce.ts`, with `schedule`, `cancel`, `flush` and `dispose`. It uses one quiet-period timer for all notes, so a burst of changed notes becomes one batch.
+- **Tree_Batch**: The Orchestrator method `batchTreeUpdates(work)`. Inside a batch, `treeChanged()` only records that the Tree changed, and the outermost batch invalidates the cache and notifies the views once.
 - **TreeQueries**: The read-only, lock-free query service that returns view models per UI section.
 - **UiApi**: The slim facade through which the UI invokes mutations.
 - **TreeState**: The reactive Svelte state object that holds the tree, the current path and navigation state.
@@ -171,8 +176,8 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 3. WHEN the Plugin builds the first Tree after launch (`TreeRoot.create`, which calls `recomputeTree(settings, "cached")`), THE Plugin SHALL use the metadata cache for notes that have a cache entry and a direct read for notes without one.
 4. THE Plugin SHALL write tags and properties through `processFrontMatter` only.
 5. WHEN the workspace layout is ready at startup, THE Plugin SHALL build the Tree once through `TreeRoot.create`, without waiting for the metadata cache `resolved` event, and SHALL report the build status as building, ready or failed through `getTreeStatus()`. WHILE the status is building, THE views SHALL display "Building tag tree...", and IF the build fails, THEN THE views SHALL display "The tag tree could not be built. Reload the plugin to try again." and the failure notice of A3-03 SHALL stay. WHEN the build ends, THE Plugin SHALL render every open view that is not yet mounted, inside the render queue (D-49, A4-03).
-6. WHEN the metadata cache emits `changed` for a note, THE TreeSynchronizer SHALL sync that note after the re-parse.
-7. WHEN multiple modify events arrive for the same note within one burst, THE TreeSynchronizer SHALL run one sync for that note.
+6. WHEN the metadata cache emits `changed` for a note, THE TreeSynchronizer SHALL sync that note after the re-parse by reading the note fresh through `vault.read` and `parseYaml`, and SHALL NOT use the `cache` argument of the event (D-50).
+7. WHEN `vault.modify` or the metadata cache `changed` event arrives for one or more notes, THE EventListener SHALL pass the notes to the Batch_Debouncer under the path of each note, with `SYNC_DEBOUNCE_MS` set to 400 and `SYNC_MAX_WAIT_MS` set to 2000, so that a burst of events runs as one batch, the two events of one save count once per note, each note is synced once per batch and the views refresh once per batch (A4-04).
 8. IF the clipboard payload fails `isClipboardPayload`, THEN THE Plugin SHALL show a `Notice` and SHALL leave the Tree unchanged.
 9. THE Plugin SHALL register drag, timer and body-class listeners on the window that hosts the view, including popout windows, and SHALL remove them on unload.
 10. WHEN the user runs the command "Launch tag file explorer" and a Tag explorer leaf exists, THE Plugin SHALL focus the existing leaf.
@@ -217,7 +222,17 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 49. THE Plugin SHALL pass the read mode (`cached` or `fresh`) as a parameter down to `processFile`, and SHALL NOT store the read mode in a field, so that the mode of the first build cannot leak into a later call (A4-02).
 50. THE Plugin SHALL NOT register a listener for the metadata cache `resolved` event, SHALL NOT rebuild or refresh the Tree on `resolved`, and SHALL NOT call `TreeRoot.create` more than once per load, because `resolved` fires again after every edit (D-49, A4-03).
 51. THE noteEditor read helpers `readAllFileYaml`, `readSpecificYamlSection`, `extractAllTagsFromYaml` and `hasFrontMatter` SHALL NOT call `processFrontMatter` with a read-only callback, and the cached and fresh readers `readFrontmatterCached`, `readFrontmatterFresh` and `readFrontmatter(app, file, mode)` SHALL live in `utils/frontmatter.ts` (A4-02).
-52. WHEN the persisted metadata cache entry of a note is older than the note file at the first Tree build, THE TreeSynchronizer SHALL correct the note through the `changed` handler of A4-04, and until then THE Tree MAY show the old tags of that note (D-49).
+52. WHEN the persisted metadata cache entry of a note is older than the note file at the first Tree build, THE EventListener SHALL already be subscribed before the build and SHALL hold the `changed` event until the build ends, and THE TreeSynchronizer SHALL then sync the note, so that the Tree shows the new tags shortly after startup without the user touching the note (D-49, A4-04).
+53. THE Batch_Debouncer SHALL use `window.setTimeout`, SHALL limit the delay of a batch to `maxWaitMs` while events keep arriving, SHALL NOT run two batches at the same time, and IF a batch fails, THEN THE Batch_Debouncer SHALL log the error and run the next batch (A4-04).
+54. WHEN a note is created, renamed or deleted, THE EventListener SHALL handle the event at once, without the debounce delay.
+55. WHEN a note is deleted, THE EventListener SHALL cancel the waiting change of that note.
+56. WHEN a note is renamed, THE EventListener SHALL hand the waiting change of that note to the new path.
+57. IF a note no longer exists when a batch runs, THEN THE batch SHALL skip that note, so that a deleted note is not added back to the Tree as untagged.
+58. WHEN the Orchestrator runs a batch of sync handlers through `batchTreeUpdates`, THE Orchestrator SHALL invalidate the cache and notify the views once for the outermost batch, and only if a handler recorded a change.
+59. WHILE the Tree is being built, THE EventListener SHALL hold the create, rename, delete and change events it receives until `attach(orchestrator)` is called, and THE Plugin SHALL then apply them in order.
+60. IF the Tree build fails, THEN THE Plugin SHALL dispose the EventListener, and WHEN the Plugin unloads, THE Plugin SHALL dispose the EventListener, so that no timer stays pending after either case.
+61. WHEN the metadata cache `changed` or `vault.modify` event is the echo of a write made by the Plugin, THE TreeSynchronizer SHALL handle it like any other change, SHALL re-read the note, SHALL find nothing to change in the Tree and SHALL refresh the views once, because an external edit of a non-tag property must still refresh an open details panel.
+62. WHILE a plugin operation holds the lock flag, THE Plugin SHALL drop an event that arrives, as it does today, until task B1 adds the replay queue and the own-write detection, and WHEN B1-04 completes, criteria 2 and 3 of Requirement 11 replace this behavior (D-23).
 
 ### Requirement 7: Folder metadata storage through the vault adapter (A5)
 

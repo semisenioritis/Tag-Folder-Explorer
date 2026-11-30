@@ -38,7 +38,7 @@ Add one empty tag folder from the plugin (create it, leave it empty) so a `.TagN
 - [ ] Open the view right after launching Obsidian, before the tree is built: it shows "Building tag tree..." and then the tree, never an exception **(after A4-03)**. With a large vault this is easiest to see by opening the view from the ribbon as soon as the workspace appears.
 - [ ] Start Obsidian with the view already open in the layout (restore): the message first, then the tree, with the same open folder and back and forward history **(after A4-03)**.
 - [ ] After startup the tree is complete: compare the number of root tag folders and a few note counts with what you expect from the vault **(after A4-03)**.
-- [ ] A note you edited outside Obsidian while it was closed: record whether the tree shows its old or its new tags after startup. Expected until A4-04: old tags until you edit the note **(after A4-03, fixed by A4-04)**.
+- [ ] A note you edited outside Obsidian while it was closed (add a tag in another editor, then start Obsidian): the tree shows the new tag shortly after startup, without touching the note **(after A4-04)**.
 - [ ] Disable and enable the plugin with a view open: the view comes back, with the open folder, back and forward history restored.
 - [ ] Close and reopen Obsidian with the view open (layout restore): the same.
 - [ ] Open the explorer in two tabs. Pin a note in one: the other updates without a reload.
@@ -50,7 +50,12 @@ Add one empty tag folder from the plugin (create it, leave it empty) so a `.TagN
 - [ ] A note with `tags: [work/plan]` appears under `work` then `plan`. A note with several tags appears under each.
 - [ ] `tags: [a, a/b]` and `tags: "#a/b"` (string, leading #) both work.
 - [ ] `Plain 1`, `Empty tags` and `Inline only` appear as untagged. `image.png` and `Secret.md` appear nowhere.
-- [ ] Edit a note's tags in the Obsidian editor: the tree updates after you stop typing, without another action. Record how long it takes **(after A4-04: once per burst, after the cache re-parse)**.
+- [ ] Edit a note's tags in the Obsidian editor: the tree updates about half a second after you stop typing, without another action, and not on every keystroke **(after A4-04)**.
+- [ ] Add a tag, then add a second one within a second: the tree shows both, after one update **(after A4-04)**.
+- [ ] Change the tags of about 20 notes at once (find and replace across the vault, or a git pull): the tree and an open view update once, without a long freeze **(after A4-04)**.
+- [ ] Edit a note's tags and delete the note within a second: it does not reappear in the tree as untagged **(after A4-04)**.
+- [ ] Pin a note and watch the view: it settles after the pin. One quiet refresh a moment later is expected. Record what you see **(after A4-04)**.
+- [ ] Disable the plugin right after editing a note: no error in the console **(after A4-04)**.
 - [ ] Change a note's tags from the Properties panel: same.
 - [ ] Rename a note in Obsidian's file explorer: the tree updates, the tags are unchanged.
 - [ ] Create a note in Obsidian with `tags: [new/branch]`: it appears and the folders are created.

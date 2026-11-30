@@ -232,7 +232,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Tests: `src/__tests__/freshRead.test.ts`; the fake vault gained `staleCache()` and `uncached` and records `vault.read` and `processFrontMatter` calls; `yaml` is a dev dependency used by the mock `parseYaml`
     - Manual checks added to `docs/manual-test-checklist.md` (tagged "after A4-02"): reading never edits notes, unusual property forms read the same, a pin shows at once, and startup is the only build that trusts the cache
     - One-time manual step: Obsidian's own parser differs from the `yaml` package used in the test mock, so compare the fresh reader against `processFrontMatter` on a sample set of notes in a test vault
-    - Not done here: using the `cache` argument of the `changed` event and the debounce (A4-04); making the read and write of lock changes one atomic call (A4-17) and of the other attribute changes (B3)
+    - Not done here: the debounce, which was done in A4-04 (task 7.4); the `cache` argument of the `changed` event is deliberately never used (D-50); making the read and write of lock changes one atomic call (A4-17) and of the other attribute changes (B3)
     - Left unchecked until the manual parser comparison is recorded
     - _Requirements: 6.2, 6.3, 6.4, 6.16, 6.48, 6.49, 6.51_
 
@@ -242,16 +242,24 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Code state: `TagFolderPlugin.getTreeStatus()` returns `building`, then `ready`, or `failed` when the build threw; the failure notice of A3-03 stays
     - Code state: `TagExplorerView.doRender` mounts only when the tree, controller and model exist; otherwise it shows "Building tag tree..." or "The tag tree could not be built. Reload the plugin to try again." (`MESSAGES.treeBuilding`, `MESSAGES.treeUnavailable`) with the Obsidian class `pane-empty`, so no CSS was added; a saved layout keeps its navigation state through the placeholder
     - Code state: when the build ends the plugin calls `renderIfNotMounted()` on every open view, inside the render queue, so two calls mount one component and a closed view mounts nothing
-    - Not changed on purpose: plan step 4 (build from `getMarkdownFiles()` and skip leaves for other file types; A7-01 pins that every file enters the file map; revisit in B6); a note whose persisted cache entry is older than the file keeps its old tags until A4-04 handles `changed`; the "model is not initialized" throw in `TagExplorer.svelte` stays and is unreachable
+    - Not changed on purpose: plan step 4 (build from `getMarkdownFiles()` and skip leaves for other file types; A7-01 pins that every file enters the file map; revisit in B6); a note whose persisted cache entry is older than the file is not missed: the event listener is subscribed before the build, so the `changed` event is held, and A4-04 syncs the note after the build; the "model is not initialized" throw in `TagExplorer.svelte` stays and is unreachable
     - Tests: `src/__tests__/viewMounting.test.ts` (placeholder, failed state, `renderIfNotMounted`, closed view) and `src/__tests__/pluginCommands.test.ts` (one build at layout ready, no `resolved` listener, status values)
     - Manual checks added to `docs/manual-test-checklist.md` (tagged "after A4-03"): open the explorer right after launch, restore a saved layout, tree complete after startup in a large vault
     - Left unchecked until the manual checks are recorded in the Run record (owner runs them)
     - _Requirements: 6.5, 6.50, 6.52, 17.14_
 
   - [ ] 7.4 Debounce modify events and handle `metadataCache` `changed` (A4-04)
-    - One sync per note per burst; sync after the re-parse
-    - Must also correct notes whose persisted cache entry is older than the file (edited while Obsidian was closed): the `changed` event after the re-parse fixes the tree, which A4-03 leaves showing the old tags (D-49, Req 6.52)
-    - _Requirements: 6.6, 6.7_
+    - Decision D-50 (owner, A4-02 review): the metadata cache is read only for the first build after launch; sync reads the note fresh through `vault.read` and `parseYaml`; the `cache` argument of `changed` is never used, because a debounced event can carry a cache older than a plugin write made in between
+    - Code state: `src/utils/debounce.ts` has `createBatchDebouncer({ delayMs, maxWaitMs, run })` with `schedule`, `cancel`, `flush` and `dispose`; one quiet-period timer for all notes, so a burst of notes becomes one batch; `maxWaitMs` stops a steady stream from delaying a batch forever; batches never overlap; an error in a batch is logged and the next batch runs; timers are `window.setTimeout`; unit-tested with fake timers
+    - Code state: `eventlistener.ts` has `SYNC_DEBOUNCE_MS = 400` and `SYNC_MAX_WAIT_MS = 2000`; create, rename and delete are handled at once; `vault.modify` and `metadataCache.changed` feed the debouncer under the path of the note, so the two events of one save count once; a delete cancels a waiting change of that note; a rename hands it to the new path; the batch skips a note that no longer exists, so a deleted note is not added back as untagged
+    - Code state: `orchestrator.ts` has `batchTreeUpdates(work)`; the four sync handlers call `treeChanged()`, which inside a batch only records the change; the outermost batch invalidates the cache and notifies the views once, and only if something changed
+    - Code state: `main.ts` creates the listener and subscribes it before the tree build; the listener holds create, rename, delete and change events until `attach(orchestrator)`; it is disposed when the build fails and in `onunload`, which clears every pending timer; this closes the gap A4-03 left for notes edited while Obsidian was closed (D-49, Req 6.52)
+    - Deviations from the plan, on purpose: step 3 (use `cache.frontmatter`) not done (D-50); `modify` kept next to `changed` because the shared key makes the double event harmless; own-write detection stays in B1, so the echo of a plugin write re-reads the note, finds nothing to change and refreshes the views once (pinned in `syncDiff.test.ts`), because an external edit of a non-tag property must still refresh an open details panel; one timer for all notes, not one per path
+    - Known and unchanged: an event that arrives while a plugin operation holds the flag is dropped; the replay queue is B1 (task 11.4)
+    - Tests: `src/__tests__/debounce.test.ts` (debouncer, fake timers); `src/__tests__/eventListener.test.ts` (listener: create, rename, delete, shared key, hold until attach, dispose); `src/__tests__/syncBatch.test.ts` (`batchTreeUpdates`); the echo case in `src/__tests__/syncDiff.test.ts`
+    - Manual checks updated in `docs/manual-test-checklist.md` (tagged "after A4-04"): the old "edited while closed" item with its new expectation, plus five new checks: a second tag added within a second, about 20 notes changed at once, an edit then a delete within a second, a pin settles with one quiet refresh, and disabling the plugin right after an edit
+    - Left unchecked until the manual checks are recorded in the Run record (owner runs them)
+    - _Requirements: 6.6, 6.7, 6.52 to 6.62_
 
   - [ ] 7.5 Validate clipboard payloads on paste (A4-05)
     - Show a `Notice` and leave the tree unchanged on an invalid payload
@@ -447,6 +455,8 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 11.4 Implement `TreeSynchronizer` (B1-04)
     - Idempotent diff; hold events while busy and replay after drain; rename `eventlistener.ts` to `eventListener.ts`
+    - Keep what A4-04 built: `createBatchDebouncer` (`utils/debounce.ts`), the 400 ms and 2000 ms constants, the shared key per note path, the hold-until-attach behavior, disposal, and `batchTreeUpdates` with `treeChanged()`; the synchronizer uses them and does not rebuild them
+    - Own-write detection and the replay queue for events that arrive while the lock is busy are added here (they were left to B1 in A4-04); sync keeps reading the note fresh and never uses the `cache` argument of `changed` (D-50)
     - _Requirements: 11.1, 11.2, 11.3, 11.5, 11.6, 20.2_
 
   - [ ] 11.5 Add the cycle check and CI guard (B1-05)
