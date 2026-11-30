@@ -1,0 +1,251 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`tree build: sorted tree output > matches the golden output, ascending 1`] = `
+{
+  "allFiles": [
+    {
+      "name": "loose",
+      "path": "loose.md",
+      "tagpath": "",
+    },
+    {
+      "name": "plan",
+      "path": "Projects/plan.md",
+    },
+    {
+      "name": "todo",
+      "path": "Projects/todo.md",
+    },
+  ],
+  "allTagNodeFolders": [
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "plan",
+          "path": "Projects/plan.md",
+        },
+      ],
+      "name": "Home",
+      "parentPath": "",
+      "path": "Home",
+      "totalFileCount": 1,
+    },
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "plan",
+          "path": "Projects/plan.md",
+        },
+      ],
+      "name": "plan",
+      "parentPath": "work",
+      "path": "work/plan",
+      "totalFileCount": 1,
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "files": [
+            {
+              "name": "plan",
+              "path": "Projects/plan.md",
+            },
+          ],
+          "name": "plan",
+          "parentPath": "work",
+          "path": "work/plan",
+          "totalFileCount": 1,
+        },
+      ],
+      "files": [
+        {
+          "name": "todo",
+          "path": "Projects/todo.md",
+        },
+      ],
+      "name": "work",
+      "parentPath": "",
+      "path": "work",
+      "totalFileCount": 2,
+    },
+  ],
+  "emptyTagNodes": [],
+  "rootTags": [
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "plan",
+          "path": "Projects/plan.md",
+        },
+      ],
+      "name": "Home",
+      "parentPath": "",
+      "path": "Home",
+      "totalFileCount": 1,
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "files": [
+            {
+              "name": "plan",
+              "path": "Projects/plan.md",
+            },
+          ],
+          "name": "plan",
+          "parentPath": "work",
+          "path": "work/plan",
+          "totalFileCount": 1,
+        },
+      ],
+      "files": [
+        {
+          "name": "todo",
+          "path": "Projects/todo.md",
+        },
+      ],
+      "name": "work",
+      "parentPath": "",
+      "path": "work",
+      "totalFileCount": 2,
+    },
+  ],
+  "untaggedFiles": [
+    {
+      "name": "loose",
+      "path": "loose.md",
+      "tagpath": "",
+    },
+  ],
+}
+`;
+
+exports[`tree build: sorted tree output > matches the golden output, descending 1`] = `
+{
+  "allFiles": [
+    {
+      "name": "todo",
+      "path": "Projects/todo.md",
+    },
+    {
+      "name": "plan",
+      "path": "Projects/plan.md",
+    },
+    {
+      "name": "loose",
+      "path": "loose.md",
+      "tagpath": "",
+    },
+  ],
+  "allTagNodeFolders": [
+    {
+      "children": [
+        {
+          "children": [],
+          "files": [
+            {
+              "name": "plan",
+              "path": "Projects/plan.md",
+            },
+          ],
+          "name": "plan",
+          "parentPath": "work",
+          "path": "work/plan",
+          "totalFileCount": 1,
+        },
+      ],
+      "files": [
+        {
+          "name": "todo",
+          "path": "Projects/todo.md",
+        },
+      ],
+      "name": "work",
+      "parentPath": "",
+      "path": "work",
+      "totalFileCount": 2,
+    },
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "plan",
+          "path": "Projects/plan.md",
+        },
+      ],
+      "name": "plan",
+      "parentPath": "work",
+      "path": "work/plan",
+      "totalFileCount": 1,
+    },
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "plan",
+          "path": "Projects/plan.md",
+        },
+      ],
+      "name": "Home",
+      "parentPath": "",
+      "path": "Home",
+      "totalFileCount": 1,
+    },
+  ],
+  "emptyTagNodes": [],
+  "rootTags": [
+    {
+      "children": [
+        {
+          "children": [],
+          "files": [
+            {
+              "name": "plan",
+              "path": "Projects/plan.md",
+            },
+          ],
+          "name": "plan",
+          "parentPath": "work",
+          "path": "work/plan",
+          "totalFileCount": 1,
+        },
+      ],
+      "files": [
+        {
+          "name": "todo",
+          "path": "Projects/todo.md",
+        },
+      ],
+      "name": "work",
+      "parentPath": "",
+      "path": "work",
+      "totalFileCount": 2,
+    },
+    {
+      "children": [],
+      "files": [
+        {
+          "name": "plan",
+          "path": "Projects/plan.md",
+        },
+      ],
+      "name": "Home",
+      "parentPath": "",
+      "path": "Home",
+      "totalFileCount": 1,
+    },
+  ],
+  "untaggedFiles": [
+    {
+      "name": "loose",
+      "path": "loose.md",
+      "tagpath": "",
+    },
+  ],
+}
+`;
