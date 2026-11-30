@@ -709,6 +709,14 @@ export class Orchestrator {
                     return { success: false, error: "Cannot rename root node" };
                 }
 
+                // Same name as now (A4-11): nothing to do. Without this the folder's own name counts
+                // as taken below and the folder would be renamed to "name_1". A case-only change is
+                // a different name, because tag paths are case-sensitive.
+                if (newTagName === oldTagName) {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return { success: true, newPath: folderTagPath };
+                }
+
 
                 // Check if tagfolder with same name exists and find unique name
                 let finalFolderName = newTagName;

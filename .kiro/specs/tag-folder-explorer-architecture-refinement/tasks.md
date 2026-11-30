@@ -348,11 +348,16 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Behavior change: a failed operation no longer leaves the plugin locked
     - _Requirements: 6.18, 6.19_
 
-  - [ ] 7.16 Rename a folder to its own name (A4-11)
+  - [x] 7.16 Rename a folder to its own name (A4-11)
     - The owner confirms the behavior change when the task starts; defaults: a case-only change stays a new name, an unchanged name closes the dialog without a notice
     - Tests first; then return success with the unchanged path before any note is touched, with no metadata rename and no broadcast
     - Keep the number appended for sibling collisions (`name_1`); prove `moveFolderToFolder` is unaffected
     - Add a Manual_Checklist item
+    - Executed: owner decisions: a case-only change stays a new name (`Work` to `work` renames); the dialog closes quietly when the name is unchanged, with no notice
+    - Executed: `renameFolder` in `orchestrator.ts` returns `{ success: true, newPath: <current path> }` right after the parent check when the new name equals the current one; no note, metadata file, tree node or broadcast is touched, and the flag is released
+    - Executed: `moveFolderToFolder` is unaffected: it calls `renameFolder` only with a numbered name that differs from the current one; both cases are tested
+    - Tests: 6 added to `src/__tests__/renameOperations.test.ts` (the main one fails on the old code); the Manual_Checklist item is updated
+    - Behavior change: confirming the rename dialog with an unchanged name no longer renames the folder to `name_1`
     - _Requirements: 6.20, 6.21, 6.22, 6.23_
 
   - Ordering and rules for 7.17 to 7.22 (A4-12 to A4-17, D-42 to D-48): all depend on 6.3 (A7-03). Do 7.20 before or together with 7.17 and 7.22, so those tests can assert `modified`. Do 7.17, 7.18 and 7.22 in one sitting, because they change the same methods. D-17 still applies: change what the lock code does, and do not delete or rename the unused variables. The D-47 quirks stay as current behavior and have no task. The lock UI is not built.

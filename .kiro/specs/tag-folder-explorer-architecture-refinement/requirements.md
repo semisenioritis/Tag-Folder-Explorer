@@ -195,7 +195,7 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 20. WHEN a folder is renamed to its own current name, THE Plugin SHALL return success with the path unchanged, SHALL edit no note, SHALL rename no metadata file and SHALL NOT broadcast a change (A4-11).
 21. WHEN a folder is renamed to a name that a sibling folder has, THE Plugin SHALL append a number (`name_1`).
 22. WHEN `moveFolderToFolder` calls `renameFolder` with a generated name, THE Plugin SHALL keep the current behavior.
-23. WHEN task A4-11 starts, THE owner SHALL confirm the behavior change of criterion 20, and the defaults SHALL be that a case-only name change stays a new name and that an unchanged name closes the dialog without a notice.
+23. THE owner has decided for the behavior change of criterion 20 (recorded in A4-11): a case-only name change stays a new name, and an unchanged name closes the dialog without a notice.
 24. THE owner decision on D-41 SHALL be requested before the A4 tasks that change the read and sync paths start, and IF the owner decides on a fix, THEN the fix SHALL use one shared helper for the segment lookup and SHALL update the pinned tests deliberately.
 25. WHEN a folder legend color is set and the folder already has a color, THE Orchestrator SHALL replace the stored color with the new color (A4-12, D-42).
 26. IF the folder `SelfLegend` is locked, THEN THE Orchestrator SHALL refuse a set, a clear and a cycle of the folder legend with the message "SelfLegend is locked" and SHALL write nothing.
