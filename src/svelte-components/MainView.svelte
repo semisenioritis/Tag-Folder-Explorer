@@ -8,6 +8,8 @@
 	import type { ControllerInterface } from "../controllerInterface";
 	import type { ModelInterface } from "../modelInterface";
 	import { openTagExplorerInNewTab } from "../windows";
+	import { startPointerDrag } from "../utils/pointerDrag";
+	import { setWindowTimeout, type WindowTimeout } from "../utils/windowTimer";
 
 	// Props
 	interface Props {
@@ -58,7 +60,7 @@
 	});
 
 	// Track click timeouts to prevent single-click on double-click
-	let clickTimeout: number | null = null;
+	let clickTimer: WindowTimeout | null = null;
 	const CLICK_DELAY = 250; // milliseconds
 
 	function handleContextMenu(
@@ -287,9 +289,9 @@
 
 	function handleFolderDblClick(folder: frontendFolder) {
 		// Cancel any pending single-click
-		if (clickTimeout !== null) {
-			clearTimeout(clickTimeout);
-			clickTimeout = null;
+		if (clickTimer !== null) {
+			clickTimer.cancel();
+			clickTimer = null;
 		}
 
 		let foldername = folder.name;
@@ -306,9 +308,9 @@
 
 	function handleFileDblClick(file: frontendFile) {
 		// Cancel any pending single-click
-		if (clickTimeout !== null) {
-			clearTimeout(clickTimeout);
-			clickTimeout = null;
+		if (clickTimer !== null) {
+			clickTimer.cancel();
+			clickTimer = null;
 		}
 
 		let filepath = file.path;
@@ -324,45 +326,49 @@
 
 	function handleFolderClick(folder: frontendFolder, ctrlClicked: boolean) {
 		// Delay single-click action to check for double-click
-		if (clickTimeout !== null) {
-			clearTimeout(clickTimeout);
-		}
+		clickTimer?.cancel();
+		// Started on the window the user is in, so a popout's timer stops with its window
+		clickTimer = setWindowTimeout(
+			activeWindow,
+			() => {
+				let foldername = folder.name;
+				let folderpath = folder.path;
 
-		clickTimeout = window.setTimeout(() => {
-			let foldername = folder.name;
-			let folderpath = folder.path;
+				// Update focus state when folder is opened
+				if (onFocusChange) {
+					onFocusChange("folder", folderpath, currentPath);
+				}
 
-			// Update focus state when folder is opened
-			if (onFocusChange) {
-				onFocusChange("folder", folderpath, currentPath);
-			}
+				if (ctrlClicked) {
+					openTagExplorerInNewTab(folder.path);
+				} else {
+				}
 
-			if (ctrlClicked) {
-				openTagExplorerInNewTab(folder.path);
-			} else {
-			}
-
-			clickTimeout = null;
-		}, CLICK_DELAY);
+				clickTimer = null;
+			},
+			CLICK_DELAY,
+		);
 	}
 
 	function handleFileClick(file: frontendFile, ctrlClicked: boolean) {
 		// Delay single-click action to check for double-click
-		if (clickTimeout !== null) {
-			clearTimeout(clickTimeout);
-		}
+		clickTimer?.cancel();
+		// Started on the window the user is in, so a popout's timer stops with its window
+		clickTimer = setWindowTimeout(
+			activeWindow,
+			() => {
+				let filepath = file.path;
+				let oldpath = currentPath;
 
-		clickTimeout = window.setTimeout(() => {
-			let filepath = file.path;
-			let oldpath = currentPath;
+				// Update focus state when file is opened
+				if (onFocusChange) {
+					onFocusChange("file", filepath, oldpath);
+				}
 
-			// Update focus state when file is opened
-			if (onFocusChange) {
-				onFocusChange("file", filepath, oldpath);
-			}
-
-			clickTimeout = null;
-		}, CLICK_DELAY);
+				clickTimer = null;
+			},
+			CLICK_DELAY,
+		);
 	}
 
 	function handleKeyDown(event: KeyboardEvent, handler: Function, item: any) {
@@ -778,19 +784,32 @@
 	let resizeStartX = 0;
 	let resizeStartWidth = 0;
 
-	function handleDetailsResizeStart(event: MouseEvent, columnId: string) {
+	/** Ends the column drag that is running, if any. */
+	let stopColumnDrag: (() => void) | null = null;
+
+	// The drag listens on the handle, with the pointer captured, not on `window` (see startResize in
+	// TagExplorer.svelte). That also works in a popout window.
+	function handleDetailsResizeStart(event: PointerEvent, columnId: string) {
 		event.preventDefault();
 		event.stopPropagation();
 
 		const column = detailsColumns.find((item) => item.id === columnId);
 		if (!column) return;
 
+		// not `instanceof HTMLElement`: in a popout window the element is of another window's class
+		const handle = event.currentTarget as HTMLElement;
+		stopColumnDrag?.();
 		resizingColumnId = columnId;
 		resizeStartX = event.clientX;
 		resizeStartWidth = column.width;
 
-		window.addEventListener("mousemove", handleDetailsResizeMove);
-		window.addEventListener("mouseup", handleDetailsResizeEnd);
+		stopColumnDrag = startPointerDrag(handle, event, {
+			onMove: handleDetailsResizeMove,
+			onEnd: () => {
+				resizingColumnId = null;
+				stopColumnDrag = null;
+			},
+		});
 	}
 
 	function handleDetailsResizeMove(event: MouseEvent) {
@@ -808,15 +827,9 @@
 		});
 	}
 
-	function handleDetailsResizeEnd() {
-		resizingColumnId = null;
-		window.removeEventListener("mousemove", handleDetailsResizeMove);
-		window.removeEventListener("mouseup", handleDetailsResizeEnd);
-	}
-
 	onDestroy(() => {
-		window.removeEventListener("mousemove", handleDetailsResizeMove);
-		window.removeEventListener("mouseup", handleDetailsResizeEnd);
+		stopColumnDrag?.();
+		clickTimer?.cancel();
 	});
 
 	function formatDate(dateString: string | number | undefined): string {
@@ -1755,7 +1768,7 @@
 											<button
 												class="details-column-resizer"
 												aria-label={`Resize ${column.label}`}
-												onmousedown={(event) =>
+												onpointerdown={(event) =>
 													handleDetailsResizeStart(event, column.id)}
 											></button>
 										</div>

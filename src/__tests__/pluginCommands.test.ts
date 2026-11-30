@@ -52,7 +52,12 @@ function deferred(): Deferred {
 function makeEnv() {
 	let layoutReady: (() => unknown) | undefined;
 	const leaf = { setViewState: vi.fn((_state: unknown) => Promise.resolve()) };
+	const mainDocument = { body: { classList: { toggle: vi.fn(), remove: vi.fn() } } };
 	const workspace = {
+		// the main window's document, and no popout windows
+		containerEl: { ownerDocument: mainDocument },
+		iterateAllLeaves: vi.fn(),
+		on: vi.fn((_name: string, _cb: unknown) => ({})),
 		onLayoutReady: (cb: () => unknown) => {
 			layoutReady = cb;
 		},
@@ -97,9 +102,6 @@ beforeEach(() => {
 	h.shift.mockReset();
 	h.createTree.mockReset();
 	h.createTree.mockResolvedValue({ getTreeVersion: () => 1, getSortedTree: () => ({}) });
-	vi.stubGlobal("activeDocument", {
-		body: { classList: { add: () => undefined, remove: () => undefined } },
-	});
 });
 afterEach(() => {
 	vi.unstubAllGlobals();

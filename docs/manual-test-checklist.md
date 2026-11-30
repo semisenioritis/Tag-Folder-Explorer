@@ -42,7 +42,14 @@ Add one empty tag folder from the plugin (create it, leave it empty) so a `.TagN
 - [ ] Disable and enable the plugin with a view open: the view comes back, with the open folder, back and forward history restored.
 - [ ] Close and reopen Obsidian with the view open (layout restore): the same.
 - [ ] Open the explorer in two tabs. Pin a note in one: the other updates without a reload.
-- [ ] Pop a tab out into its own window. Resize handles, drag and drop and timers work there, and the hidden-metadata body class applies in the popout **(after A4-06)**.
+- [ ] Pop a tab with the explorer out into its own window (right-click the tab, or drag it out). In the popout, drag the two sidebar handles: they resize, also when the pointer leaves the window while you hold the button **(after A4-06)**.
+- [ ] In the popout, switch the main view to the details table and drag a column edge: the column resizes **(after A4-06)**.
+- [ ] In the popout, click a folder once and double-click another: a single click focuses after a short delay, a double click opens without also running the single click **(after A4-06)**.
+- [ ] Start dragging a sidebar handle, then close the tab (or the popout) before you let go: no error in the console, and a new explorer tab resizes normally **(after A4-06)**.
+- [ ] Open a note in the popout and turn **Show metadata created by Obsidian** off and on in the plugin settings: the plugin's own properties (the ones starting with the tag icon) hide and show in the note in **both** windows **(after A4-06)**.
+- [ ] Pop out a window after the setting is already off: the plugin's properties are hidden in the new window at once **(after A4-06)**.
+- [ ] Disable the plugin with a popout open: the plugin's properties show again in both windows **(after A4-06)**.
+- [ ] Back in the main window, repeat the sidebar and column drags and the single versus double click: they behave as before **(after A4-06)**.
 - [ ] Collapse and expand both sidebars; resize them. Record whether the sizes persist after a reload.
 
 ## Tags and tree
