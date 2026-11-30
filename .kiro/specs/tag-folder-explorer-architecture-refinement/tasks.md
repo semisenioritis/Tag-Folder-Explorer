@@ -338,10 +338,14 @@ Rules for every task (Requirement 19.10 to 19.12):
     - **Property 8: Only frontmatter tags are counted**
     - **Validates: Requirements 6.16**
 
-  - [ ] 7.15 Release the lock flag on every failure (A4-10)
+  - [x] 7.15 Release the lock flag on every failure (A4-10)
     - Tests first: a table test over the `renameFolder` error branches and `removeFileFromFolder` with a missing `TFile`; run it on the current code and confirm it fails
     - Add the two missing flag resets; re-run the lint scan and record the count
     - B1-02 reuses these tests when the `OperationLock` replaces the flag
+    - Executed: two real leaks fixed in `orchestrator.ts`: `renameFolder` (failed removal of the old tag) and `removeFileFromFolder` (missing `TFile`); each now resets the flag before returning
+    - Executed: the scan was re-run over the 53 methods that take the flag (54 catch blocks, all reset); the other hits were not leaks: the name checks in `createFileInTagFolder` and `createFolderInFolder` return before the flag is taken, and `recomputeTreeFromSettings` resets in a `finally`; the scan is a heuristic, so `flagRelease.test.ts` checks the behavior
+    - Tests: `src/__tests__/flagRelease.test.ts` (11 tests: each error branch of `renameFolder`, the missing-`TFile` branch of `removeFileFromFolder`, a retry after a failure; 3 fail on the old code); the old characterization test in `attributeProtocol.test.ts` that pinned the leak now expects the flag released
+    - Behavior change: a failed operation no longer leaves the plugin locked
     - _Requirements: 6.18, 6.19_
 
   - [ ] 7.16 Rename a folder to its own name (A4-11)

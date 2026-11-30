@@ -131,18 +131,18 @@ describe.each(mutators)("$name: lock flag protocol", (mut) => {
 });
 
 // ------------------------------------------------------------------------------------------
-// A flag leak outside the attribute methods that A4-10 will fix.
+// A flag leak outside the attribute methods, fixed in A4-10 (more cases in flagRelease.test.ts).
 
 describe("flag release outside the attribute methods", () => {
-	it("current behavior (fixed in A4-10): removeFileFromFolder leaves the flag set when the TFile is missing", async () => {
+	it("removeFileFromFolder releases the flag when the TFile is missing (A4-10)", async () => {
 		env = await createAttrEnv();
 		env.tree.fileLeafRetriever(FILE)!.setTFile({} as never);
 
 		const result = await env.orchestrator.removeFileFromFolder(TAG, FILE);
 
 		expect(result).toEqual({ success: false, error: `TFile not found at path: ${FILE}` });
-		expect(env.flag()).toBe(true);
-		expect(env.flagWrites).toEqual([true]);
+		expect(env.flag()).toBe(false);
+		expect(env.flagWrites).toEqual([true, false]);
 	});
 });
 
