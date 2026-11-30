@@ -1002,12 +1002,16 @@ export class TreeRoot implements ITreeRoot {
 	/**
 	 * Checks if a folder path should be excluded from tree computation
 	 *
+	 * An entry excludes the folder with that path and everything inside it. For the entry
+	 * `Subject/Maths` that is `Subject/Maths` and every path that starts with `Subject/Maths/`.
+	 * `Subject/Maths2` is another folder and is not excluded (D-53).
+	 *
 	 * @param folderPath - The path of the folder relative to vault root
 	 * @returns boolean - true if folder should be excluded
 	 */
 	isExcludedFolder(folderPath: string): boolean {
 		for (const excluded of this.excludedFolders) {
-			if (folderPath === excluded || folderPath.startsWith(excluded)) {
+			if (folderPath === excluded || folderPath.startsWith(excluded + "/")) {
 				return true;
 			}
 		}

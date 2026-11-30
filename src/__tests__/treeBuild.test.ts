@@ -151,10 +151,11 @@ describe("tree build: excluded folders", () => {
 		expect(tree.getSkipFolderPath()).toEqual(["Excluded"]);
 	});
 
-	it("current behavior: an excluded path matches by prefix, so ExcludedToo is skipped as well", async () => {
+	it("an excluded path matches whole folders only, so ExcludedToo is not skipped by Excluded (D-53)", async () => {
 		const { tree } = await build(notes, { folderPathsToSkip: "Excluded" });
-		expect(tree.getNode("too")).toBeNull();
-		expect(tree.fileLeafRetriever("ExcludedToo/t.md")).toBeNull();
+		expect(tree.getNode("secret")).toBeNull();
+		expect(tree.getNode("too")).not.toBeNull();
+		expect(tree.fileLeafRetriever("ExcludedToo/t.md")).not.toBeNull();
 	});
 
 	it("reads one excluded path per line and ignores blank lines", async () => {
