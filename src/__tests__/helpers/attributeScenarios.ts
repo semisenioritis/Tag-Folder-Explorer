@@ -199,23 +199,31 @@ export const scenarios: Scenario[] = [
 		],
 	},
 	{
-		name: "remove on a folder with no legend writes an empty legend",
+		name: "set replaces the color, the same color is refused, clear removes it, clearing again is refused (A4-12)",
 		kind: "legend",
 		target: "folder",
-		steps: [ok("remove", { legend: "", locked: false })],
-	},
-	{
-		name: "current behavior (fixed in A4-12): add, remove and lock report success but change nothing once the folder has a legend",
-		kind: "legend",
-		target: "folder",
-		// These three write through metadataAddNewProperty, which only adds keys that are not
-		// there yet. Once SelfLegend exists the write is skipped, and the result is still "ok".
 		steps: [
 			ok("add", { legend: "Red", locked: false }, "Red"),
-			ok("add", { legend: "Red", locked: false }, "Blue"),
-			ok("remove", { legend: "Red", locked: false }),
-			ok("lock", { legend: "Red", locked: false }, "Blue"),
+			ok("add", { legend: "Blue", locked: false }, "Blue"),
+			no(
+				"add",
+				"This folder's legend is already Blue",
+				{ legend: "Blue", locked: false },
+				"Blue",
+			),
+			ok("remove", { legend: "", locked: false }),
+			no("remove", "This folder has no legend color to remove", {
+				legend: "",
+				locked: false,
+			}),
+			ok("add", { legend: "Green", locked: false }, "Green"),
 		],
+	},
+	{
+		name: "clear on a folder with no legend is refused and writes nothing (A4-12)",
+		kind: "legend",
+		target: "folder",
+		steps: [no("remove", "This folder has no legend color to remove", null)],
 	},
 	{
 		name: "a locked legend refuses add, remove, cycle, update and a second lock",
@@ -231,22 +239,25 @@ export const scenarios: Scenario[] = [
 		],
 	},
 	{
-		name: "current behavior (fixed in A4-12): unlock never checks the lock, and writes through the add-only call, so it cannot unlock",
+		name: "lock keeps the stored color and unlock gives it back; each is refused in the wrong state (A4-12)",
 		kind: "legend",
 		target: "folder",
 		steps: [
+			no("unlock", "SelfLegend is already unlocked", null, "Green"),
+			ok("add", { legend: "Red", locked: false }, "Red"),
+			no(
+				"unlock",
+				"SelfLegend is already unlocked",
+				{ legend: "Red", locked: false },
+				"Green",
+			),
+			// the color argument is only used when there is no legend yet
+			ok("lock", { legend: "Red", locked: true }, "Blue"),
+			no("lock", "SelfLegend is already locked", { legend: "Red", locked: true }, "Blue"),
+			ok("unlock", { legend: "Red", locked: false }, "Green"),
 			ok("lock", { legend: "Red", locked: true }, "Red"),
-			ok("unlock", { legend: "Red", locked: true }, "Green"),
-			ok("unlock", { legend: "Red", locked: true }, "Blue"),
 		],
 	},
-	{
-		name: "current behavior (fixed in A4-12): unlock on a folder with no legend sets the given color, unlocked",
-		kind: "legend",
-		target: "folder",
-		steps: [ok("unlock", { legend: "Green", locked: false }, "Green")],
-	},
-
 	// ---------- folder pinned ----------
 	{
 		name: "add, repeat, remove and cycle",

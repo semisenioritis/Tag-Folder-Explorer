@@ -53,3 +53,8 @@ The UI for the color sub-menu, the lock and the unlock is not built. It is a lat
 ## Depends on
 
 A7-03. Followed by B3-04, which must reproduce this behavior.
+
+## Result (done)
+- `addLegendToFolder`, `removeLegendFromFolder`, `addLegendLockToFolder` and `removeLegendLockFromFolder` now read `SelfLegend` first and write through one helper (`writeFolderLegend`: replace when the folder has a metadata file, add otherwise), following D-42: set replaces and refuses the same color ("This folder's legend is already <color>"), clear refuses when there is no color ("This folder has no legend color to remove"), lock keeps the stored color, unlock works only while locked ("SelfLegend is already unlocked"). Refused calls write nothing. `cycle` and `update` are unchanged.
+- The folder legend rows of the scenario table were rewritten to these rules (3 of them fail on the old code). The `modified` timestamp table in `attributeProtocol.test.ts` now expects legend add, remove and lock to refresh it (A4-15 rewrites the rest).
+- Callers (step 3): `moveFolderToFolder`, `duplicateFolder` and `recreateFolder` reset a folder's color and lock through these calls, and ignore the result. They only call them when the folder has a color, so a refusal never happens. Effect now: recreate and duplicate clear the color and lock of the new copy (the original keeps them); move clears them on the moved folder, as it already did for the pin. `src/__tests__/folderLegendCallers.test.ts` pins this.

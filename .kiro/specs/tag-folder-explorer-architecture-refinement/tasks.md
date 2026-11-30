@@ -363,12 +363,17 @@ Rules for every task (Requirement 19.10 to 19.12):
   - Ordering and rules for 7.17 to 7.22 (A4-12 to A4-17, D-42 to D-48): all depend on 6.3 (A7-03). Do 7.20 before or together with 7.17 and 7.22, so those tests can assert `modified`. Do 7.17, 7.18 and 7.22 in one sitting, because they change the same methods. D-17 still applies: change what the lock code does, and do not delete or rename the unused variables. The D-47 quirks stay as current behavior and have no task. The lock UI is not built.
   - _Requirements: 6.45, 6.46, 6.47_
 
-  - [ ] 7.17 Folder legend: set, clear, lock and unlock really write (A4-12, D-42)
+  - [x] 7.17 Folder legend: set, clear, lock and unlock really write (A4-12, D-42)
     - Tests first, run on the current code and watch them fail: in `attributeScenarios.ts` replace the "current behavior" folder legend scenarios with the new rules (set replaces, same color refused, clear works, lock then unlock keeps the color, lock refused while locked, unlock refused while unlocked)
     - Read `SelfLegend` first and write with `metadataReplaceExistingProperty` (or `metadataAddNewProperty` only when the key is missing); keep the lock protocol as it is
     - Exact messages: "This folder's legend is already <color>", "This folder has no legend color to remove", "SelfLegend is locked", "SelfLegend is already locked", "SelfLegend is already unlocked"; a refused call writes nothing
-    - Callers: `removeFolderFromFolder`, `moveFolderToFolder`, `duplicateFolder` and `recreateFolder` continue when a legend call is refused; one test per caller; do not change what they decide (D-17)
+    - Callers: `moveFolderToFolder`, `duplicateFolder` and `recreateFolder` continue when a legend call is refused; one test per caller; do not change what they decide (D-17)
     - Add a Manual_Checklist item: set a color on a folder that has one, set the same color, clear, lock, unlock
+    - Executed: `addLegendToFolder`, `removeLegendFromFolder`, `addLegendLockToFolder` and `removeLegendLockFromFolder` read `SelfLegend` first and write through one helper, `writeFolderLegend` (replace when the folder has a metadata file, add otherwise). Set replaces and refuses the same color, clear refuses when there is no color, lock keeps the stored color, unlock works only while locked. Refused calls write nothing. `cycle` and `update` are unchanged
+    - Executed: the folder legend rows of the scenario table were rewritten to these rules (3 fail on the old code); the `modified` table in `attributeProtocol.test.ts` now expects legend add, remove and lock to refresh it (7.20 rewrites the rest)
+    - Executed: only `moveFolderToFolder`, `duplicateFolder` and `recreateFolder` call these methods (`removeFolderFromFolder` does not). They ignore the result and call only when the folder has a color, so a refusal never happens. Effect: recreate and duplicate clear color and lock on the new copy (the original keeps them); move clears them on the moved folder, as it already did for the pin. Tests: `src/__tests__/folderLegendCallers.test.ts`
+    - Executed: lock, unlock and direct color have no UI, so the Manual_Checklist item covers what a person can reach: cycle a folder to a color, then copy it (the copy has no color, the original keeps it) and move it (it arrives without a color)
+    - Behavior change: legend writes on folders that already have a color now work; stored data is not rewritten
     - _Requirements: 6.25, 6.26, 6.27, 6.28, 6.29, 6.30, 6.31, 6.45_
 
   - [ ] 7.18 One legend color per note and tag path (A4-13, D-43)

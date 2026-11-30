@@ -460,11 +460,11 @@ const folderOps: [Kind, Op][] = [
 // Whether `modified` changed, when the folder already has the property (after one "add Red")
 // and when it has none. Observed on today's code.
 const refreshedAfterAdd: Record<string, boolean> = {
-	"legend.add": false,
-	"legend.remove": false,
+	"legend.add": true, // A4-12: replaces the color, so the write goes through
+	"legend.remove": true, // A4-12
 	"legend.cycle": true,
 	"legend.update": true,
-	"legend.lock": false,
+	"legend.lock": true, // A4-12
 	"legend.unlock": false,
 	"pinned.add": false, // refused: already pinned
 	"pinned.remove": true,
@@ -483,7 +483,9 @@ describe("folder `modified` timestamp (current behavior, A4-15)", () => {
 			env = await createAttrEnv();
 			stamp(env);
 			await orchestratorDriver(env, kind, "folder").run(op, "Blue");
-			expect(env.folderJson()!.modified).toBe(OLD);
+			// A4-12: legend add and lock now write through the replace call, which refreshes it
+			const refreshed = ["legend.add", "legend.lock"].includes(`${kind}.${op}`);
+			expect(env.folderJson()!.modified !== OLD).toBe(refreshed);
 		},
 	);
 

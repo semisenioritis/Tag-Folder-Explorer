@@ -5500,6 +5500,24 @@ export class Orchestrator {
     }
 
     /**
+     * Writes a folder's `SelfLegend` value. `metadataAddNewProperty` only adds keys that are
+     * missing, so it cannot change an existing legend (that was the A4-12 bug). When the folder
+     * has a metadata file the value is replaced; otherwise the file is created with it.
+     */
+    private writeFolderLegend(tagPath: string, hasMetadataFile: boolean, legend: string, locked: boolean): void {
+        const updateContent: MetaRecord = {
+            SelfLegend: { legend, locked },
+            modified: new Date().toISOString(),
+        };
+        if (hasMetadataFile) {
+            fileEditor.metadataReplaceExistingProperty(this.app, tagPath, updateContent);
+        } else {
+            fileEditor.metadataAddNewProperty(this.app, tagPath, updateContent);
+        }
+    }
+
+
+    /**
      * Add legend to folder
      * 
      * Steps:
@@ -5533,33 +5551,27 @@ export class Orchestrator {
                 const key = "SelfLegend";
                 const selfLegendValue = metadata ? metadata[key] : undefined;
 
-                // Check if SelfLegend is not present or if SelfLegend.locked is false or not present
-                if (!selfLegendValue || selfLegendValue.locked !== true) {
-                    // Add SelfLegend.legend value as legendColor
-                    // Add SelfLegend.locked value as false
-                    const updateContent: MetaRecord = {};
-                    updateContent[key] = {
-                        legend: legendColor,
-                        locked: false
-                    };
-
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
-
-                    // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                } else {
-                    // SelfLegend is locked
+                // D-42: set replaces an existing color. Refused while locked, and when the folder
+                // already has this color (nothing to change, nothing is written).
+                if (selfLegendValue?.locked === true) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "SelfLegend is locked" };
                 }
+                const currentColor = selfLegendValue?.legend ?? "";
+                if (legendColor !== "" && currentColor === legendColor) {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return { success: false, error: `This folder's legend is already ${legendColor}` };
+                }
+                if (legendColor === "" && currentColor === "") {
+                    // no color to set on a folder without one
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return { success: true };
+                }
+
+                this.writeFolderLegend(tagPath, metadata !== null, legendColor, false);
+
+                if (owner){this.setInconsistencyFlag(false)}
+                return { success: true };
             }else {
                 return { success: false, error: BUSY_ERROR }
             }
@@ -5602,33 +5614,20 @@ export class Orchestrator {
                 const key = "SelfLegend";
                 const selfLegendValue = metadata ? metadata[key] : undefined;
 
-                // Check if SelfLegend is not present or if SelfLegend.locked is false or not present
-                if (!selfLegendValue || selfLegendValue.locked !== true) {
-                    // Add SelfLegend.legend value as ""
-                    // Add SelfLegend.locked value as false
-                    const updateContent: MetaRecord = {};
-                    updateContent[key] = {
-                        legend: "",
-                        locked: false
-                    };
-
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
-
-                    // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                } else {
-                    // SelfLegend is locked
+                // D-42: clear stores an empty color. Refused while locked, and when there is no color.
+                if (selfLegendValue?.locked === true) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "SelfLegend is locked" };
                 }
+                if (!selfLegendValue?.legend) {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return { success: false, error: "This folder has no legend color to remove" };
+                }
+
+                this.writeFolderLegend(tagPath, metadata !== null, "", false);
+
+                if (owner){this.setInconsistencyFlag(false)}
+                return { success: true };
             }else {
                 return { success: false, error: BUSY_ERROR }
             }
@@ -5895,33 +5894,18 @@ export class Orchestrator {
                 const key = "SelfLegend";
                 const selfLegendValue = metadata ? metadata[key] : undefined;
 
-                // Check if SelfLegend is not present or if SelfLegend.locked is false or not present
-                if (!selfLegendValue || selfLegendValue.locked !== true) {
-                    // Add SelfLegend.legend value as legendColor
-                    // Add SelfLegend.locked value as true
-                    const updateContent: MetaRecord = {};
-                    updateContent[key] = {
-                        legend: legendColor,
-                        locked: true
-                    };
-
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
-
-                    // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
-                        updateContent
-                    );
-
-                    if (owner){this.setInconsistencyFlag(false)}
-                    return { success: true };
-                } else {
-                    // SelfLegend is already locked
+                // D-42: lock works while the key is missing or `locked` is false. It keeps the stored
+                // color; the given color is only used when the folder has no legend yet.
+                if (selfLegendValue?.locked === true) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "SelfLegend is already locked" };
                 }
+                const lockedColor = selfLegendValue ? selfLegendValue.legend ?? "" : legendColor;
+
+                this.writeFolderLegend(tagPath, metadata !== null, lockedColor, true);
+
+                if (owner){this.setInconsistencyFlag(false)}
+                return { success: true };
             }else {
                 return { success: false, error: BUSY_ERROR }
             }
@@ -5964,24 +5948,16 @@ export class Orchestrator {
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
-                
-                // Always set SelfLegend.legend value as legendColor and SelfLegend.locked value as false
-                const updateContent: MetaRecord = {};
-                updateContent[key] = {
-                    legend: legendColor,
-                    locked: false
-                };
+                const selfLegendValue = metadata ? metadata[key] : undefined;
 
-                const newModifiedDate = new Date().toISOString()
-                updateContent["modified"] = newModifiedDate
+                // D-42: unlock works only while `locked` is true, and keeps the stored color. The
+                // given color is not used (it is kept in the signature for the callers).
+                if (selfLegendValue?.locked !== true) {
+                    if (owner){this.setInconsistencyFlag(false)}
+                    return { success: false, error: "SelfLegend is already unlocked" };
+                }
 
-                // Update file of metadata for tagnode
-                fileEditor.metadataAddNewProperty(
-                    this.app,
-                    tagPath,
-                    updateContent
-                );
-
+                this.writeFolderLegend(tagPath, true, selfLegendValue.legend ?? "", false);
 
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };

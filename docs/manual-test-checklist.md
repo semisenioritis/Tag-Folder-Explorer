@@ -125,6 +125,7 @@ Use the row menus (right-click, or the row's menu button) and the toolbar button
 - [ ] Raindrop link: enter `https://app.raindrop.io/...`: saved. Enter `https://example.com`: the notice and the field is cleared.
 - [ ] The **Modified** time of a folder moves forward when you pin it, bookmark it or change its legend **(after A4-15)**. Before it, record that only some actions change it.
 - [ ] Lock, unlock, and the direct color choice for folders have no UI yet and are not tested by hand. The unit tests cover them (A4-12, A4-17).
+- [ ] Cycle a folder to a color, then **Copy** it into another folder (paste or the copy dialog): the copy has no color and the original keeps its color **(A4-12)**. **Move** a colored folder into another folder: it arrives without a color, as its pin does.
 
 ## Folder metadata storage
 
