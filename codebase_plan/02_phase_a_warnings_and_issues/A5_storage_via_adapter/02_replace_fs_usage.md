@@ -35,3 +35,11 @@ Every `fs`, `path`, and `crypto` call in `src/` goes through `FolderMetaStore` a
 ## Depends on
 
 A5-01.
+## Result (done)
+- **No `fs`, `path` or `crypto` import is left in `src/`.** The bundle has no `require` of them. The lint config has a `no-restricted-imports` rule for `fs`, `path`, `crypto`, `electron` (and `node:` forms) in `src/`.
+- `fileEditor.ts`: the whole JSON metadata part (`metadata*` functions) is deleted, not wrapped. The orchestrator calls the store: `this.store.get`, `add`, `replace`, `rename` (the store is `treeRoot.getStore()`). The synchronous hash `hashTagPath` and `getVaultBasePath` are gone.
+- `TreeRoot.create(app, settings, store?)` builds and loads the store from `app.vault.adapter` when none is passed (what `main.ts` does). `TagNode` takes the store instead of `App`. `populateEmptyTagFoldersFromMetadata` reads `store.allPaths()`. `recomputeTree` waits for the background writes before it returns.
+- **Constructors and `removeChildNode` cannot wait**, so the store has two staged calls: `createStaged` (entry in memory at once, file written in the background, entry dropped again if the write fails or a file with that name exists) and `removeStaged` (entry gone at once, file moved to `.trash/TagNodeMetadata` in the background). `whenIdle()` waits. Decision D-55 (default).
+- `TagNode.updateMeta` is now async (`Promise<boolean>`); the 19 callers in the orchestrator await it. The 29 direct property writes and 2 renames in the orchestrator await the store.
+- Behavior difference: a tag node whose path starts with `#` used to write `hash("#a")`; the store drops the `#` in one place (the same file as the readers always used). A tag node never has a `#` in practice.
+- Tests: the old-function tests were ported to the store (`folderMetadataFile.test.ts` removed, its cases are in `folderMetaStore.test.ts`; `folderModified.test.ts`, `pathHashParsing.test.ts`, `sharedHelpers.test.ts` use the store). The fake vault's adapter reads and writes its temp directory. A test that edits a folder file by hand must call `store.load()` afterwards, because the store answers from memory.

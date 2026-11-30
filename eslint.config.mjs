@@ -46,6 +46,22 @@ export default defineConfig([
 			},
 		},
 	},
+	// Project rule, not part of the scanner mirror (A5-02): no Node file system, path, crypto or
+	// electron access in the plugin. Folder metadata goes through the vault adapter.
+	{
+		files: ["src/**/*.ts", "src/**/*.svelte"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					paths: ["fs", "path", "crypto", "electron"].flatMap((name) => [
+						{ name, message: "Use the Obsidian API (vault.adapter) and Web Crypto instead." },
+						{ name: `node:${name}`, message: "Use the Obsidian API (vault.adapter) and Web Crypto instead." },
+					]),
+				},
+			],
+		},
+	},
 	{
 		files: ["manifest.json"],
 		language: "json/json",

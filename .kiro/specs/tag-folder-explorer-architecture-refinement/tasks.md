@@ -16,6 +16,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Do not delete, rename, annotate or refactor the unused variables and the unenforced lock checks. The lock code is fixed, not deleted: A4-12 and A4-17 change what it does (tasks 7.17 and 7.22). The lock user interface is still not built. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 - D-42 to D-48 are decided (D-35 is superseded by D-42): the folder legend set, clear, lock and unlock really write (A4-12); a note holds one legend color per tag path (A4-13); the locked-legend message names the tag path (A4-14); `modified` is set in one place, the write layer (A4-15); the status readers do not take the flag (A4-16); lock and unlock are checked state transitions (A4-17, D-48). The D-47 quirks stay as current behavior and have no task: a bookmark remove on an unbookmarked folder returns "already false", and empty lists stay in a note's YAML. The A7-03 table changes only through A4-12 to A4-17 (Req 5.12).
+- D-55 is the default for folder metadata that the caller cannot wait for (task 8.2): `new TagNode(...)` and `removeChildNode` are synchronous, so the `FolderMetaStore` registers or removes the entry in memory at once and writes the file in the background (`createStaged`, `removeStaged`, `whenIdle`). A failed background write is logged, and a failed create is taken out of memory again. Every awaited write changes memory only after the file write succeeded.
 
 ## Tasks
 
@@ -447,24 +448,38 @@ Rules for every task (Requirement 19.10 to 19.12):
     - **Validates: Requirements 6.32, 6.33, 6.34**
 
 - [ ] 8. A5: Storage via the vault adapter
-  - [ ] 8.1 Implement `FolderMetaStore` (A5-01)
+  - [x] 8.1 Implement `FolderMetaStore` (A5-01)
     - Use `vault.adapter` with `normalizePath`, Web Crypto SHA-256 file names and an in-memory map with synchronous reads and write-through
-    - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6_
+    - Executed: `src/io/folderMetaStore.ts` (the class and the adapter interface `MetaAdapter`) and `src/io/folderJson.ts` (the pure merge rules: add, replace, append, and `modified` per D-45) were created directly in `io/`, so B6-02 does not have to move them
+    - Executed: the hash is Web Crypto, `hashTagPathAsync`, plus the cache; the cache changes only after the adapter write succeeded; all writes run on one write chain for the whole store (stricter than one chain per path)
+    - Executed: the store has `rename`, `removeProperty`, `add`, `replace`, `append` and `whenIdle` next to `load`, `has`, `get`, `allPaths`, `update`, `create` and `remove`; `checkIfTagIsValid` moved to `utils/tags.ts` and `fileEditor.ts` re-exports it
+    - Executed: `load()` keeps only files whose name is the hash of their own `path`; a file that is not a JSON object, has no string `path` or was renamed by hand is skipped
+    - Tests: `src/__tests__/folderMetaStore.test.ts`, including a parity run against the old `fs` functions (those functions were removed in 8.2)
+    - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6, 7.19, 7.20, 7.21, 7.22_
 
-  - [ ] 8.2 Replace `fs` usage per file (A5-02)
+  - [x] 8.2 Replace `fs` usage per file (A5-02)
     - Remove all imports of `fs`, `path` and `crypto`
-    - _Requirements: 7.1, 7.10_
+    - Executed: no `fs`, `path` or `crypto` import is left in `src/`; the lint config has a `no-restricted-imports` rule for `fs`, `path`, `crypto` and `electron` (and the `node:` forms)
+    - Executed: in `fileEditor.ts` the `metadata*` functions, `hashTagPath` and `getVaultBasePath` are deleted, not wrapped; the orchestrator calls the store (`treeRoot.getStore()`)
+    - Executed: `TreeRoot.create(app, settings, store?)`; `TagNode` takes the store instead of `App`; `populateEmptyTagFoldersFromMetadata` reads `store.allPaths()`; `recomputeTree` waits for background writes (`whenIdle`) before it reads the store
+    - Decision D-55 (Default): `createStaged`, `removeStaged` and `whenIdle`, because `new TagNode(...)` and `removeChildNode` are synchronous and cannot wait; the entry is registered or removed in memory at once and the file is written or moved in the background; a failed create is logged and taken out of memory, a failed move is logged
+    - Executed: `TagNode.updateMeta` is async and its 19 callers await it; the 29 direct property writes and 2 renames in the orchestrator await the store; one leading `#` of a tag path is dropped in one place (`normalizeTag`)
+    - Executed: the tests of the old functions were ported to the store (`folderMetadataFile.test.ts` was removed); the fake vault adapter uses a temp directory, and tests that edit a folder file by hand call `store.load()`
+    - _Requirements: 7.1, 7.10, 7.14, 7.15, 7.16, 7.17, 7.18, 7.19, 7.20, 7.22, 7.23_
 
   - [ ] 8.3 Move deleted metadata to the trash through the adapter (A5-03)
     - Move to `.trash/TagNodeMetadata/`, overwriting an existing file with the same name (D-31)
-    - _Requirements: 7.7, 7.8, 7.9_
+    - Note: `removeStaged` and `remove` already move the file to `.trash/TagNodeMetadata` and overwrite an existing trashed file; this task verifies and tests (move, overwrite, restore by moving the file back and reloading) instead of building
+    - _Requirements: 7.7, 7.8, 7.9, 7.15, 7.17_
 
   - [ ] 8.4 Load metadata at startup through the adapter (A5-04)
     - Load all files into the map before the tree build; no data migration
+    - Note: `load()` and `TreeRoot.create` already load before the tree build; this task verifies and tests the startup load (existing files load unchanged, no migration) instead of building
     - _Requirements: 7.4, 7.11, 7.12_
 
   - [ ] 8.5 Handle the async ripple and verify (A5-05)
     - Fix callers made async; confirm the hash names match the old `createHash` output against golden files
+    - Note: the async callers were fixed in 8.2; this task adds the golden hash files and verifies the names instead of building
     - _Requirements: 7.2, 7.11, 7.13_
 
   - [ ]* 8.6 Write property test for the Web Crypto hash helper
@@ -680,6 +695,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 16.2 Move `folderMetaStore` and clipboard into `io/` (B6-02)
     - `io/clipboard.ts` is the only user of `navigator.clipboard`
+    - Note: the store already lives in `io/` (`io/folderMetaStore.ts`, `io/folderJson.ts`, A5-01), so only the clipboard moves
     - _Requirements: 16.1, 16.4_
 
   - [ ] 16.3 Make the domain classes pure (B6-03)
@@ -758,6 +774,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - Property tests validate the universal correctness properties; unit tests validate examples and edge cases.
 - Requirement 5.9 asks for one execution of the Manual_Checklist in a test vault after task 6.5, recorded in its Run record before task 7.1 starts. That step needs a person and is not a coding task, so it has no task here; it is stated as a gate in the note under task 7. Behavior-changing tasks in A4, A5, A6 and B7 keep the checklist items current (Req 5.15).
 - Checkpoint 5 must pass before Phase A behavior changes start (Requirement 5.10).
+- A5 progress: tasks 8.1 and 8.2 are done (D-55 is the default for staged create and remove); 8.3 to 8.5 are left as verification and test tasks, because the store already moves files to the trash, overwrites a trashed file and loads before the tree build.
 
 ## Task Dependency Graph
 

@@ -23,6 +23,18 @@ vi.mock("../fileEditor", async (importOriginal) => ({
 
 import { Orchestrator } from "../orchestrator";
 
+/** The tree stub gets a store whose writes are the mocks above (the orchestrator reads it from the tree). */
+function withStore<T extends object>(tree: T) {
+	return {
+		...tree,
+		getStore: () => ({
+			rename: h.metadataRenameFile,
+			replace: h.metadataReplaceExistingProperty,
+			get: () => undefined,
+		}),
+	};
+}
+
 function makePlugin() {
 	return {
 		broadcastTreeUpdate: vi.fn(),
@@ -50,7 +62,7 @@ describe("Orchestrator.renameFile", () => {
 			getFilePathMap: () => new Map(),
 			invalidateCache: vi.fn(),
 		};
-		const orchestrator = new Orchestrator({} as never, tree as never, makePlugin() as never);
+		const orchestrator = new Orchestrator({} as never, withStore(tree) as never, makePlugin() as never);
 		h.renameFile.mockResolvedValue({ success: true, file: tFile });
 		return { orchestrator };
 	}
@@ -73,7 +85,7 @@ describe("Orchestrator.renameFolder", () => {
 		const parent = {
 			getPath: () => "",
 			getChildren: () => children,
-			updateMeta: () => true,
+			updateMeta: () => Promise.resolve(true),
 		};
 		const target = {
 			getName: () => "work",
@@ -81,7 +93,7 @@ describe("Orchestrator.renameFolder", () => {
 			getPath: () => "work",
 			getFiles: () => [],
 			getChildren: () => ({}),
-			updateMeta: () => true,
+			updateMeta: () => Promise.resolve(true),
 			editPath: vi.fn(() => true),
 		};
 		children.work = target;
@@ -89,7 +101,7 @@ describe("Orchestrator.renameFolder", () => {
 			getNode: (path: string) => (path === "work" ? target : null),
 			invalidateCache: vi.fn(),
 		};
-		const orchestrator = new Orchestrator({} as never, tree as never, makePlugin() as never);
+		const orchestrator = new Orchestrator({} as never, withStore(tree) as never, makePlugin() as never);
 		return { orchestrator, target, children };
 	}
 
@@ -143,7 +155,7 @@ describe("Orchestrator.renameFolder to the folder's own name", () => {
 			invalidateCache: vi.fn(),
 		};
 		const plugin = makePlugin();
-		const orchestrator = new Orchestrator({} as never, tree as never, plugin as never);
+		const orchestrator = new Orchestrator({} as never, withStore(tree) as never, plugin as never);
 		return { orchestrator, target, parent, children, plugin };
 	}
 
@@ -207,7 +219,7 @@ describe("Orchestrator.moveFolderToFolder and renameFolder", () => {
 			src: node("src", "src"),
 		};
 		const tree = { getNode: (path: string) => nodes[path] ?? null };
-		const orchestrator = new Orchestrator({} as never, tree as never, makePlugin() as never);
+		const orchestrator = new Orchestrator({} as never, withStore(tree) as never, makePlugin() as never);
 		const rename = vi
 			.spyOn(orchestrator, "renameFolder")
 			.mockResolvedValue({ success: false, error: "stop here" });

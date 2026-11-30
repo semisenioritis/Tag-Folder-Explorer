@@ -1,17 +1,8 @@
-import { App } from "obsidian";
 import { logger } from "./utils/logger";
-import { hashTagPath } from "./utils/hash";
 import type { ITagNode, IFileLeaf, ISerializedTagNode } from "./interfaces";
-import { getVaultBasePath } from "./utils/obsidianShims";
 import type { MetaRecord } from "./types/frontmatter";
-import { parseFolderMetadata, type FolderMetadata } from "./types/metadata";
-import * as fs from "fs";
-import * as path from "path";
-import {
-	metadataAddNewProperty,
-	metadataReplaceExistingProperty,
-	metadataAppendToProperty,
-} from "./fileEditor";
+import type { FolderMetadata } from "./types/metadata";
+import type { FolderMetaStore } from "./io/folderMetaStore";
 
 /**
  * TagNode class - represents tag nodes in the hierarchical tag tree
@@ -61,11 +52,8 @@ export class TagNode implements ITagNode {
 	 */
 	private refFilePathToLeafMap: Map<string, IFileLeaf>;
 
-	/**
-	 * Reference to the Obsidian App instance for file operations
-	 * Used for metadata file operations and vault access
-	 */
-	private app: App;
+	/** Where this node's folder metadata is kept (the files in `.TagNodeMeta`). */
+	private store: FolderMetaStore;
 
 	// ==================== CONSTRUCTOR ====================
 
@@ -78,13 +66,13 @@ export class TagNode implements ITagNode {
 	 * @param name - The name of this tag node
 	 * @param path - The full nested tag path to this node
 	 * @param parent - The parent TagNode object, or null if this is root
-	 * @param app - The Obsidian App instance for file operations
+	 * @param store - The folder metadata store (a metadata file is created for the node)
 	 */
 	constructor(
 		name: string,
 		path: string,
 		parent: ITagNode | null,
-		app: App,
+		store: FolderMetaStore,
 		fileLeafMapRef: Map<string, IFileLeaf>,
 	) {
 		this.name = name;
@@ -93,7 +81,7 @@ export class TagNode implements ITagNode {
 		this.children = {};
 		this.refFilePathToLeafMap = fileLeafMapRef;
 		this.files = new Set<IFileLeaf>();
-		this.app = app;
+		this.store = store;
 
 		// Automatically create metadata file for this node
 		this.createNewMeta();
@@ -138,7 +126,7 @@ export class TagNode implements ITagNode {
 				childName,
 				childPath,
 				this,
-				this.app,
+				this.store,
 				this.refFilePathToLeafMap,
 			);
 
@@ -199,58 +187,15 @@ export class TagNode implements ITagNode {
 	}
 
 	/**
-	 * Checks if a metadata file corresponding to this node exists, creates it if it doesn't
+	 * Creates this node's metadata (the file in `.TagNodeMeta`) unless it exists.
+	 * The entry is in memory at once and the file is written in the background, because the
+	 * constructor cannot wait. `store.whenIdle()` waits for the write.
 	 *
-	 * Creates a new metadata file in the `.TagNodeMeta` hidden folder at vault root.
-	 * The filename follows the convention: `{path_with_underscores}_{base64_encoded_path}.json`
-	 * For example, path "subject/math" becomes "subject_math_c3ViamVjdC9tYXRo.json"
-	 * The file contains a JSON object for metadata storage.
-	 *
-	 * @returns boolean - true if created successfully, false if already exists or other issues
-	 *
-	 * Used when: Initializing tag metadata, setting up tag properties, first-time tag creation
+	 * @returns boolean - true if created, false if the metadata already exists
 	 */
 	createNewMeta(): boolean {
 		try {
-			const metadataPath = this.getMetadataFilePath();
-
-			// Check if metadata file already exists
-			if (fs.existsSync(metadataPath)) {
-				return false; // File already exists
-			}
-
-			// Ensure .TagNodeMeta folder exists
-			const metaFolderPath = path.dirname(metadataPath);
-			if (!fs.existsSync(metaFolderPath)) {
-				fs.mkdirSync(metaFolderPath, { recursive: true });
-			}
-
-			// Create initial metadata object (created and modified are the same instant)
-			const now = new Date().toISOString();
-			const metadataObject = {
-				path: this.path,
-				name: this.name,
-				created: now,
-				modified: now,
-				description: "",
-				legend: {
-					Red: "",
-					Orange: "",
-					Yellow: "",
-					Green: "",
-					Blue: "",
-					Purple: "",
-				},
-				raindropLink: "",
-			};
-
-			// Convert to JSON string with formatting
-			const jsonContent = JSON.stringify(metadataObject, null, 2);
-
-			// Create the metadata file
-			fs.writeFileSync(metadataPath, jsonContent, "utf8");
-
-			return true;
+			return this.store.createStaged(this.path, this.name);
 		} catch (error) {
 			logger.error("Error creating metadata file:", error);
 			return false;
@@ -356,52 +301,12 @@ export class TagNode implements ITagNode {
 	}
 
 	/**
-	 * Generates the absolute file system path for this TagNode's metadata file
-	 *
-	 * Creates the full path using the convention: {vault_path}/.TagNodeMeta/{path_with_underscores}_{base64_encoded_path}.json
-	 * For example, path "subject/math" becomes "{vault}/.TagNodeMeta/subject_math_c3ViamVjdC5tYXRo.json"
-	 *
-	 * @returns string - The absolute file system path to the metadata file
-	 */
-	private getMetadataFilePath(): string {
-		// Get the vault's base path from the app
-		const vaultPath = getVaultBasePath(this.app);
-
-		const filename = `${hashTagPath(this.path)}.json`;
-
-		// Return absolute path
-		return path.join(vaultPath, ".TagNodeMeta", filename);
-	}
-
-	/**
-	 * Retrieves the metadata inside the metadata file corresponding to this node
-	 *
-	 * Reads and parses the metadata file from `.TagNodeMeta` folder for this tag node.
-	 * Parses the JSON content and returns it as a dictionary/object.
-	 * Uses the path-based filename convention to locate the file.
-	 *
-	 * @returns Record<string, any> - Contents of metadata JSON file as dictionary
+	 * The metadata of this node (from memory), or an empty object when it has none.
 	 *
 	 * Used when: Reading tag properties, loading tag settings, metadata operations
 	 */
 	readMeta(): FolderMetadata {
-		try {
-			const metadataPath = this.getMetadataFilePath();
-
-			// Check if metadata file exists
-			if (!fs.existsSync(metadataPath)) {
-				return {}; // File doesn't exist, return empty object
-			}
-
-			// Read file content
-			const fileContent = fs.readFileSync(metadataPath, "utf8");
-
-			// Parse JSON content
-			return parseFolderMetadata(fileContent) ?? {};
-		} catch (error) {
-			logger.error("Error reading metadata file:", error);
-			return {};
-		}
+		return this.store.get(this.path) ?? {};
 	}
 
 	// ==================== UPDATE METHODS ====================
@@ -481,39 +386,23 @@ export class TagNode implements ITagNode {
 	}
 
 	/**
-	 * Updates an existing metadata file with the payload that is provided
-	 *
-	 * Modifies the metadata file in `.TagNodeMeta` folder corresponding to this node.
-	 * The payload data is written as JSON.
-	 * The filename is generated using the path-to-filename convention with base64 encoding.
+	 * Changes this node's metadata with the payload.
 	 *
 	 * @param payload - The metadata content to write as JSON
-	 * @param operation - The operation to perform: 'add' (only add new keys), 'replace' (replace existing or add new), 'append' (append to existing or add new)
-	 * @returns boolean - true if update successful, false otherwise
+	 * @param operation - 'add' (only add new keys), 'replace' (replace existing or add new), 'append' (append to existing or add new)
+	 * @returns Promise<boolean> - true if the update was successful, false otherwise (also when the node has no metadata)
 	 *
 	 * Used when: Updating tag properties, modifying tag settings, metadata synchronization
 	 */
-	updateMeta(payload: MetaRecord, operation: "add" | "replace" | "append" = "replace"): boolean {
+	async updateMeta(
+		payload: MetaRecord,
+		operation: "add" | "replace" | "append" = "replace",
+	): Promise<boolean> {
 		try {
-			const metadataPath = this.getMetadataFilePath();
-
-			// Check if metadata file exists
-			if (!fs.existsSync(metadataPath)) {
-				return false; // File doesn't exist
+			if (!this.store.has(this.path)) {
+				return false; // No metadata for this node
 			}
-
-			// Call the appropriate function based on operation
-			switch (operation) {
-				case "add":
-					return metadataAddNewProperty(this.app, this.path, payload);
-				case "replace":
-					return metadataReplaceExistingProperty(this.app, this.path, payload);
-				case "append":
-					return metadataAppendToProperty(this.app, this.path, payload);
-				default:
-					logger.error("Invalid operation type:", operation);
-					return false;
-			}
+			return await this.store.update(this.path, payload, operation);
 		} catch (error) {
 			logger.error("Error updating metadata file:", error);
 			return false;
@@ -585,55 +474,14 @@ export class TagNode implements ITagNode {
 	}
 
 	/**
-	 * Deletes the metadata file corresponding to this node
+	 * Moves this node's metadata file to `.trash/TagNodeMetadata` so it can be restored.
+	 * The entry leaves memory at once and the file moves in the background.
 	 *
-	 * Removes the metadata file from `.TagNodeMeta` folder associated with this tag node.
-	 * Uses the path-based filename convention to locate and delete the correct file.
-	 * This is a destructive operation that permanently removes the metadata.
-	 *
-	 * @returns boolean - true if delete successful, false otherwise
-	 *
-	 * Used when: Tag cleanup, removing tag metadata, tree maintenance
+	 * @returns boolean - true if there was metadata to move, false otherwise
 	 */
-
-	/**
-    Moves the metadata file to .trash/TagNodeMetadata instead of deleting it.
-    Creates the necessary folders if they don't exist.
-     */
 	deleteMeta(): boolean {
 		try {
-			const metadataPath = this.getMetadataFilePath();
-
-			// Check if metadata file exists
-			if (!fs.existsSync(metadataPath)) {
-				return false; // File doesn't exist
-			}
-
-			// Get vault path
-			const vaultPath = getVaultBasePath(this.app);
-
-			// Create .trash folder if it doesn't exist
-			const trashPath = path.join(vaultPath, ".trash");
-			if (!fs.existsSync(trashPath)) {
-				fs.mkdirSync(trashPath, { recursive: true });
-			}
-
-			// Create TagNodeMetadata folder inside .trash if it doesn't exist
-			const tagNodeMetadataPath = path.join(trashPath, "TagNodeMetadata");
-			if (!fs.existsSync(tagNodeMetadataPath)) {
-				fs.mkdirSync(tagNodeMetadataPath, { recursive: true });
-			}
-
-			// Get the filename from the metadata path
-			const filename = path.basename(metadataPath);
-
-			// Construct destination path
-			const destinationPath = path.join(tagNodeMetadataPath, filename);
-
-			// Move the file to the trash folder
-			fs.renameSync(metadataPath, destinationPath);
-
-			return true;
+			return this.store.removeStaged(this.path);
 		} catch (error) {
 			logger.error("Error moving metadata file to trash:", error);
 			return false;

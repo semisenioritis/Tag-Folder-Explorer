@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkIfTagIsValid, metadataRecomputeName } from "../fileEditor";
+import { checkIfTagIsValid } from "../utils/tags";
+import { FolderMetaStore } from "../io/folderMetaStore";
 import type { TagFolderPluginSettings } from "../settings";
 import { TagNode } from "../TagNode";
 import { TreeRoot } from "../TreeRoot";
-import { hashTagPath } from "../utils/hash";
+import { hashTagPath } from "./helpers/refHash";
 import { getNearestExistingPath } from "../utils/paths";
 import { normalizeTag } from "../utils/tags";
 import { createFakeVault, type FakeVault } from "./helpers/fakeVault";
@@ -109,43 +110,46 @@ describe("checkIfTagIsValid (cases beyond lintRuleFixes.test.ts)", () => {
 });
 
 describe("the metadata file name", () => {
-	it("metadataRecomputeName gives <vault>/.TagNodeMeta/<sha256>.json", () => {
+	it("the store writes <vault>/.TagNodeMeta/<sha256>.json", async () => {
 		vault = createFakeVault();
-		const name = metadataRecomputeName(vault.app, "a/b");
-		expect(name).toBe(join(vault.basePath, ".TagNodeMeta", `${KNOWN[1][1]}.json`));
+		const store = new FolderMetaStore(vault.app.vault.adapter);
+		await store.create("a/b", "b");
+		expect(readdirSync(join(vault.basePath, ".TagNodeMeta"))).toEqual([`${KNOWN[1][1]}.json`]);
 	});
 
-	it("metadataRecomputeName strips one leading # before hashing, so #a/b and a/b share a file", () => {
+	it("a leading # is dropped before hashing, so #a/b and a/b share a file", async () => {
 		vault = createFakeVault();
-		expect(metadataRecomputeName(vault.app, "#a/b")).toBe(
-			metadataRecomputeName(vault.app, "a/b"),
-		);
+		const store = new FolderMetaStore(vault.app.vault.adapter);
+		expect(await store.create("#a/b", "b")).toBe(true);
+		expect(await store.create("a/b", "b")).toBe(false);
+		expect(readdirSync(join(vault.basePath, ".TagNodeMeta"))).toEqual([`${KNOWN[1][1]}.json`]);
 	});
 
-	it("metadataRecomputeName gives an empty string for an invalid tag path", () => {
+	it("update gives false for an invalid tag path and writes nothing", async () => {
 		vault = createFakeVault();
+		const store = new FolderMetaStore(vault.app.vault.adapter);
 		for (const bad of ["", "#", "a b", "a//b", "/a", "a/"]) {
-			expect(metadataRecomputeName(vault.app, bad)).toBe("");
+			expect(await store.update(bad, { x: 1 }, "add")).toBe(false);
 		}
+		expect(existsSync(join(vault.basePath, ".TagNodeMeta"))).toBe(false);
 	});
 
-	it("TagNode writes its file under the hash of its own path, for a normal path", () => {
+	it("TagNode writes its file under the hash of its own path", async () => {
 		vault = createFakeVault();
-		new TagNode("b", "a/b", null, vault.app, new Map());
-		const dir = join(vault.basePath, ".TagNodeMeta");
-		expect(readdirSync(dir)).toEqual([`${KNOWN[1][1]}.json`]);
-		expect(basename(metadataRecomputeName(vault.app, "a/b"))).toBe(`${KNOWN[1][1]}.json`);
+		const store = new FolderMetaStore(vault.app.vault.adapter);
+		new TagNode("b", "a/b", null, store, new Map());
+		await store.whenIdle();
+		expect(readdirSync(join(vault.basePath, ".TagNodeMeta"))).toEqual([`${KNOWN[1][1]}.json`]);
 	});
 
-	it("current behavior: TagNode does not strip a leading #, metadataRecomputeName does, so the two disagree for such a path", () => {
-		// They agree for every path the plugin creates (a tag node never has a #). They would
-		// diverge for a node whose path started with one: the node writes hash("#a"), the
-		// readers look for hash("a").
+	it("TagNode with a leading # in its path uses the same file as the path without it (changed in A5-02)", async () => {
+		// Before A5-02 the node hashed "#a" and the readers hashed "a", so they disagreed. The
+		// store drops the # in one place. A tag node never has a # in practice.
 		vault = createFakeVault();
-		new TagNode("#a", "#a", null, vault.app, new Map());
-		const dir = join(vault.basePath, ".TagNodeMeta");
-		expect(readdirSync(dir)).toEqual([`${KNOWN[4][1]}.json`]);
-		expect(basename(metadataRecomputeName(vault.app, "#a"))).toBe(`${hashTagPath("a")}.json`);
+		const store = new FolderMetaStore(vault.app.vault.adapter);
+		new TagNode("#a", "#a", null, store, new Map());
+		await store.whenIdle();
+		expect(readdirSync(join(vault.basePath, ".TagNodeMeta"))).toEqual([`${hashTagPath("a")}.json`]);
 	});
 });
 

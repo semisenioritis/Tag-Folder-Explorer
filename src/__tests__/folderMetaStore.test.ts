@@ -1,28 +1,7 @@
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	readdirSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-	metadataAddNewProperty,
-	metadataAppendToProperty,
-	metadataRecomputeName,
-	metadataRemoveSpecificProperty,
-	metadataRenameFile,
-	metadataReplaceExistingProperty,
-} from "../fileEditor";
+import { beforeEach, describe, expect, it } from "vitest";
 import { FolderMetaStore, type MetaAdapter } from "../io/folderMetaStore";
-import type { MetaRecord } from "../types/frontmatter";
-import { hashTagPath, hashTagPathAsync } from "../utils/hash";
-import { createFakeVault, type FakeVault } from "./helpers/fakeVault";
+import { hashTagPathAsync } from "../utils/hash";
+import { hashTagPath as refHash } from "./helpers/refHash";
 
 // A5-01: the new store over an adapter. Most tests use an in-memory adapter. The parity tests
 // run the old `fs` functions and the store on the same input and compare the files.
@@ -71,24 +50,6 @@ class MemoryAdapter implements MetaAdapter {
 	}
 }
 
-/** The same adapter shape over a real directory, so the store can be compared with the old code. */
-function diskAdapter(base: string): MetaAdapter {
-	const abs = (p: string) => join(base, p);
-	return {
-		exists: (p) => Promise.resolve(existsSync(abs(p))),
-		read: (p) => Promise.resolve(readFileSync(abs(p), "utf-8")),
-		write: (p, d) => Promise.resolve(writeFileSync(abs(p), d, "utf-8")),
-		mkdir: (p) => Promise.resolve(void mkdirSync(abs(p), { recursive: true })),
-		rename: (a, b) => Promise.resolve(renameSync(abs(a), abs(b))),
-		remove: (p) => Promise.resolve(rmSync(abs(p))),
-		list: (p) =>
-			Promise.resolve({
-				files: readdirSync(abs(p)).map((n) => `${p}/${n}`),
-				folders: [],
-			}),
-	};
-}
-
 const FIXED = "2030-01-01T00:00:00.000Z";
 const fileFor = async (tag: string) => `.TagNodeMeta/${await hashTagPathAsync(tag)}.json`;
 
@@ -107,7 +68,7 @@ beforeEach(() => {
 describe("hashTagPathAsync", () => {
 	it("gives the same digest as the Node hash used for existing file names", async () => {
 		for (const p of ["a", "a/b", "subject/math/algebra", "x_y-z", "Ünï/çode"]) {
-			expect(await hashTagPathAsync(p)).toBe(hashTagPath(p));
+			expect(await hashTagPathAsync(p)).toBe(refHash(p));
 		}
 	});
 	it("matches the known SHA-256 vector for 'abc'", async () => {
@@ -380,96 +341,70 @@ describe("FolderMetaStore consistency", () => {
 	});
 });
 
-// The new store and the old fs functions must leave the same file for the same input.
-describe("parity with the old fs functions", () => {
-	let vault: FakeVault;
-	let base: string;
-	let disk: FolderMetaStore;
-
-	beforeEach(() => {
-		vault = createFakeVault();
-		base = mkdtempSync(join(tmpdir(), "tag-folder-store-"));
-		disk = new FolderMetaStore(diskAdapter(base), () => FIXED);
+describe("what is written to the file", () => {
+	it("is two-space JSON without a trailing newline, keys in the order they were added", async () => {
+		await store.create("a", "a");
+		await store.update("a", { b: 2 }, "add");
+		const text = adapter.files.get(await fileFor("a"))!;
+		expect(text).toBe(JSON.stringify(JSON.parse(text), null, 2));
+		// `b` was added after the fields of the initial object, `modified` keeps its place.
+		const keys = Object.keys(JSON.parse(text) as object);
+		expect(keys.indexOf("b")).toBe(keys.length - 1);
 	});
-	afterEach(() => {
-		vault.dispose();
-		rmSync(base, { recursive: true, force: true });
+});
+
+describe("damaged files", () => {
+	it("a damaged file is not loaded, and replace and removeProperty leave it alone", async () => {
+		adapter.folders.add(".TagNodeMeta");
+		const file = await fileFor("a/b");
+		adapter.files.set(file, "{not json");
+		await store.load();
+		expect(await store.update("a/b", { description: "x" }, "replace")).toBe(true);
+		expect(await store.removeProperty("a/b", "x")).toBe(true);
+		expect(adapter.files.get(file)).toBe("{not json");
+		expect(adapter.writes).toEqual([]);
+	});
+});
+
+describe("staged create and remove", () => {
+	it("createStaged is visible at once and written by whenIdle", async () => {
+		expect(store.createStaged("a/b", "b")).toBe(true);
+		expect(store.has("a/b")).toBe(true);
+		expect(adapter.files.has(await fileFor("a/b"))).toBe(false);
+		await store.whenIdle();
+		expect(adapter.files.has(await fileFor("a/b"))).toBe(true);
+		expect(store.createStaged("a/b", "b")).toBe(false);
 	});
 
-	const TAG = "a/b";
-	const initial: Array<[string, Record<string, unknown> | null]> = [
-		["no file", null],
-		// A file always has its `path` (the store only loads files that do; see the load tests).
-		["only path", { path: "a/b" }],
-		["with data", { path: "a/b", description: "d", list: ["x"], Pinned: { pinned: true, locked: false } }],
-	];
-	const payloads: Array<[string, MetaRecord]> = [
-		["new key", { fresh: 1 }],
-		["existing key", { description: "changed" }],
-		["same value", { description: "d" }],
-		["list value", { list: "y" }],
-		["list into list", { list: ["y", "z"] }],
-		["object value", { Pinned: { pinned: false, locked: false } }],
-		["modified next to a key", { description: "q", modified: "1990-01-01T00:00:00.000Z" }],
-		["empty payload", {}],
-	];
+	it("a staged create is dropped again when the write fails", async () => {
+		adapter.failWrites = true;
+		expect(store.createStaged("a", "a")).toBe(true);
+		await store.whenIdle();
+		expect(store.has("a")).toBe(false);
+	});
 
-	function stored(path: string): Record<string, unknown> | null {
-		if (!existsSync(path)) return null;
-		const { modified: _m, ...rest } = JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
-		return rest;
-	}
+	it("a staged create is dropped when a file with that name is already on disk", async () => {
+		adapter.files.set(await fileFor("a"), "{}");
+		expect(store.createStaged("a", "a")).toBe(true);
+		await store.whenIdle();
+		expect(store.has("a")).toBe(false);
+		expect(adapter.files.get(await fileFor("a"))).toBe("{}");
+	});
 
-	for (const [initName, init] of initial) {
-		for (const op of ["add", "replace", "append"] as const) {
-			for (const [payloadName, payload] of payloads) {
-				it(`${op} / ${initName} / ${payloadName}`, async () => {
-					const oldFile = metadataRecomputeName(vault.app, TAG);
-					const newFile = join(base, await fileFor(TAG));
-					mkdirSync(join(oldFile, ".."), { recursive: true });
-					mkdirSync(join(newFile, ".."), { recursive: true });
-					if (init) {
-						writeFileSync(oldFile, JSON.stringify(init, null, 2));
-						writeFileSync(newFile, JSON.stringify(init, null, 2));
-						await disk.load();
-					}
-					const oldCall = { add: metadataAddNewProperty, replace: metadataReplaceExistingProperty, append: metadataAppendToProperty }[op];
-					const oldResult = oldCall(vault.app, TAG, payload);
-					const newResult = await disk.update(TAG, payload, op);
-					expect(newResult).toBe(oldResult);
-					expect(stored(newFile)).toEqual(stored(oldFile));
-					if (existsSync(oldFile)) {
-						// Same decision about writing: modified is set in both or in neither.
-						const oldHas = (JSON.parse(readFileSync(oldFile, "utf-8")) as { modified?: string }).modified;
-						const newHas = (JSON.parse(readFileSync(newFile, "utf-8")) as { modified?: string }).modified;
-						expect(newHas === FIXED).toBe(oldHas !== undefined && oldHas !== (init as { modified?: string } | null)?.modified);
-					}
-				});
-			}
-		}
-	}
+	it("an update queued after a staged create sees the created data", async () => {
+		store.createStaged("a", "a");
+		await store.update("a", { description: "later" }, "replace");
+		expect(store.get("a")?.description).toBe("later");
+		expect(JSON.parse(adapter.files.get(await fileFor("a"))!)).toMatchObject({ name: "a", description: "later" });
+	});
 
-	it("removeProperty and rename give the same files as the old functions", async () => {
-		const seed = { path: TAG, name: "b", extra: 1 };
-		const oldFile = metadataRecomputeName(vault.app, TAG);
-		const newFile = join(base, await fileFor(TAG));
-		mkdirSync(join(oldFile, ".."), { recursive: true });
-		mkdirSync(join(newFile, ".."), { recursive: true });
-		writeFileSync(oldFile, JSON.stringify(seed, null, 2));
-		writeFileSync(newFile, JSON.stringify(seed, null, 2));
-		await disk.load();
-
-		expect(metadataRemoveSpecificProperty(vault.app, TAG, "extra")).toBe(true);
-		expect(await disk.removeProperty(TAG, "extra")).toBe(true);
-		expect(stored(newFile)).toEqual(stored(oldFile));
-
-		expect(metadataRenameFile(vault.app, TAG, "a/c")).toBe(true);
-		expect(await disk.rename(TAG, "a/c")).toBe(true);
-		expect(readdirSync(join(base, ".TagNodeMeta"))).toEqual(
-			readdirSync(join(oldFile, "..")),
-		);
-		// Renaming again fails the same way in both (old file gone).
-		expect(metadataRenameFile(vault.app, TAG, "a/c")).toBe(false);
-		expect(await disk.rename(TAG, "a/c")).toBe(false);
+	it("removeStaged takes the entry out at once and moves the file when idle", async () => {
+		await store.create("a", "a");
+		expect(store.removeStaged("a")).toBe(true);
+		expect(store.has("a")).toBe(false);
+		await store.whenIdle();
+		const name = (await fileFor("a")).split("/").pop()!;
+		expect(adapter.files.has(".trash/TagNodeMetadata/" + name)).toBe(true);
+		expect(store.removeStaged("a")).toBe(false);
 	});
 });

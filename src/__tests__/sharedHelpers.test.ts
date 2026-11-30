@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { FolderMetaStore } from "../io/folderMetaStore";
 import { afterEach, describe, expect, it } from "vitest";
 import { VIEW_TYPE_TAG_EXPLORER } from "../constants";
-import { metadataRecomputeName } from "../fileEditor";
-import { hashTagPath } from "../utils/hash";
+import { hashTagPath } from "./helpers/refHash";
 import { normalizeTag } from "../utils/tags";
 import { createFakeVault, type FakeVault } from "./helpers/fakeVault";
 
@@ -71,13 +72,12 @@ describe("metadata file name still equals the hash (existing data keeps loading)
 		vault = undefined;
 	});
 
-	it("metadataRecomputeName uses sha256(tagPath).json and drops a leading '#' first", () => {
+	it("the store names a folder's file sha256(tagPath).json and drops a leading '#' first", async () => {
 		vault = createFakeVault();
-		// make the folder exist so the function can run against a real directory
-		const withHash = metadataRecomputeName(vault.app, "a/b");
-		mkdirSync(withHash.replace(/[^\\/]+$/, ""), { recursive: true });
-		writeFileSync(withHash, "{}");
-		expect(withHash.endsWith(`.TagNodeMeta${withHash.includes("\\") ? "\\" : "/"}${hashTagPath("a/b")}.json`)).toBe(true);
-		expect(metadataRecomputeName(vault.app, "#a/b")).toBe(withHash);
+		const store = new FolderMetaStore(vault.app.vault.adapter);
+		expect(await store.create("a/b", "b")).toBe(true);
+		expect(readdirSync(join(vault.basePath, ".TagNodeMeta"))).toEqual([`${hashTagPath("a/b")}.json`]);
+		// The same folder under a '#' name is the same file.
+		expect(await store.create("#a/b", "b")).toBe(false);
 	});
 });

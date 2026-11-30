@@ -102,28 +102,59 @@ export class FolderMetaStore {
 	// ---- writes (asynchronous, one after another) ----
 
 	/**
-	 * Creates the file for a new tag folder. Returns false when one exists already.
+	 * Registers a new tag folder in memory at once and writes its file in the background, for
+	 * callers that cannot wait (`new TagNode(...)` creates its metadata in the constructor).
+	 * Returns false when the folder already has metadata. If the background write fails, or a
+	 * file with that name is already on disk (one `load()` skipped), the entry is taken out of
+	 * memory again and the problem is logged. `whenIdle()` waits for the write.
 	 * `created` and `modified` are the same instant.
 	 */
-	create(tagPath: string, name: string): Promise<boolean> {
-		return this.enqueue(async () => {
-			const key = this.key(tagPath);
-			if (this.cache.has(key) || (await this.adapter.exists(await this.fileOf(key)))) {
-				return false;
+	createStaged(tagPath: string, name: string): boolean {
+		const key = this.key(tagPath);
+		if (this.cache.has(key)) return false;
+		const now = this.now();
+		const data: FolderMetadata = {
+			path: tagPath,
+			name,
+			created: now,
+			modified: now,
+			description: "",
+			legend: { Red: "", Orange: "", Yellow: "", Green: "", Blue: "", Purple: "" },
+			raindropLink: "",
+		};
+		this.cache.set(key, data);
+		void this.enqueue(async () => {
+			try {
+				if (await this.adapter.exists(await this.fileOf(key))) {
+					this.dropIfSame(key, data);
+					return false;
+				}
+				await this.ensureFolder(META_FOLDER);
+				await this.adapter.write(await this.fileOf(key), JSON.stringify(data, null, 2));
+				return true;
+			} catch (error) {
+				this.dropIfSame(key, data);
+				throw error;
 			}
-			const now = this.now();
-			const data: FolderMetadata = {
-				path: tagPath,
-				name,
-				created: now,
-				modified: now,
-				description: "",
-				legend: { Red: "", Orange: "", Yellow: "", Green: "", Blue: "", Purple: "" },
-				raindropLink: "",
-			};
-			await this.writeFile(key, data);
-			return true;
 		});
+		return true;
+	}
+
+	/** Like `createStaged`, and waits until the file is written. False if it was not created. */
+	async create(tagPath: string, name: string): Promise<boolean> {
+		if (!this.createStaged(tagPath, name)) return false;
+		await this.whenIdle();
+		return this.has(tagPath);
+	}
+
+	/** Resolves when every write started so far has finished. */
+	async whenIdle(): Promise<void> {
+		await this.chain;
+	}
+
+	/** Removes the cache entry only if it still holds this staged object. */
+	private dropIfSame(key: string, data: FolderMetadata): void {
+		if (this.cache.get(key) === data) this.cache.delete(key);
 	}
 
 	/**
@@ -153,6 +184,21 @@ export class FolderMetaStore {
 						: mergeAppend(base, payload);
 			return this.store(key, existing, merged, isTouch(payload));
 		});
+	}
+
+	/** `update(tagPath, payload, "add")`. */
+	add(tagPath: string, payload: MetaRecord): Promise<boolean> {
+		return this.update(tagPath, payload, "add");
+	}
+
+	/** `update(tagPath, payload, "replace")`. */
+	replace(tagPath: string, payload: MetaRecord): Promise<boolean> {
+		return this.update(tagPath, payload, "replace");
+	}
+
+	/** `update(tagPath, payload, "append")`. */
+	append(tagPath: string, payload: MetaRecord): Promise<boolean> {
+		return this.update(tagPath, payload, "append");
 	}
 
 	/** Removes one key. Nothing to remove (no file, or no such key) counts as success. */
@@ -204,23 +250,28 @@ export class FolderMetaStore {
 	 * be restored by moving it back. Returns false when there is no file.
 	 * A file with the same name already in the trash is replaced.
 	 */
-	remove(tagPath: string): Promise<boolean> {
-		return this.enqueue(async () => {
-			const key = this.key(tagPath);
-			if (!this.cache.has(key)) return false;
+	removeStaged(tagPath: string): boolean {
+		const key = this.key(tagPath);
+		if (!this.cache.has(key)) return false;
+		this.cache.delete(key);
+		void this.enqueue(async () => {
 			const file = await this.fileOf(key);
-			if (!(await this.adapter.exists(file))) {
-				this.cache.delete(key);
-				return false;
-			}
+			if (!(await this.adapter.exists(file))) return false;
 			await this.ensureFolder(".trash");
 			await this.ensureFolder(META_TRASH_FOLDER);
 			const target = normalizePath(`${META_TRASH_FOLDER}/${file.slice(file.lastIndexOf("/") + 1)}`);
 			if (await this.adapter.exists(target)) await this.adapter.remove(target);
 			await this.adapter.rename(file, target);
-			this.cache.delete(key);
 			return true;
 		});
+		return true;
+	}
+
+	/** Like `removeStaged`, and waits until the file is moved. */
+	async remove(tagPath: string): Promise<boolean> {
+		const removed = this.removeStaged(tagPath);
+		await this.whenIdle();
+		return removed;
 	}
 
 	// ---- internals ----

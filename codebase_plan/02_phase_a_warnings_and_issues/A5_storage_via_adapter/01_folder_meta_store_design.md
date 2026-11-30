@@ -54,3 +54,10 @@ Folder JSON files can be edited outside the plugin (the folder is hidden but rea
 ## Depends on
 
 A7-04, A1-03.
+## Result (done)
+- `src/io/folderMetaStore.ts` (class, adapter interface `MetaAdapter`) and `src/io/folderJson.ts` (the pure merge rules: add, replace, append, `modified` per D-45). Created in `io/` straight away, so B6-02 does not have to move it.
+- Hash: Web Crypto (`hashTagPathAsync`) plus the cache, as the plan recommended (owner confirmed). Cache entries change only after the adapter write succeeded. One write chain for the whole store (stricter than one chain per path).
+- Added to the plan's interface: `rename` (the old `metadataRenameFile`), `removeProperty` (`metadataRemoveSpecificProperty`), `add`, `replace`, `append` and `whenIdle`.
+- `checkIfTagIsValid` moved to `utils/tags.ts` (fileEditor re-exports it) so the store does not import `fileEditor`.
+- Known difference: `load()` keeps only files whose name is the hash of their own `path`. The old code could read such a file by computing the name from the tag path.
+- Tests: `folderMetaStore.test.ts`, including a parity run against the old `fs` functions (removed in A5-02 together with them).

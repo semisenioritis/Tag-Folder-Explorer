@@ -22,6 +22,18 @@ vi.mock("../fileEditor", async (importOriginal) => ({
 }));
 
 import { Orchestrator } from "../orchestrator";
+
+/** The tree stub gets a store whose writes are the mocks above (the orchestrator reads it from the tree). */
+function withStore<T extends object>(tree: T) {
+	return {
+		...tree,
+		getStore: () => ({
+			rename: h.metadataRenameFile,
+			replace: h.metadataReplaceExistingProperty,
+			get: () => undefined,
+		}),
+	};
+}
 import { BUSY_ERROR } from "../types/result";
 
 /** A plugin whose flag really holds the value, like the real one. */
@@ -61,7 +73,7 @@ describe("renameFolder releases the flag on every way out", () => {
 		const parent = {
 			getPath: () => "top",
 			getChildren: () => children,
-			updateMeta: () => overrides.parentUpdate ?? true,
+			updateMeta: () => Promise.resolve(overrides.parentUpdate ?? true),
 		};
 		const target = {
 			getName: () => "work",
@@ -69,7 +81,7 @@ describe("renameFolder releases the flag on every way out", () => {
 			getPath: () => "top/work",
 			getFiles: () => [leaf],
 			getChildren: () => ({}),
-			updateMeta: () => overrides.targetUpdate ?? true,
+			updateMeta: () => Promise.resolve(overrides.targetUpdate ?? true),
 			editPath: vi.fn(() => overrides.editPath ?? true),
 		};
 		children.work = target;
@@ -78,7 +90,7 @@ describe("renameFolder releases the flag on every way out", () => {
 			invalidateCache: vi.fn(),
 		};
 		const { state, plugin } = makePlugin();
-		const orchestrator = new Orchestrator({} as never, tree as never, plugin as never);
+		const orchestrator = new Orchestrator({} as never, withStore(tree) as never, plugin as never);
 		return { orchestrator, state };
 	}
 
@@ -130,7 +142,7 @@ describe("removeFileFromFolder releases the flag when the note is missing", () =
 			getNode: () => ({}),
 		};
 		const { state, plugin } = makePlugin();
-		const orchestrator = new Orchestrator({} as never, tree as never, plugin as never);
+		const orchestrator = new Orchestrator({} as never, withStore(tree) as never, plugin as never);
 		const result = await orchestrator.removeFileFromFolder("work", "x.md");
 		expect(result).toEqual({ success: false, error: "TFile not found at path: x.md" });
 		expect(state.flag).toBe(false);

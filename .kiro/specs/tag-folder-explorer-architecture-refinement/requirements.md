@@ -6,11 +6,11 @@ Tag Folder Explorer is a desktop-only Obsidian community plugin (TypeScript, Sve
 
 This feature delivers the plan in `codebase_plan/`. Phase A fixes review warnings and correctness issues in place (A0 to A7). Phase B restructures the code base into layers with one-way dependencies (B1 to B8). The requirements honor the owner decisions in `codebase_plan/00_context_and_decisions/02_decisions_log.md` and the rules in `AGENTS.md`.
 
-Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-31 to D-34, D-37, D-40, D-41, D-49 and D-51) have a stated default behavior below. D-30, D-38 and D-39 are decided and are reflected in the requirements below. D-30 (owner): the command "Pull all tags from body into metadata" stays and is reimplemented so that it never writes the note body.
+Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-31 to D-34, D-37, D-40, D-41, D-49 and D-51) have a stated default behavior below. D-55 is a default (A5-02) and is stated in Requirement 7. D-30, D-38 and D-39 are decided and are reflected in the requirements below. D-30 (owner): the command "Pull all tags from body into metadata" stays and is reimplemented so that it never writes the note body.
 
 D-50 is decided (owner, A4-02 review, applied in A4-04): the metadata cache is read only for the first build after launch, and every sync handler, including the one triggered by the metadata cache `changed` event, reads the note itself. D-49 stays open with its default behavior.
 
-D-52 is decided (owner, A4 review): the ribbon icon and the command "Launch tag file explorer" open a new tab every time and never focus an existing explorer. Task A4-07 (reuse the existing leaf) was removed from the plan and its number is unused. The other A4 numbers did not change. D-54 is a default (A4-08): a changed "Folders to skip in tree" is applied by one debounced rebuild through the shared flag. D-53 is decided (owner, A4-08 review): an entry matches the folder itself and every path that starts with the entry followed by `/`, so `Subject/Maths` no longer excludes `Subject/Maths2`.
+D-52 is decided (owner, A4 review): the ribbon icon and the command "Launch tag file explorer" open a new tab every time and never focus an existing explorer. Task A4-07 (reuse the existing leaf) was removed from the plan and its number is unused. The other A4 numbers did not change. D-54 is a default (A4-08): a changed "Folders to skip in tree" is applied by one debounced rebuild through the shared flag. D-55 is a default (A5-02, tasks A5-01 and A5-02 are done): the FolderMetaStore registers or removes folder metadata in memory at once and writes the file in the background, where the caller cannot wait. D-53 is decided (owner, A4-08 review): an entry matches the folder itself and every path that starts with the entry followed by `/`, so `Subject/Maths` no longer excludes `Subject/Maths2`.
 
 D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tasks A4-12 to A4-17) and are reflected in the requirements below.
 
@@ -32,7 +32,7 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 - **UiApi**: The slim facade through which the UI invokes mutations.
 - **TreeState**: The reactive Svelte state object that holds the tree, the current path and navigation state.
 - **noteEditor**: The `io/` module that edits note YAML frontmatter.
-- **FolderMetaStore** (`folderMetaStore`): The `io/` module that reads and writes folder metadata JSON through `vault.adapter` with an in-memory cache.
+- **FolderMetaStore** (`folderMetaStore`): The `io/` module (`io/folderMetaStore.ts`, with the pure merge rules in `io/folderJson.ts`) that reads and writes folder metadata JSON through `vault.adapter` with an in-memory cache and one write chain for the whole store.
 - **Attribute_Engine**: The single generic service for legend, pinned and bookmark operations (kinds) on files and folders.
 - **Metadata_Folder**: The hidden vault folder `.TagNodeMeta`.
 - **Review_Scanner**: The Obsidian community plugin review bot, reproduced locally by ESLint with `eslint-plugin-obsidianmd`.
@@ -261,7 +261,7 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 3. THE FolderMetaStore SHALL store one JSON file per tag folder in the Metadata_Folder.
 4. WHEN the Plugin starts, THE FolderMetaStore SHALL load all metadata files into an in-memory map before the Tree is built.
 5. WHILE the cache is loaded, THE FolderMetaStore SHALL serve reads synchronously from the map.
-6. WHEN the Plugin writes folder metadata, THE FolderMetaStore SHALL update the map and then write through the adapter.
+6. WHEN the Plugin writes folder metadata through an awaited write (update, rename or remove), THE FolderMetaStore SHALL write through the adapter first and SHALL change the map only after the file write succeeded.
 7. WHEN the Plugin deletes a tag folder, THE FolderMetaStore SHALL move its JSON file to `<vault>/.trash/TagNodeMetadata/`.
 8. WHEN the user restores the file into the Metadata_Folder and the Plugin reloads, THE FolderMetaStore SHALL load the restored metadata.
 9. WHILE decision D-31 is open, THE FolderMetaStore SHALL overwrite an existing trashed file with the same name.
@@ -269,6 +269,16 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 11. WHEN a vault with existing Metadata_Folder files is opened, THE Plugin SHALL load all existing folder metadata without data migration.
 12. THE Plugin SHALL keep `isDesktopOnly` set to `true` (D-05).
 13. FOR ALL tag paths, THE hash helper SHALL return a 64-character lowercase hexadecimal string equal to the SHA-256 of the UTF-8 tag path.
+14. WHEN `new TagNode(...)` creates folder metadata, THE FolderMetaStore SHALL register the entry in memory at once through `createStaged` and SHALL write the file in the background (D-55).
+15. WHEN `removeChildNode` deletes a tag folder, THE FolderMetaStore SHALL remove the entry from memory at once through `removeStaged` and SHALL move the file to `<vault>/.trash/TagNodeMetadata/` in the background (D-55).
+16. IF a background write started by `createStaged` fails, or a file with that name already exists on disk, THEN THE FolderMetaStore SHALL log the problem and SHALL take the entry out of memory again.
+17. IF a background file move started by `removeStaged` fails, THEN THE FolderMetaStore SHALL log the failure.
+18. WHEN `whenIdle` is called, THE FolderMetaStore SHALL resolve after every write started before the call has finished, and THE `recomputeTree` operation SHALL wait for background writes before it reads the store.
+19. IF an awaited write (update, rename or remove) fails, THEN THE FolderMetaStore SHALL leave the in-memory entry unchanged and SHALL return false.
+20. THE FolderMetaStore SHALL run all writes one after another through one write chain for the whole store, so that two read-modify-write steps cannot overlap.
+21. WHEN `load()` reads a file whose name is not the hash of the `path` stored inside the file, THE FolderMetaStore SHALL skip that file.
+22. THE FolderMetaStore SHALL drop one leading `#` from a tag path in one place before it computes the file name, so that existing files load unchanged.
+23. THE Lint_Pipeline SHALL enforce a `no-restricted-imports` rule that forbids imports of `fs`, `path`, `crypto` and `electron`, including the `node:` forms, in `src/`.
 
 ### Requirement 8: Release readiness (A6)
 

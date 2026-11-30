@@ -1,6 +1,7 @@
 import { App, TFile } from "obsidian";
 import { logger } from "./utils/logger";
 import { TreeRoot } from "./TreeRoot";
+import type { FolderMetaStore } from "./io/folderMetaStore";
 import { FileLeaf } from "./FileLeaf";
 import * as fileEditor from "./fileEditor";
 import type { ITagNode, IFileLeaf } from "./interfaces";
@@ -34,6 +35,11 @@ export class Orchestrator {
     private app: App;
     private treeRoot: TreeRoot;
     private plugin: TagFolderPlugin;
+
+    /** The folder metadata store (the files in `.TagNodeMeta`) that the tree uses. */
+    private get store(): FolderMetaStore {
+        return this.treeRoot.getStore();
+    }
 
     constructor(app: App, treeRoot: TreeRoot, plugin: TagFolderPlugin) {
         this.app = app;
@@ -439,7 +445,7 @@ export class Orchestrator {
                     if(folderTagPath != ""){
 
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccess = targetNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccess = await targetNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccess) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -565,7 +571,7 @@ export class Orchestrator {
 
                     if(folderTagPath != ""){
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccess = parentNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccess = await parentNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccess) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -792,7 +798,7 @@ export class Orchestrator {
                     // Call updateMeta function with jsonobject and replace
                     if (parentPath != ""){
 
-                        const updateSuccess = parentNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccess = await parentNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccess) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -805,7 +811,7 @@ export class Orchestrator {
                     jsonObjectTarget["name"] = newTagName
 
                     // Call updateMeta function with jsonobject and replace
-                    const updateSuccessTarget = targetNode.updateMeta(jsonObjectTarget, 'replace');
+                    const updateSuccessTarget = await targetNode.updateMeta(jsonObjectTarget, 'replace');
                     if (!updateSuccessTarget) {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: "Failed to update folder metadata" };
@@ -823,9 +829,7 @@ export class Orchestrator {
                             const newTagPath = newFolderTagPath + pathDiff;
                             
                             // Rename physical metadata file
-                            const renameSuccess = fileEditor.metadataRenameFile(
-                                this.app,
-                                oldTagPath,
+                            const renameSuccess = await this.store.rename(oldTagPath,
                                 newTagPath
                             );
                             if (!renameSuccess) {
@@ -837,9 +841,7 @@ export class Orchestrator {
                             const pathSegments = newTagPath.split('/');
                             const newName = pathSegments[pathSegments.length - 1];
                             
-                            const updateSuccess = fileEditor.metadataReplaceExistingProperty(
-                                this.app,
-                                newTagPath,
+                            const updateSuccess = await this.store.replace(newTagPath,
                                 {
                                     name: newName,
                                     path: newTagPath
@@ -1001,7 +1003,7 @@ export class Orchestrator {
                     
                     if (folderTagPath != ""){
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccess = tagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccess = await tagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccess) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -1192,7 +1194,7 @@ export class Orchestrator {
 
                     if(parentFolderTagPath != ""){
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccess = parentTagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccess = await parentTagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccess) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -1315,7 +1317,7 @@ export class Orchestrator {
                             tagNode.removeFile(filePath);
 
                             // Call updateMeta function with jsonobject and replace
-                            const updateSuccess = tagNode.updateMeta(jsonObject, 'replace');
+                            const updateSuccess = await tagNode.updateMeta(jsonObject, 'replace');
                             if (!updateSuccess) {
                                 if (owner){this.setInconsistencyFlag(false)}
                                 return { success: false, error: "Failed to update folder metadata" };
@@ -1419,7 +1421,7 @@ export class Orchestrator {
                     const renameResult = await this.renameFolder(mainFolderTagPath, finalMainName, false);
                     if (!renameResult.success) {
                         if (owner){this.setInconsistencyFlag(false)}
-                        return { success: false, error: `Failed to rename folder to avoid conflict: ${renameResult.error}` };
+                        return { success: false, error: `Failed to rename folder to avoid conflict: ${errorMessage(renameResult.error)}` };
                     }
                     // Update mainFolderTagPath after rename
                     const parentPath = sourceTagNode.getPath();
@@ -1471,7 +1473,7 @@ export class Orchestrator {
 
                     // Call updateMeta function with jsonobject and replace
                     if(sourceTagNode.getPath() != ""){
-                        const updateSuccessSource = sourceTagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccessSource = await sourceTagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccessSource) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -1481,7 +1483,7 @@ export class Orchestrator {
                     if(destinationTagNode.getPath() != ""){
 
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccessDestination = destinationTagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccessDestination = await destinationTagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccessDestination) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -1589,9 +1591,7 @@ export class Orchestrator {
                             const newTagPath = newMainFolderTagPath + pathDiff;
 
                             // Rename physical metadata file
-                            const renameSuccess = fileEditor.metadataRenameFile(
-                                this.app,
-                                oldTagPath,
+                            const renameSuccess = await this.store.rename(oldTagPath,
                                 newTagPath
                             );
                             if (!renameSuccess) {
@@ -1600,9 +1600,7 @@ export class Orchestrator {
                             }
                             
                             // Update metadata file path property
-                            const updateSuccess = fileEditor.metadataReplaceExistingProperty(
-                                this.app,
-                                newTagPath,
+                            const updateSuccess = await this.store.replace(newTagPath,
                                 { path: newTagPath,
                                 modified: newModifiedDate}
                             );
@@ -1810,7 +1808,7 @@ export class Orchestrator {
 
                     // Call updateMeta function with jsonobject and replace
                     if(sourceTagNode.getPath() != ""){
-                        const updateSuccessSource = sourceTagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccessSource = await sourceTagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccessSource) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -1818,7 +1816,7 @@ export class Orchestrator {
                     }
 
                     // Call updateMeta function with jsonobject and replace
-                    const updateSuccessDestination = destinationTagNode.updateMeta(jsonObject, 'replace');
+                    const updateSuccessDestination = await destinationTagNode.updateMeta(jsonObject, 'replace');
                     if (!updateSuccessDestination) {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: "Failed to update folder metadata" };
@@ -1935,7 +1933,7 @@ export class Orchestrator {
 
                     if (destinationFolderTagPath != ""){
                         // Call updateMeta function with jsonobject and replace
-                        const updateSuccessDestination = destinationTagNode.updateMeta(jsonObject, 'replace');
+                        const updateSuccessDestination = await destinationTagNode.updateMeta(jsonObject, 'replace');
                         if (!updateSuccessDestination) {
                             if (owner){this.setInconsistencyFlag(false)}
                             return { success: false, error: "Failed to update folder metadata" };
@@ -2011,7 +2009,7 @@ export class Orchestrator {
                 jsonObject["modified"] = newModifiedDate
 
                 // Call updateMeta function with jsonobject and replace
-                const updateSuccess = tagFolderNode.updateMeta(jsonObject, 'replace');
+                const updateSuccess = await tagFolderNode.updateMeta(jsonObject, 'replace');
                 if (!updateSuccess) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Failed to update folder metadata" };
@@ -2070,7 +2068,7 @@ export class Orchestrator {
                 jsonObject["modified"] = newModifiedDate
 
                 // Call updateMeta function with jsonobject and replace
-                const updateSuccess = tagFolderNode.updateMeta(jsonObject, 'replace');
+                const updateSuccess = await tagFolderNode.updateMeta(jsonObject, 'replace');
                 if (!updateSuccess) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Failed to update folder metadata" };
@@ -2133,7 +2131,7 @@ export class Orchestrator {
                 jsonObject["modified"] = newModifiedDate
 
                 // Call updateMeta function with jsonobject and replace
-                const updateSuccess = tagFolderNode.updateMeta(jsonObject, 'replace');
+                const updateSuccess = await tagFolderNode.updateMeta(jsonObject, 'replace');
                 if (!updateSuccess) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Failed to update folder metadata" };
@@ -2454,7 +2452,7 @@ export class Orchestrator {
                         const newTagPath = newFolderTagPath + pathDiff;
                         
                         // Read folder metadata file properties
-                        const metadata = fileEditor.metadataReadAllFrontmatter(this.app, oldTagPath);
+                        const metadata = (this.store.get(oldTagPath) ?? null);
                         
                         if (metadata) {
                             // Extract description and legend
@@ -2479,9 +2477,7 @@ export class Orchestrator {
                             
                             // Copy properties to new metadata file
                             if (Object.keys(propertiesToCopy).length > 0) {
-                                fileEditor.metadataReplaceExistingProperty(
-                                    this.app,
-                                    newTagPath,
+                                await this.store.replace(newTagPath,
                                     propertiesToCopy
                                 );
                             }
@@ -2500,7 +2496,7 @@ export class Orchestrator {
                 jsonObject["modified"] = newModifiedDate
                 
                 // Call updateMeta function with jsonobject and replace
-                const updateSuccess = parentTagNode.updateMeta(jsonObject, 'replace');
+                const updateSuccess = await parentTagNode.updateMeta(jsonObject, 'replace');
                 if (!updateSuccess) {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Failed to update folder metadata" };
@@ -2806,7 +2802,7 @@ export class Orchestrator {
                         const newTagPath = newFolderTagPath + pathDiff;
                         
                         // Read folder metadata file properties
-                        const metadata = fileEditor.metadataReadAllFrontmatter(this.app, oldTagPath);
+                        const metadata = (this.store.get(oldTagPath) ?? null);
                         
                         if (metadata) {
                             // Extract description and legend
@@ -2831,9 +2827,7 @@ export class Orchestrator {
 
                             // Copy properties to new metadata file
                             if (Object.keys(propertiesToCopy).length > 0) {
-                                fileEditor.metadataReplaceExistingProperty(
-                                    this.app,
-                                    newTagPath,
+                                await this.store.replace(newTagPath,
                                     propertiesToCopy
                                 );
                             }
@@ -2853,7 +2847,7 @@ export class Orchestrator {
                 
                 if(parentFolderTagPath != ""){
                     // Call updateMeta function with jsonobject and replace
-                    const updateSuccessSource = parentTagNode.updateMeta(jsonObject, 'replace');
+                    const updateSuccessSource = await parentTagNode.updateMeta(jsonObject, 'replace');
                     if (!updateSuccessSource) {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: "Failed to update folder metadata" };
@@ -2864,7 +2858,7 @@ export class Orchestrator {
 
                 if(destinationFolderTagPath != ""){
                     // Call updateMeta function with jsonobject and replace
-                    const updateSuccessDestination = destinationTagNode.updateMeta(jsonObject, 'replace');
+                    const updateSuccessDestination = await destinationTagNode.updateMeta(jsonObject, 'replace');
                     if (!updateSuccessDestination) {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: "Failed to update folder metadata" };
@@ -4434,7 +4428,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Pinned"
                 const key = "Pinned";
@@ -4448,9 +4442,7 @@ export class Orchestrator {
                         locked: false
                     };
                     
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -4468,9 +4460,7 @@ export class Orchestrator {
                             locked: false
                         };
                         
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4496,9 +4486,7 @@ export class Orchestrator {
                         };
 
 
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4547,7 +4535,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Pinned"
                 const key = "Pinned";
@@ -4561,9 +4549,7 @@ export class Orchestrator {
                         locked: false
                     };
                     
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -4587,9 +4573,7 @@ export class Orchestrator {
                         };
 
                         
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4614,9 +4598,7 @@ export class Orchestrator {
                             locked: false
                         };
                         
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4666,7 +4648,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Pinned"
                 const key = "Pinned";
@@ -4681,9 +4663,7 @@ export class Orchestrator {
                     };
 
                         
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -4710,9 +4690,7 @@ export class Orchestrator {
                         };
 
                         
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4729,9 +4707,7 @@ export class Orchestrator {
                         };
 
                         
-                        fileEditor.metadataReplaceExistingProperty(
-                            this.app,
-                            tagPath,
+                        await this.store.replace(tagPath,
                             updateContent
                         );
 
@@ -4781,7 +4757,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Pinned"
                 const key = "Pinned";
@@ -4793,7 +4769,7 @@ export class Orchestrator {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Folder is already locked" };
                 }
-                this.writeFolderPinned(tagPath, metadata !== null, true);
+                await this.writeFolderPinned(tagPath, metadata !== null, true);
 
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
@@ -4835,7 +4811,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Pinned"
                 const key = "Pinned";
@@ -4846,7 +4822,7 @@ export class Orchestrator {
                     if (owner){this.setInconsistencyFlag(false)}
                     return { success: false, error: "Folder is already unlocked" };
                 }
-                this.writeFolderPinned(tagPath, true, false);
+                await this.writeFolderPinned(tagPath, true, false);
 
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
@@ -5138,7 +5114,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Bookmarked"
                 const key = "Bookmarked";
@@ -5152,9 +5128,7 @@ export class Orchestrator {
 
                     
                     // Update file of metadata for tagnode
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5167,9 +5141,7 @@ export class Orchestrator {
 
                     
                     // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -5216,7 +5188,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Bookmarked"
                 const key = "Bookmarked";
@@ -5230,9 +5202,7 @@ export class Orchestrator {
                 // If Bookmarked is not present or if Bookmarked is false
                 if (currentValue == false) {
                     // Add Bookmarked as false
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5241,9 +5211,7 @@ export class Orchestrator {
                     return { success: false, error: "Bookmarked is already false" };
                 } else if (currentValue == undefined) {
                     // Add Bookmarked as false
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -5252,9 +5220,7 @@ export class Orchestrator {
                     return { success: false, error: "Bookmarked is already false" };
                 } else {
                     // Bookmarked is true, set it to false
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5298,7 +5264,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "Bookmarked"
                 const key = "Bookmarked";
@@ -5314,9 +5280,7 @@ export class Orchestrator {
                     updateContent[key] = true;
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5326,9 +5290,7 @@ export class Orchestrator {
                     updateContent[key] = true;
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -5338,9 +5300,7 @@ export class Orchestrator {
                     updateContent[key] = false;
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5364,24 +5324,24 @@ export class Orchestrator {
      * missing, so it cannot change an existing legend (that was the A4-12 bug). When the folder
      * has a metadata file the value is replaced; otherwise the file is created with it.
      */
-    private writeFolderLegend(tagPath: string, hasMetadataFile: boolean, legend: string, locked: boolean): void {
+    private async writeFolderLegend(tagPath: string, hasMetadataFile: boolean, legend: string, locked: boolean): Promise<void> {
         const updateContent: MetaRecord = {
             SelfLegend: { legend, locked },
         };
         if (hasMetadataFile) {
-            fileEditor.metadataReplaceExistingProperty(this.app, tagPath, updateContent);
+            await this.store.replace(tagPath, updateContent);
         } else {
-            fileEditor.metadataAddNewProperty(this.app, tagPath, updateContent);
+            await this.store.add(tagPath, updateContent);
         }
     }
 
     /** Writes a folder's `Pinned` value (see writeFolderLegend for why it picks replace or add). */
-    private writeFolderPinned(tagPath: string, hasMetadataFile: boolean, locked: boolean): void {
+    private async writeFolderPinned(tagPath: string, hasMetadataFile: boolean, locked: boolean): Promise<void> {
         const updateContent: MetaRecord = { Pinned: { pinned: true, locked } };
         if (hasMetadataFile) {
-            fileEditor.metadataReplaceExistingProperty(this.app, tagPath, updateContent);
+            await this.store.replace(tagPath, updateContent);
         } else {
-            fileEditor.metadataAddNewProperty(this.app, tagPath, updateContent);
+            await this.store.add(tagPath, updateContent);
         }
     }
 
@@ -5414,7 +5374,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
@@ -5437,7 +5397,7 @@ export class Orchestrator {
                     return { success: true };
                 }
 
-                this.writeFolderLegend(tagPath, metadata !== null, legendColor, false);
+                await this.writeFolderLegend(tagPath, metadata !== null, legendColor, false);
 
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
@@ -5477,7 +5437,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
@@ -5493,7 +5453,7 @@ export class Orchestrator {
                     return { success: false, error: "This folder has no legend color to remove" };
                 }
 
-                this.writeFolderLegend(tagPath, metadata !== null, "", false);
+                await this.writeFolderLegend(tagPath, metadata !== null, "", false);
 
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
@@ -5537,7 +5497,7 @@ export class Orchestrator {
                 const colorList = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", ""];
                 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
@@ -5570,9 +5530,7 @@ export class Orchestrator {
 
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -5591,9 +5549,7 @@ export class Orchestrator {
 
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5647,7 +5603,7 @@ export class Orchestrator {
 
                 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
@@ -5676,9 +5632,7 @@ export class Orchestrator {
 
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataAddNewProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.add(tagPath,
                         updateContent
                     );
 
@@ -5697,9 +5651,7 @@ export class Orchestrator {
 
 
                     // Update file of metadata for tagnode
-                    fileEditor.metadataReplaceExistingProperty(
-                        this.app,
-                        tagPath,
+                    await this.store.replace(tagPath,
                         updateContent
                     );
 
@@ -5749,7 +5701,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
@@ -5763,7 +5715,7 @@ export class Orchestrator {
                 }
                 const lockedColor = selfLegendValue ? selfLegendValue.legend ?? "" : legendColor;
 
-                this.writeFolderLegend(tagPath, metadata !== null, lockedColor, true);
+                await this.writeFolderLegend(tagPath, metadata !== null, lockedColor, true);
 
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
@@ -5805,7 +5757,7 @@ export class Orchestrator {
                 }
 
                 // Read metadata of tagnode
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Key is "SelfLegend"
                 const key = "SelfLegend";
@@ -5818,7 +5770,7 @@ export class Orchestrator {
                     return { success: false, error: "SelfLegend is already unlocked" };
                 }
 
-                this.writeFolderLegend(tagPath, true, selfLegendValue.legend ?? "", false);
+                await this.writeFolderLegend(tagPath, true, selfLegendValue.legend ?? "", false);
 
                 if (owner){this.setInconsistencyFlag(false)}
                 return { success: true };
@@ -6079,7 +6031,7 @@ export class Orchestrator {
                 }
 
                 // Read tagnode metadata
-                const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                const metadata = (this.store.get(tagPath) ?? null);
                 
                 // Extract SelfLegend property
                 const selfLegendValue = metadata ? metadata["SelfLegend"] : undefined;
@@ -6122,7 +6074,7 @@ export class Orchestrator {
                     }
 
                     // Read tagnode metadata
-                    const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                    const metadata = (this.store.get(tagPath) ?? null);
                     
                     // Extract Pinned property
                     const pinnedProperty = metadata?.["Pinned"];
@@ -6168,7 +6120,7 @@ export class Orchestrator {
                     }
 
                     // Read tagnode metadata
-                    const metadata = fileEditor.metadataReadAllFrontmatter(this.app, tagPath);
+                    const metadata = (this.store.get(tagPath) ?? null);
                     
                     // Extract Bookmarked property
                     const bookmarkedValue = metadata ? metadata["Bookmarked"] : undefined;
@@ -6250,7 +6202,7 @@ export class Orchestrator {
                     
 
                     // Call updateMeta function with jsonobject and replace
-                    const updateSuccessDestination = destinationTagNode.updateMeta(jsonObject, 'replace');
+                    const updateSuccessDestination = await destinationTagNode.updateMeta(jsonObject, 'replace');
                     if (!updateSuccessDestination) {
                         if (owner){this.setInconsistencyFlag(false)}
                         return { success: false, error: "Failed to update folder metadata" };
