@@ -129,7 +129,7 @@ Rules for every task (Requirement 19.10 to 19.12):
   - [x] 4.3 Handle errors in commands and `activateTagExplorerView` (A3-03)
     - Executed: pull-tags command shows "Open a note first." with no active file, and "Could not move tags into properties." on a `false` result or a thrown error; success shows nothing
     - Executed: command and ribbon call `openTagExplorer()` (`void`, `try/catch`), which shows "Could not open the tag explorer." on failure; `activateTagExplorerView` awaits `revealLeaf`
-    - Executed: `initializeTreeSafely()` wraps tree building on both startup paths (layout ready and the `resolved` listener): one Notice "Tag folder explorer could not build the tag tree.", services reset to null, no rejection
+    - Executed: `initializeTreeSafely()` wraps tree building on both startup paths (layout ready and the `resolved` listener, which A4-03 later removed): one Notice "Tag folder explorer could not build the tag tree.", services reset to null, no rejection
     - Messages were plain `new Notice(...)` here; task 4.5 (A3-05) moved them: the wording now lives in `utils/messages.ts` and the notices go through `utils/notify.ts`
     - Not done by design: `checkCallback` for the pull-tags command; it stays not done (D-30 was open then and is now decided: keep the command)
     - Tests: `src/__tests__/pluginCommands.test.ts` (9 of 12 fail on the old code); the `obsidian` test mock gained a recording `Plugin` and a `Notice` that remembers messages
@@ -236,13 +236,21 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Left unchecked until the manual parser comparison is recorded
     - _Requirements: 6.2, 6.3, 6.4, 6.16, 6.48, 6.49, 6.51_
 
-  - [ ] 7.3 Gate startup on metadata cache readiness (A4-03)
-    - Delay the initial tree build until the cache is ready; views show a not-ready state
-    - The refresh after the first `resolved` event must call `recomputeTree` (fresh, decided in A4-02) and never `TreeRoot.create` again
-    - _Requirements: 6.5, 6.50, 17.14_
+  - [ ] 7.3 Build the tree once at layout ready and show a building state (A4-03)
+    - Decision D-49 (plan option (a)): build once, do not wait for the metadata cache, and never rebuild on `resolved`
+    - Code state: `onload` calls `workspace.onLayoutReady` and builds the tree once with `TreeRoot.create` (cache, with a fresh read for notes without a cache entry, A4-02); no `resolvedLinks` check and no `resolved` listener, because `resolved` fires again after every edit and would rebuild the tree each time
+    - Code state: `TagFolderPlugin.getTreeStatus()` returns `building`, then `ready`, or `failed` when the build threw; the failure notice of A3-03 stays
+    - Code state: `TagExplorerView.doRender` mounts only when the tree, controller and model exist; otherwise it shows "Building tag tree..." or "The tag tree could not be built. Reload the plugin to try again." (`MESSAGES.treeBuilding`, `MESSAGES.treeUnavailable`) with the Obsidian class `pane-empty`, so no CSS was added; a saved layout keeps its navigation state through the placeholder
+    - Code state: when the build ends the plugin calls `renderIfNotMounted()` on every open view, inside the render queue, so two calls mount one component and a closed view mounts nothing
+    - Not changed on purpose: plan step 4 (build from `getMarkdownFiles()` and skip leaves for other file types; A7-01 pins that every file enters the file map; revisit in B6); a note whose persisted cache entry is older than the file keeps its old tags until A4-04 handles `changed`; the "model is not initialized" throw in `TagExplorer.svelte` stays and is unreachable
+    - Tests: `src/__tests__/viewMounting.test.ts` (placeholder, failed state, `renderIfNotMounted`, closed view) and `src/__tests__/pluginCommands.test.ts` (one build at layout ready, no `resolved` listener, status values)
+    - Manual checks added to `docs/manual-test-checklist.md` (tagged "after A4-03"): open the explorer right after launch, restore a saved layout, tree complete after startup in a large vault
+    - Left unchecked until the manual checks are recorded in the Run record (owner runs them)
+    - _Requirements: 6.5, 6.50, 6.52, 17.14_
 
   - [ ] 7.4 Debounce modify events and handle `metadataCache` `changed` (A4-04)
     - One sync per note per burst; sync after the re-parse
+    - Must also correct notes whose persisted cache entry is older than the file (edited while Obsidian was closed): the `changed` event after the re-parse fixes the tree, which A4-03 leaves showing the old tags (D-49, Req 6.52)
     - _Requirements: 6.6, 6.7_
 
   - [ ] 7.5 Validate clipboard payloads on paste (A4-05)
@@ -618,7 +626,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 17.3_
 
   - [ ] 17.3 Split `MainView` (B7-03)
-    - Components at most about 400 lines; busy state in the status bar; not-ready message
+    - Components at most about 400 lines; busy state in the status bar; keep the building and failed messages from A4-03
     - _Requirements: 17.4, 17.13, 17.14_
 
   - [ ] 17.4 Split `TagExplorer`, `TagTreeView` and `MetadataView` (B7-04)

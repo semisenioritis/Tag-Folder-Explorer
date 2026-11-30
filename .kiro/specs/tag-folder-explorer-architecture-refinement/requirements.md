@@ -6,7 +6,7 @@ Tag Folder Explorer is a desktop-only Obsidian community plugin (TypeScript, Sve
 
 This feature delivers the plan in `codebase_plan/`. Phase A fixes review warnings and correctness issues in place (A0 to A7). Phase B restructures the code base into layers with one-way dependencies (B1 to B8). The requirements honor the owner decisions in `codebase_plan/00_context_and_decisions/02_decisions_log.md` and the rules in `AGENTS.md`.
 
-Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-31 to D-34, D-37, D-40 and D-41) have a stated default behavior below. D-30, D-38 and D-39 are decided and are reflected in the requirements below. D-30 (owner): the command "Pull all tags from body into metadata" stays and is reimplemented so that it never writes the note body.
+Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-31 to D-34, D-37, D-40, D-41 and D-49) have a stated default behavior below. D-30, D-38 and D-39 are decided and are reflected in the requirements below. D-30 (owner): the command "Pull all tags from body into metadata" stays and is reimplemented so that it never writes the note body.
 
 D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tasks A4-12 to A4-17) and are reflected in the requirements below.
 
@@ -170,7 +170,7 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 2. WHEN the Plugin reads tags after a write, THE noteEditor SHALL read the note through `vault.read` and `parseYaml`, without `processFrontMatter` (D-21).
 3. WHEN the Plugin builds the first Tree after launch (`TreeRoot.create`, which calls `recomputeTree(settings, "cached")`), THE Plugin SHALL use the metadata cache for notes that have a cache entry and a direct read for notes without one.
 4. THE Plugin SHALL write tags and properties through `processFrontMatter` only.
-5. WHEN the metadata cache is not ready at startup, THE Plugin SHALL delay the initial Tree build until the cache reports readiness, and the views SHALL display a not-ready state.
+5. WHEN the workspace layout is ready at startup, THE Plugin SHALL build the Tree once through `TreeRoot.create`, without waiting for the metadata cache `resolved` event, and SHALL report the build status as building, ready or failed through `getTreeStatus()`. WHILE the status is building, THE views SHALL display "Building tag tree...", and IF the build fails, THEN THE views SHALL display "The tag tree could not be built. Reload the plugin to try again." and the failure notice of A3-03 SHALL stay. WHEN the build ends, THE Plugin SHALL render every open view that is not yet mounted, inside the render queue (D-49, A4-03).
 6. WHEN the metadata cache emits `changed` for a note, THE TreeSynchronizer SHALL sync that note after the re-parse.
 7. WHEN multiple modify events arrive for the same note within one burst, THE TreeSynchronizer SHALL run one sync for that note.
 8. IF the clipboard payload fails `isClipboardPayload`, THEN THE Plugin SHALL show a `Notice` and SHALL leave the Tree unchanged.
@@ -215,8 +215,9 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 47. THE Plugin SHALL NOT build the lock user interface in this feature, and SHALL keep the D-17 lock code, including variables that look unused, without deleting or renaming it.
 48. WHEN `recomputeTree` is called by any caller other than `TreeRoot.create`, THE Plugin SHALL read every note fresh through `vault.read` and `parseYaml`, so that the result is correct when the metadata cache is stale (A4-02).
 49. THE Plugin SHALL pass the read mode (`cached` or `fresh`) as a parameter down to `processFile`, and SHALL NOT store the read mode in a field, so that the mode of the first build cannot leak into a later call (A4-02).
-50. WHEN the metadata cache emits `resolved` for the first time after launch, THE Plugin SHALL refresh the Tree with a fresh `recomputeTree` and SHALL NOT call `TreeRoot.create` again (A4-03).
+50. THE Plugin SHALL NOT register a listener for the metadata cache `resolved` event, SHALL NOT rebuild or refresh the Tree on `resolved`, and SHALL NOT call `TreeRoot.create` more than once per load, because `resolved` fires again after every edit (D-49, A4-03).
 51. THE noteEditor read helpers `readAllFileYaml`, `readSpecificYamlSection`, `extractAllTagsFromYaml` and `hasFrontMatter` SHALL NOT call `processFrontMatter` with a read-only callback, and the cached and fresh readers `readFrontmatterCached`, `readFrontmatterFresh` and `readFrontmatter(app, file, mode)` SHALL live in `utils/frontmatter.ts` (A4-02).
+52. WHEN the persisted metadata cache entry of a note is older than the note file at the first Tree build, THE TreeSynchronizer SHALL correct the note through the `changed` handler of A4-04, and until then THE Tree MAY show the old tags of that note (D-49).
 
 ### Requirement 7: Folder metadata storage through the vault adapter (A5)
 
@@ -402,7 +403,7 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 11. THE `TagExplorerView` SHALL live in `ui/TagExplorerView.ts` and SHALL await unmount before re-mounting.
 12. THE Plugin SHALL contain no debug logging and no commented-out blocks in components.
 13. WHEN the OperationLock is busy, THE status bar SHALL display the busy state.
-14. WHILE the metadata cache is not ready, THE Svelte views SHALL display a not-ready message.
+14. WHILE the Tree build status is building, THE Svelte views SHALL display "Building tag tree...", IF the build fails, THEN THE Svelte views SHALL display "The tag tree could not be built. Reload the plugin to try again.", and WHEN the build ends, THE Svelte views that were opened earlier SHALL render the Tree (D-49).
 
 ### Requirement 18: Naming, formatting and documentation (B8)
 

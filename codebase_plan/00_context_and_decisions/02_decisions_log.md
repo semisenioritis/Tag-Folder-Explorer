@@ -52,6 +52,7 @@ Status values: **Decided** (owner confirmed), **Default** (proposed by the plan,
 | D-46 | Status readers and the flag | **Decided (owner confirmed it is a bug).** The legend and pinned readers took the flag, so parallel row reads returned blanks for every row but the first. No reader touches the flag, in A4, not at B1-02. Task A4-16 | Decided | Owner |
 | D-47 | Accepted quirks | **Decided (owner).** A bookmark remove on an unbookmarked folder returns "already false" and leaves `false` stored: kept, it is accurate. Empty lists left in a note's YAML after removing the last entry: kept | Decided | Owner |
 | D-48 | Lock and unlock | **Decided (owner).** The lock must work, as a safe state machine: every lock and unlock is a checked transition applied in one step, refused calls write nothing, unlock returns exactly to the previous state, a tag path is never owned and locked at once. The lock UI is still not built (D-17). Task A4-17 | Decided | Owner |
+| D-49 | When the tree is built at startup | **Default (plan option (a), A4-03).** Build once at layout ready, using the metadata cache and a fresh read for notes without a cache entry. Do not wait for `resolved` (it fires again after every edit). Views opened earlier show a message and render when the build ends. Notes whose stored cache entry is older than the file are corrected by the `changed` handler of A4-04 | Default | Plan |
 
 ## Items the owner has not answered yet
 

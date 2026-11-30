@@ -26,7 +26,6 @@ import { mount, unmount } from "svelte";
 import { DEFAULT_SETTINGS, TagFolderSettingTab } from "./settings";
 import type { TagFolderPluginSettings } from "./settings";
 
-
 export class TagExplorerView extends ItemView {
 	component: TagExplorerApi | undefined;
 	plugin: TagFolderPlugin;
@@ -169,6 +168,18 @@ export class TagExplorerView extends ItemView {
 		return this.rendering;
 	}
 
+	/**
+	 * Called when the tag tree has been built (or has failed to build). Renders the view if it is
+	 * showing the placeholder. A view that already has a component is left alone.
+	 */
+	renderIfNotMounted(): Promise<void> {
+		// The check runs inside the queue, so two calls in a row mount one component, not two.
+		this.rendering = this.rendering
+			.catch(() => undefined)
+			.then(() => (this.component ? undefined : this.doRender()));
+		return this.rendering;
+	}
+
 	/** Remove the mounted component and wait until Svelte has finished removing it. */
 	private async unmountComponent(): Promise<void> {
 		const old = this.component;
@@ -186,6 +197,20 @@ export class TagExplorerView extends ItemView {
 		if (this.closed) return;
 
 		this.contentEl.empty();
+
+		// A view opened before the tree is built (or restored from a saved layout) has no services yet.
+		// It shows a message and is rendered again when the build ends (see renderIfNotMounted).
+		const plugin = this.plugin;
+		if (!plugin.treeRoot || !plugin.controller || !plugin.model) {
+			this.contentEl.createDiv({
+				cls: "pane-empty",
+				text:
+					plugin.getTreeStatus() === "failed"
+						? MESSAGES.treeUnavailable
+						: MESSAGES.treeBuilding,
+			});
+			return;
+		}
 
 		// Get initial tree data with version
 		const treeData = this.plugin.treeRoot?.getSortedTree();
@@ -248,6 +273,12 @@ export default class TagFolderPlugin extends Plugin {
 	 */
 	private tagExplorerInconsistentState: boolean = false;
 
+	/**
+	 * Whether the tag tree is still being built, is ready, or failed to build. It starts as building,
+	 * and the build at layout ready sets it to ready or failed. A view opened before that shows a
+	 * message instead of mounting (A4-03).
+	 */
+	private treeStatus: "building" | "ready" | "failed" = "building";
 	treeRoot: TreeRoot | null = null;
 	controller: ControllerInterface | null = null;
 	model: ModelInterface | null = null;
@@ -268,21 +299,13 @@ export default class TagFolderPlugin extends Plugin {
 
 		this.registerView(VIEW_TYPE_TAG_EXPLORER, (leaf) => new TagExplorerView(leaf, this));
 
-		// Wait for the metadata cache to be fully resolved before computing the tree
-		// The metadata cache is populated asynchronously after vault load,
-		// so we need to wait for it to be ready before building the tag tree
+		// Build the tree once, when the workspace is ready. It does not wait for Obsidian to finish
+		// indexing the notes: the build reads each note's properties from the metadata cache and reads
+		// the note itself when the cache has no entry for it yet (A4-02). Notes that change later are
+		// picked up by the vault events. (The old code waited for `resolvedLinks`, which is always set,
+		// and for a `resolved` event that also fires after every later edit.)
 		this.app.workspace.onLayoutReady(async () => {
-			// Check if metadata cache is already resolved
-			if (this.app.metadataCache.resolvedLinks) {
-				await this.initializeTreeSafely();
-			} else {
-				// Wait for the metadata cache to finish resolving
-				const resolveRef = this.app.metadataCache.on("resolved", async () => {
-					await this.initializeTreeSafely();
-					this.app.metadataCache.offref(resolveRef);
-				});
-				this.registerEvent(resolveRef);
-			}
+			await this.initializeTreeSafely();
 		});
 
 		this.addRibbonIcon("folder-tree", "Open tag explorer", () => {
@@ -339,12 +362,36 @@ export default class TagFolderPlugin extends Plugin {
 	private async initializeTreeSafely(): Promise<void> {
 		try {
 			await this.initializeTree();
+			this.treeStatus = "ready";
 		} catch (error) {
 			this.treeRoot = null;
 			this.controller = null;
 			this.model = null;
+			this.treeStatus = "failed";
 			notifyError(MESSAGES.buildTreeFailed, error);
 		}
+		// Views opened before this point are showing a message. Tell them to render.
+		await this.renderWaitingViews();
+	}
+
+	/** Gives every open view the chance to leave its placeholder. One failing view does not stop the others. */
+	private async renderWaitingViews(): Promise<void> {
+		const results = await Promise.allSettled(
+			[...this.activeViews].map((view) => view.renderIfNotMounted()),
+		);
+		for (const result of results) {
+			if (result.status === "rejected") {
+				logger.error(
+					"A tag explorer view could not render after the tree was built:",
+					result.reason,
+				);
+			}
+		}
+	}
+
+	/** Whether the tag tree is being built, is ready, or failed to build. */
+	getTreeStatus(): "building" | "ready" | "failed" {
+		return this.treeStatus;
 	}
 
 	/**

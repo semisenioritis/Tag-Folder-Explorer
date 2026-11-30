@@ -181,6 +181,42 @@ describe("the initial tree build", () => {
 	});
 });
 
+describe("a launch build while Obsidian is still indexing (A4-03)", () => {
+	const notes = {
+		"a.md": { frontmatter: { tags: ["x", "x/y"] } },
+		"b.md": { frontmatter: { tags: ["z"] } },
+		"c.md": {},
+		"d.md": { frontmatter: { tags: ["x"] } },
+	};
+
+	it("gives the same tree as a build after indexing, because notes without a cache entry are read from disk", async () => {
+		vault = createFakeVault(notes);
+		const complete = (await TreeRoot.create(vault.app, settings)).getSortedTree(true);
+		vault.dispose();
+
+		vault = createFakeVault(notes);
+		vault.uncached.add("a.md");
+		vault.uncached.add("c.md");
+		vault.uncached.add("d.md");
+		const indexing = (await TreeRoot.create(vault.app, settings)).getSortedTree(true);
+
+		expect(indexing).toEqual(complete);
+		expect([...vault.readCalls].sort()).toEqual(["a.md", "c.md", "d.md"]);
+	});
+
+	it("gives the same tree when no note is indexed yet", async () => {
+		vault = createFakeVault(notes);
+		const complete = (await TreeRoot.create(vault.app, settings)).getSortedTree(true);
+		vault.dispose();
+
+		vault = createFakeVault(notes);
+		for (const path of Object.keys(notes)) vault.uncached.add(path);
+		const none = (await TreeRoot.create(vault.app, settings)).getSortedTree(true);
+
+		expect(none).toEqual(complete);
+	});
+});
+
 describe("recomputeTree after launch", () => {
 	it("reads every note from disk by default, so a stale cache does not matter", async () => {
 		vault = createFakeVault({

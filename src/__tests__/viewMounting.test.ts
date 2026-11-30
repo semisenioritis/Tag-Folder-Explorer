@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
 	manual: false,
 	pending: [] as Array<() => void>,
 	failNextMount: false,
+	/** Text of the placeholder elements the view created. */
+	shown: [] as string[],
 }));
 
 vi.mock("svelte", () => ({
@@ -74,9 +76,10 @@ async function settleAll(until: Promise<unknown>[]): Promise<void> {
 function makeView() {
 	const plugin = {
 		settings: {},
-		controller: null,
-		model: null,
-		treeRoot: null,
+		controller: {} as unknown,
+		model: {} as unknown,
+		treeRoot: { getSortedTree: () => ({}) } as unknown,
+		getTreeStatus: (): "building" | "ready" | "failed" => "ready",
 		getTreeVersion: () => 0,
 		addViewInstance: vi.fn(),
 		removeViewInstance: vi.fn(),
@@ -87,7 +90,13 @@ function makeView() {
 		},
 	};
 	const view = new TagExplorerView(leaf as never, plugin as never);
-	(view as unknown as { contentEl: unknown }).contentEl = { empty: () => h.log.push("empty") };
+	(view as unknown as { contentEl: unknown }).contentEl = {
+		empty: () => h.log.push("empty"),
+		createDiv: (options: { text?: string }) => {
+			h.shown.push(options.text ?? "");
+			return {};
+		},
+	};
 	return { view, plugin };
 }
 
@@ -99,6 +108,7 @@ beforeEach(() => {
 	h.manual = false;
 	h.pending.length = 0;
 	h.failNextMount = false;
+	h.shown.length = 0;
 });
 
 describe("TagExplorerView mounting", () => {
@@ -213,5 +223,111 @@ describe("TagExplorerView mounting", () => {
 
 		await view.onOpen();
 		expect(h.live.size).toBe(1);
+	});
+});
+
+describe("TagExplorerView before the tag tree is ready", () => {
+	function notReady(status: "building" | "failed") {
+		const made = makeView();
+		made.plugin.controller = null as never;
+		made.plugin.model = null as never;
+		made.plugin.treeRoot = null as never;
+		made.plugin.getTreeStatus = () => status;
+		return made;
+	}
+
+	it("shows a loading message and mounts nothing while the tree is being built", async () => {
+		const { view } = notReady("building");
+		await view.onOpen();
+		expect(h.live.size).toBe(0);
+		expect(h.log).toContain("empty");
+		expect(h.shown).toEqual(["Building tag tree..."]);
+	});
+
+	it("shows that the build failed, and mounts nothing", async () => {
+		const { view } = notReady("failed");
+		await view.onOpen();
+		expect(h.live.size).toBe(0);
+		expect(h.shown).toEqual([
+			"The tag tree could not be built. Reload the plugin to try again.",
+		]);
+	});
+
+	it("restoring a saved layout before the tree is ready keeps the saved navigation, and mounts later with it", async () => {
+		const { view, plugin } = notReady("building");
+		await view.setState(
+			{ currentPath: "a/b", backPaths: ["x"], forwardPaths: [] },
+			{} as never,
+		);
+		await view.onOpen();
+		expect(h.live.size).toBe(0);
+		expect(view.getState()).toMatchObject({ currentPath: "a/b", backPaths: ["x"] });
+
+		plugin.controller = {} as never;
+		plugin.model = {} as never;
+		plugin.treeRoot = { getSortedTree: () => ({}) } as never;
+		plugin.getTreeStatus = () => "ready";
+		await view.renderIfNotMounted();
+
+		expect(h.live.size).toBe(1);
+		expect(view.getState()).toMatchObject({ currentPath: "a/b", backPaths: ["x"] });
+	});
+
+	it("renderIfNotMounted mounts once the services exist, and replaces the loading message", async () => {
+		const { view, plugin } = notReady("building");
+		await view.onOpen();
+		plugin.controller = {} as never;
+		plugin.model = {} as never;
+		plugin.treeRoot = { getSortedTree: () => ({}) } as never;
+		plugin.getTreeStatus = () => "ready";
+
+		await view.renderIfNotMounted();
+
+		expect(h.live.size).toBe(1);
+		expect(h.log.filter((l) => l.startsWith("mount"))).toHaveLength(1);
+	});
+
+	it("renderIfNotMounted does nothing when a component is already mounted", async () => {
+		const { view } = makeView();
+		await view.onOpen();
+		const before = [...h.log];
+
+		await view.renderIfNotMounted();
+
+		expect(h.log).toEqual(before);
+		expect(h.live.size).toBe(1);
+	});
+
+	it("renderIfNotMounted on a view that was closed mounts nothing", async () => {
+		const { view } = notReady("building");
+		await view.onOpen();
+		await view.onClose();
+		const { plugin } = {
+			plugin: (view as unknown as { plugin: Record<string, unknown> }).plugin,
+		};
+		plugin.controller = {};
+		plugin.model = {};
+		plugin.treeRoot = { getSortedTree: () => ({}) };
+		plugin.getTreeStatus = () => "ready";
+
+		await view.renderIfNotMounted();
+
+		expect(h.live.size).toBe(0);
+	});
+
+	it("two tree-ready calls in a row mount one component", async () => {
+		const { view, plugin } = notReady("building");
+		await view.onOpen();
+		plugin.controller = {} as never;
+		plugin.model = {} as never;
+		plugin.treeRoot = { getSortedTree: () => ({}) } as never;
+		plugin.getTreeStatus = () => "ready";
+
+		await Promise.all([view.renderIfNotMounted(), view.renderIfNotMounted()]);
+
+		expect(h.live.size).toBe(1);
+		expect(h.maxLive).toBe(1);
+		// mounted once, not mounted and then replaced
+		expect(h.log.filter((l) => l.startsWith("mount"))).toHaveLength(1);
 	});
 });
