@@ -4531,8 +4531,6 @@ export class Orchestrator {
                             locked: false
                         };
 
-                        const newModifiedDate = new Date().toISOString()
-                        updateContent["modified"] = newModifiedDate
 
                         fileEditor.metadataReplaceExistingProperty(
                             this.app,
@@ -4624,8 +4622,6 @@ export class Orchestrator {
                             pinned: false
                         };
 
-                        const newModifiedDate = new Date().toISOString()
-                        updateContent["modified"] = newModifiedDate
                         
                         fileEditor.metadataReplaceExistingProperty(
                             this.app,
@@ -4720,8 +4716,6 @@ export class Orchestrator {
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
                         
                     fileEditor.metadataAddNewProperty(
                         this.app,
@@ -4751,8 +4745,6 @@ export class Orchestrator {
                             locked: false
                         };
 
-                        const newModifiedDate = new Date().toISOString()
-                        updateContent["modified"] = newModifiedDate
                         
                         fileEditor.metadataReplaceExistingProperty(
                             this.app,
@@ -4772,8 +4764,6 @@ export class Orchestrator {
                             locked: false
                         };
 
-                        const newModifiedDate = new Date().toISOString()
-                        updateContent["modified"] = newModifiedDate
                         
                         fileEditor.metadataReplaceExistingProperty(
                             this.app,
@@ -4842,8 +4832,6 @@ export class Orchestrator {
                         locked: true
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
                     
                     fileEditor.metadataAddNewProperty(
                         this.app,
@@ -4867,8 +4855,6 @@ export class Orchestrator {
                         locked: true
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
                     
                     fileEditor.metadataReplaceExistingProperty(
                         this.app,
@@ -4890,8 +4876,6 @@ export class Orchestrator {
                         locked: true
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
                     
                     fileEditor.metadataReplaceExistingProperty(
                         this.app,
@@ -4960,8 +4944,6 @@ export class Orchestrator {
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
                     
                     fileEditor.metadataAddNewProperty(
                         this.app,
@@ -4982,8 +4964,6 @@ export class Orchestrator {
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
                     
                     fileEditor.metadataReplaceExistingProperty(
                         this.app,
@@ -5305,8 +5285,6 @@ export class Orchestrator {
                     const updateContent: MetaRecord = {};
                     updateContent[key] = true;
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
                     
                     // Update file of metadata for tagnode
                     fileEditor.metadataReplaceExistingProperty(
@@ -5322,8 +5300,6 @@ export class Orchestrator {
                     const updateContent: MetaRecord = {};
                     updateContent[key] = true;
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
                     
                     // Update file of metadata for tagnode
                     fileEditor.metadataAddNewProperty(
@@ -5385,8 +5361,6 @@ export class Orchestrator {
                 const updateContent: MetaRecord = {};
                 updateContent[key] = false;
 
-                const newModifiedDate = new Date().toISOString()
-                updateContent["modified"] = newModifiedDate
 
                 // If Bookmarked is not present or if Bookmarked is false
                 if (currentValue == false) {
@@ -5468,8 +5442,6 @@ export class Orchestrator {
                 // Prepare update content
                 const updateContent: MetaRecord = {};
 
-                const newModifiedDate = new Date().toISOString()
-                updateContent["modified"] = newModifiedDate
 
                 // If Bookmarked is not present or if Bookmarked is false
                 if (currentValue == false) {
@@ -5530,7 +5502,6 @@ export class Orchestrator {
     private writeFolderLegend(tagPath: string, hasMetadataFile: boolean, legend: string, locked: boolean): void {
         const updateContent: MetaRecord = {
             SelfLegend: { legend, locked },
-            modified: new Date().toISOString(),
         };
         if (hasMetadataFile) {
             fileEditor.metadataReplaceExistingProperty(this.app, tagPath, updateContent);
@@ -5722,8 +5693,6 @@ export class Orchestrator {
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
 
                     // Update file of metadata for tagnode
                     fileEditor.metadataAddNewProperty(
@@ -5745,8 +5714,6 @@ export class Orchestrator {
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
 
                     // Update file of metadata for tagnode
                     fileEditor.metadataReplaceExistingProperty(
@@ -5832,8 +5799,6 @@ export class Orchestrator {
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
 
                     // Update file of metadata for tagnode
                     fileEditor.metadataAddNewProperty(
@@ -5855,8 +5820,6 @@ export class Orchestrator {
                         locked: false
                     };
 
-                    const newModifiedDate = new Date().toISOString()
-                    updateContent["modified"] = newModifiedDate
 
                     // Update file of metadata for tagnode
                     fileEditor.metadataReplaceExistingProperty(

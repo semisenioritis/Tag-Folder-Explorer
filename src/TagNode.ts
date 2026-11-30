@@ -225,12 +225,13 @@ export class TagNode implements ITagNode {
 				fs.mkdirSync(metaFolderPath, { recursive: true });
 			}
 
-			// Create initial metadata object
+			// Create initial metadata object (created and modified are the same instant)
+			const now = new Date().toISOString();
 			const metadataObject = {
 				path: this.path,
 				name: this.name,
-				created: new Date().toISOString(),
-				modified: new Date().toISOString(),
+				created: now,
+				modified: now,
 				description: "",
 				legend: {
 					Red: "",

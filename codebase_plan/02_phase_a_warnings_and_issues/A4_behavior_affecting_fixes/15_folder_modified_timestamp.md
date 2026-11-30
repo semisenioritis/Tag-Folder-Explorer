@@ -52,3 +52,13 @@ Visible: dates in the "Last Mod Time" column move forward when a folder's attrib
 ## Depends on
 
 A7-03. Do it before A4-12 and A4-17 or together with them, so those tests can assert `modified` as well.
+
+
+## Result (done)
+- The rule lives in one function, `writeFolderJson` in `fileEditor.ts`, used by `metadataAddNewProperty`, `metadataReplaceExistingProperty`, `metadataAppendToProperty` and `metadataRemoveSpecificProperty`. A write that changes a value sets `modified` to now inside the same write. A write that would store what is already stored (same values, key already there, key to remove not there, empty payload on a missing file) is not done at all. A `modified` value that a caller passes next to other keys is ignored. `created` is never touched. `metadataRenameFile` only moves the file; the name and path rewrite that follows it refreshes `modified`.
+- A payload that holds only `modified` is kept as an explicit touch. The structural operations (move, copy, rename, create, remove) use it to mark the old and new parent folders as changed, as they did before. This is the one way a caller can still refresh `modified` without changing a value.
+- `TagNode.createNewMeta` writes `created` and `modified` as the same instant.
+- The 18 `updateContent["modified"]` lines in the attribute methods and the one in `writeFolderLegend` were removed. The `jsonObject["modified"]` lines of the structural operations stay: they are the touches above, or they sit next to real values and are ignored.
+- Which write paths refreshed `modified` before, per the plan's request: the first value of any attribute (legend, pinned, bookmark, lock) did not; replace paths did; two pinned branches (add on a pinned folder without a `locked` field, remove on an unpinned folder) did not; description, Raindrop link, rename, create, move and duplicate/recreate did, because their callers added it. Now all of them refresh exactly when a value changes.
+- Visible effects: the first pin, bookmark or color on a folder moves its Modified date. Saving an unchanged description no longer moves it. A refused call never moves it. One accepted quirk (D-47): bookmark remove on a folder that was never bookmarked is refused but stores `Bookmarked: false`, which is a new key, so that first call moves Modified; the second does not.
+- Tests: `folderModified.test.ts` (49 tests; the rule for all 14 attribute calls from two starting states, each write function, and the orchestrator write paths: description, Raindrop link, rename, move, create). It replaces the old "current behavior" table in `attributeProtocol.test.ts`. `folderMetadataFile.test.ts` now ignores `modified` when it compares stored JSON.
