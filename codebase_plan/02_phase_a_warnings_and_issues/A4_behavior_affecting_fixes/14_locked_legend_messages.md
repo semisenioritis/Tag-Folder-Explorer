@@ -30,3 +30,8 @@ Text only.
 ## Depends on
 
 A7-03.
+
+## Result (done)
+- `cycleLegendOfFile` and `updateLegendOfFile` now build the refusal with a template literal, so the text is `File has locked tag path: <lockedTagPath>` with the real value (for example `File has locked tag path: <lock icon>/ work`).
+- Grep over `src/*.ts` for `"...${..."` inside plain quotes: exactly these two placeholders, no others. (Other hits are template literals that contain an apostrophe.)
+- Tests: the two scenarios in `attributeScenarios.ts` now expect the filled-in text (they fail on the old code).

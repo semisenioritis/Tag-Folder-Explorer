@@ -105,9 +105,8 @@ export const scenarios: Scenario[] = [
 			// a locked entry under any color refuses a set (A4-13)
 			no("add", ALREADY_LOCKED, { Red: [L] }, "Blue"),
 			no("remove", HAS_LOCKED, { Red: [L] }, "Red"),
-			// current behavior (fixed in A4-14): this message is a plain string, so the placeholder is not filled in
-			no("cycle", "File has locked tag path: ${lockedTagPath}", { Red: [L] }),
-			no("update", "File has locked tag path: ${lockedTagPath}", { Red: [L] }, "Blue"),
+			no("cycle", HAS_LOCKED, { Red: [L] }),
+			no("update", HAS_LOCKED, { Red: [L] }, "Blue"),
 			ok("unlock", { Red: [O] }, "Red"),
 			no("unlock", "Legend is already unlocked", { Red: [O] }, "Red"),
 			ok("remove", {}, "Red"),

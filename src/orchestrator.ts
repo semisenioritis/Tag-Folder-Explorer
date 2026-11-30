@@ -3571,7 +3571,7 @@ export class Orchestrator {
                         }else {
                             // need to notify with a return that lock is present so no mod
                             successStatus = false
-                            successStatusReason = "File has locked tag path: ${lockedTagPath}"      
+                            successStatusReason = `File has locked tag path: ${lockedTagPath}`      
                         }
                         
                     }
@@ -3742,7 +3742,7 @@ export class Orchestrator {
                         }else {
                             // need to notify with a return that lock is present so no mod
                             successStatus = false
-                            successStatusReason = "File has locked tag path: ${lockedTagPath}"      
+                            successStatusReason = `File has locked tag path: ${lockedTagPath}`      
                         }
                         
                     }
