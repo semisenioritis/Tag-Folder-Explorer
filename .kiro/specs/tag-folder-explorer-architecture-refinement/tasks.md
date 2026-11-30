@@ -11,7 +11,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - A task that changes behavior states the change and names the covering test or Manual_Checklist item.
 - Each sub-phase overview in `codebase_plan/` records the lint finding count before and after.
 - D-30 is decided (owner): the pull-tags command stays and is reimplemented so that it never writes the note body (task 7.9).
-- Open decisions keep their default behavior: D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides), D-41 (keep the current behavior for tag segments with a space, which `addChildNode` rewrites but callers look up by the typed name; record it as a test in A7-01 and A7-02; do not fix without the owner's go-ahead).
+- Open decisions keep their default behavior: D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides), D-41 (keep the current behavior for tag segments with a space, which `addChildNode` rewrites but callers look up by the typed name; record it as a test in A7-01 and A7-02; do not fix without the owner's go-ahead), D-49 (build the tree once at layout ready, see task 7.3), D-51 (paste skips items that no longer exist, pastes the rest and lists the skipped items; see task 7.5).
 - D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Do not delete, rename, annotate or refactor the unused variables and the unenforced lock checks. The lock code is fixed, not deleted: A4-12 and A4-17 change what it does (tasks 7.17 and 7.22). The lock user interface is still not built. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 - D-42 to D-48 are decided (D-35 is superseded by D-42): the folder legend set, clear, lock and unlock really write (A4-12); a note holds one legend color per tag path (A4-13); the locked-legend message names the tag path (A4-14); `modified` is set in one place, the write layer (A4-15); the status readers do not take the flag (A4-16); lock and unlock are checked state transitions (A4-17, D-48). The D-47 quirks stay as current behavior and have no task: a bookmark remove on an unbookmarked folder returns "already false", and empty lists stay in a note's YAML. The A7-03 table changes only through A4-12 to A4-17 (Req 5.12).
@@ -156,7 +156,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Executed: `UserMessageError` in `types/result.ts` (`InvalidNameError` is one); `reportFailure` shows it as written without logging a fault, maps `BUSY_ERROR` to "Another action is still running. Try again in a moment.", and logs anything else and shows "Action failed: <reason>"
     - Executed: the 47 operations that returned the text "Inconsistency flag is true" return the `BUSY_ERROR` constant (same text); operations show no notices themselves, because a read such as `readLegendStatusOfFile` is called once per row and would flash a notice per row
     - Applied in: `main.ts` (pull-tags command, opening the explorer, building the tree), all modal confirm handlers, the pin, legend and folder duplication actions of `MainView`, the seven drag-and-drop calls of `TagExplorer`, the four saves of `MetadataView`, and an invalid Raindrop link
-    - Deliberately not applied: copy, cut and paste (no UI calls them yet; A4-05 adds the notices), `revealFileInNavigation` (no `Result` yet; B4-06), failures of external sync (logged only) and reads
+    - Deliberately not applied: copy, cut and paste (no UI calls them yet; A4-05 added `reportPasteResult` for the paste control), `revealFileInNavigation` (no `Result` yet; B4-06), failures of external sync (logged only) and reads
     - Tests: `notify.test.ts`, `busyRejection.test.ts` (18 operations refuse with `BUSY_ERROR` and touch neither the flag nor the tree) and additions to `modalConfirm.test.ts`; there are no Svelte component tests, the wiring is checked by `svelte-check`, the build and the "Notices (A3-05)" section of `docs/manual-test-checklist.md`
     - Lint: unchanged at 51 total and 21 non-svelte findings (A3-05 is about behavior, not a lint rule)
     - _Requirements: 4.6, 4.7, 4.22 to 4.36_
@@ -192,7 +192,7 @@ Rules for every task (Requirement 19.10 to 19.12):
   - [x] 6.5 Write the manual test checklist (A7-05)
     - Executed: `docs/manual-test-checklist.md` exists with the sections Test vault, Startup and view, Tags and tree, File and folder operations, Naming and dialogs, Attributes, Folder metadata storage, UI and accessibility, Notices (A3-05), Release and Run record
     - Items for later behavior are marked "(after ...)" or "current behavior"; the "Notices (A3-05)" section is kept
-    - Clipboard (copy, cut, paste), hard delete and the lock UI cannot be tested by hand (no UI yet); unit tests cover them
+    - Clipboard (copy, cut, paste), hard delete and the lock UI cannot be tested by hand (no UI yet); unit tests cover them; A4-05 added the paste checks to run once the controls exist
     - _Requirements: 5.7, 5.8, 5.9, 5.13, 5.14, 4.36_
 
   - [ ]* 6.6 Write property test for the `FolderMetadata` round trip
@@ -262,9 +262,15 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 6.6, 6.7, 6.52 to 6.62_
 
   - [ ] 7.5 Validate clipboard payloads on paste (A4-05)
-    - Show a `Notice` and leave the tree unchanged on an invalid payload
-    - When wiring copy, cut and paste, add "Nothing to paste" and "Clipboard does not contain tag folder items" to `MESSAGES` in `utils/messages.ts`
-    - _Requirements: 6.8, 4.34_
+    - Show a `Notice` and leave the tree unchanged when the clipboard cannot be read, holds no payload, holds an invalid payload or holds too many items
+    - Decision D-51 (Default, plan): paste with items that no longer exist skips them, pastes the rest and lists the skipped items in the result with a one-line notice; if nothing is left, paste fails with "None of the copied items can be pasted here." and changes nothing; the `blind` parameter is removed from `pasteFilesAndFolders` (orchestrator and controller); sub-operations that fail halfway are not reported yet (B4-04)
+    - Code state: `types/clipboard.ts` has `CLIPBOARD_TYPE`, `MAX_CLIPBOARD_ITEMS` (10,000) and `readClipboardPayload(items)`, which answers `ok`, `none`, `invalid` or `too-large` and never throws; copy, cut and paste use the one constant
+    - Code state: `pasteFilesAndFolders` returns "Could not read the clipboard." (unreadable, cause logged), "Nothing to paste.", "The clipboard does not contain tag folder items." and "Too many items to paste. The limit is 10,000." (size check before any item is looked at); items that no longer exist or would be pasted into themselves or their own subfolders are skipped and listed in `invalidFiles` and `invalidFolders`, and the paste succeeds carrying the lists; every return releases the lock flag; errors are `UserMessageError`s
+    - Code state: `utils/notify.ts` has `reportPasteResult(result)`: a failure shows its message, a success shows nothing unless items were skipped, then "Skipped N items that no longer exist or cannot be pasted here."; the paste control, when built, calls it instead of `reportResult`
+    - Tests: `src/__tests__/pasteClipboard.test.ts`
+    - Left alone: results of the sub-operations are ignored by paste (B4-04, task 14.4); no UI calls paste yet
+    - Manual checks: `docs/manual-test-checklist.md` lists the paste checks to run once copy, cut and paste controls exist (empty clipboard, text from another application, a copied note deleted before paste, a note pasted in another vault)
+    - _Requirements: 6.8, 6.63 to 6.72, 4.34, 5.13_
 
   - [ ] 7.6 Register listeners on the hosting window (A4-06)
     - Cover popout windows; remove on unload
@@ -292,9 +298,10 @@ Rules for every task (Requirement 19.10 to 19.12):
     - **Property 5: One sync per burst**
     - **Validates: Requirements 6.7**
 
-  - [ ]* 7.12 Write property test for invalid clipboard payloads
-    - **Property 6: Invalid clipboard payload leaves the tree unchanged**
-    - **Validates: Requirements 6.8**
+  - [ ]* 7.12 Write property test for unusable clipboards and skipped items
+    - **Property 6: Paste with an unusable clipboard leaves the tree unchanged, and paste skips missing items**
+    - Cover unreadable, none, invalid and too-large clipboards, a payload whose items are all missing, and a payload with some missing items (only the existing ones are pasted and the others are listed)
+    - **Validates: Requirements 6.8, 6.63, 6.64, 6.65, 6.66, 6.67, 6.68, 6.70, 6.71**
 
   - [ ]* 7.13 Write property test for exclusion whitespace
     - **Property 7: Exclusion matching ignores incidental whitespace**
@@ -565,9 +572,10 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 14.2, 14.10, 14.11, 14.12_
 
   - [ ] 14.4 Move clipboard operations to `clipboardOps` (B4-04)
-    - Validate the payload with `isClipboardPayload`
+    - Validate the payload with `readClipboardPayload` and keep the A4-05 behavior (skip missing items, D-51; `reportPasteResult`; no `blind` parameter)
+    - Follow-up from A4-05: check the results of the sub-operations (`moveFileToFolder`, `copyFileToFolder`, `recreateFolder`, `moveFolderToFolder`) and report a paste that fails halfway; add a test that injects a failing sub-operation
     - Carry any lock-related variables unchanged into the new module; do not delete them (D-17)
-    - _Requirements: 14.3, 6.8, 14.12_
+    - _Requirements: 14.3, 6.8, 6.63 to 6.72, 14.12_
 
   - [ ] 14.5 Move modal prompts to `ui/modals` (B4-05)
     - Prompts call `UiApi`; keep the name checks in `utils/nameValidation.ts` and the existing checks in the create and rename paths; no cleaning helpers

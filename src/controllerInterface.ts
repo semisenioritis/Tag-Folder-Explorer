@@ -298,15 +298,16 @@ export class ControllerInterface {
 	/**
 	 * Paste files and folders from clipboard to destination
 	 *
+	 * Items that no longer exist, or that cannot go into the destination, are skipped and listed in
+	 * the result. Show the result with `reportPasteResult`.
+	 *
 	 * @param destinationTagPath - The tag path where items should be pasted
-	 * @param blind - If false, return validation errors; if true, skip invalid items and proceed
-	 * @returns Promise with success status, invalid items if any, and error if failed
+	 * @returns Promise with success status, the skipped items if any, and the error if failed
 	 */
 	async pasteFilesAndFolders(
 		destinationTagPath: string,
-		blind: boolean = false,
 	): Promise<Result<{ invalidFiles?: string[]; invalidFolders?: string[] }>> {
-		return await this.orchestrator.pasteFilesAndFolders(destinationTagPath, blind);
+		return await this.orchestrator.pasteFilesAndFolders(destinationTagPath);
 	}
 
 	/**
