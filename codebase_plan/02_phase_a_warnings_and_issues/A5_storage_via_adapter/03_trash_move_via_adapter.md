@@ -42,3 +42,10 @@ Possible: preserving earlier trashed versions with a timestamp instead of overwr
 ## Depends on
 
 A5-01, A5-02.
+## Result (done)
+- The move itself was built in A5-01 and wired in A5-02 (`FolderMetaStore.remove` and `removeStaged`, called by `TagNode.deleteMeta`). This task settled D-31 and added tests.
+- **D-31 decided by the owner: option 1.** A second deletion with the same name replaces the older file in `.trash/TagNodeMetadata`. The trash keeps the newest version of each folder's metadata. Restoring is: move `<hash>.json` from `.trash/TagNodeMetadata` back to `.TagNodeMeta` and reload the plugin.
+- Replacing does not delete the older copy first. The store writes the new content over it and then deletes the source, so if the write fails the older copy is still there and the new file stays in `.TagNodeMeta`. When there is no name clash it uses `adapter.rename`.
+- `.trash` and `.trash/TagNodeMetadata` are created when missing and left alone when present.
+- Tests (`folderMetaStore.test.ts`): folders created or left alone, replace on collision, older copy kept when the replace fails, file kept when the move fails, restore by moving back and loading, and a run on a real directory through `TagNode.deleteMeta`.
+- The restore steps go into the README in A6-03.
