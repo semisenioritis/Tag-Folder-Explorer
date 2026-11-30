@@ -10,7 +10,8 @@ Rules for every task (Requirement 19.10 to 19.12):
 - After each task, `npm run lint`, `npm run check`, `npm test` and `npm run build` pass, except where a task states a known warning.
 - A task that changes behavior states the change and names the covering test or Manual_Checklist item.
 - Each sub-phase overview in `codebase_plan/` records the lint finding count before and after.
-- Open decisions keep their default behavior: D-30 (keep the pull-tags command), D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides), D-41 (keep the current behavior for tag segments with a space, which `addChildNode` rewrites but callers look up by the typed name; record it as a test in A7-01 and A7-02; do not fix without the owner's go-ahead).
+- D-30 is decided (owner): the pull-tags command stays and is reimplemented so that it never writes the note body (task 7.9).
+- Open decisions keep their default behavior: D-31 (overwrite trashed file), D-32 (keep manifest version), D-33 (keep `display()`), D-34 (keep current Ctrl drag-and-drop quirk), D-37 (renaming a note into an excluded folder leaves it in the tree; record as a test, do not fix without the owner's go-ahead), D-40 (folder names stay ASCII-only, aligned with `checkIfTagIsValid`; widen `checkIfTagIsValid` and `checkFolderName` together only if the owner decides), D-41 (keep the current behavior for tag segments with a space, which `addChildNode` rewrites but callers look up by the typed name; record it as a test in A7-01 and A7-02; do not fix without the owner's go-ahead).
 - D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Do not delete, rename, annotate or refactor the unused variables and the unenforced lock checks. The lock code is fixed, not deleted: A4-12 and A4-17 change what it does (tasks 7.17 and 7.22). The lock user interface is still not built. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 - D-42 to D-48 are decided (D-35 is superseded by D-42): the folder legend set, clear, lock and unlock really write (A4-12); a note holds one legend color per tag path (A4-13); the locked-legend message names the tag path (A4-14); `modified` is set in one place, the write layer (A4-15); the status readers do not take the flag (A4-16); lock and unlock are checked state transitions (A4-17, D-48). The D-47 quirks stay as current behavior and have no task: a bookmark remove on an unbookmarked folder returns "already false", and empty lists stay in a note's YAML. The A7-03 table changes only through A4-12 to A4-17 (Req 5.12).
@@ -130,7 +131,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Executed: command and ribbon call `openTagExplorer()` (`void`, `try/catch`), which shows "Could not open the tag explorer." on failure; `activateTagExplorerView` awaits `revealLeaf`
     - Executed: `initializeTreeSafely()` wraps tree building on both startup paths (layout ready and the `resolved` listener): one Notice "Tag folder explorer could not build the tag tree.", services reset to null, no rejection
     - Messages were plain `new Notice(...)` here; task 4.5 (A3-05) moved them: the wording now lives in `utils/messages.ts` and the notices go through `utils/notify.ts`
-    - Not done by design: `checkCallback` for the pull-tags command; it stays open together with D-30
+    - Not done by design: `checkCallback` for the pull-tags command; it stays not done (D-30 was open then and is now decided: keep the command)
     - Tests: `src/__tests__/pluginCommands.test.ts` (9 of 12 fail on the old code); the `obsidian` test mock gained a recording `Plugin` and a `Notice` that remembers messages
     - Lint: `no-floating-promises` is now 0 (all 10 fixed across A3-01 to A3-03); total 63 to 33 findings
     - _Requirements: 4.1, 4.4_
@@ -213,7 +214,10 @@ Rules for every task (Requirement 19.10 to 19.12):
   - _Requirements: 6.24, 5.9, 5.13, 5.15_
 
   - [ ] 7.1 Use `fileManager.trashFile` for note deletion (A4-01)
-    - Behavior change D-19: follows the user's deletion setting; covered by a mock test and a checklist item
+    - Behavior change D-19: follows the user's deletion setting
+    - Code state: `hardDeleteFile` now calls `fileManager.trashFile`; it has no caller in the UI, so no user action reaches it and the delete dialog wording needs no change
+    - Tests: `src/__tests__/hardDeleteFile.test.ts`; the fake vault has `fileManager.trashFile` and no `vault.trash`, so the old call fails. No manual check is possible until a hard-delete control exists, and `docs/manual-test-checklist.md` says so
+    - Found, not changed: `hardDeleteFile` on an untagged note trashes the file and then fails with "Failed to update folder metadata" (tag path `""`), without invalidating the cache or broadcasting; pinned in `hardDeleteFile.test.ts` and fixed in 14.2 (B4-02)
     - _Requirements: 6.1, 20.3_
 
   - [ ] 7.2 Apply the fresh read strategy (A4-02)
@@ -247,7 +251,10 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 7.9 Remove body-tag functions (A4-09)
     - Run a usage check, then delete the six body-tag functions
-    - Keep `pull-tags-into-frontmatter` and reimplement it with offsets from content read inside `vault.process` (D-30); keep the D-34 drag-and-drop behavior
+    - Keep `pull-tags-into-frontmatter` (D-30, decided) and reimplement `shiftTagsFromBodyToMetadata`: read the content once, collect valid `#tags` outside frontmatter, fenced code, inline code and `#` headings, write only the missing ones to `tags` with `processFrontMatter`; never write the body
+    - Write the tests first; they must fail on the old function if it edits the body. Cover fenced code, inline code, headings, frontmatter tags, a note with no body tags, a second run and a byte-for-byte body check
+    - Check what the old code does to the body when the task starts; if it removed the tags, that is a recorded behavior change
+    - Keep the D-34 drag-and-drop behavior
     - _Requirements: 6.13, 6.14, 6.15, 6.17_
 
   - [ ]* 7.10 Write property test for tag reading independent of cache state
@@ -518,6 +525,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 14.2 Move file operations to `fileOps` (B4-02)
     - create, rename, removeFromFolder, hardDelete, move, copy, updateDescription
+    - Fix `hardDelete` on an untagged note (tag path `""`): it must not fail on the root metadata update after the file is trashed, and it must invalidate the cache and broadcast; extend `hardDeleteFile.test.ts` (found in 7.1)
     - Carry lock-related variables, `sourceTagNode` and `fileName` unchanged into the new module; do not delete them (D-17)
     - Keep the `checkFileName` check in `createFileInTagFolder` and in the create and rename paths (D-38, D-39)
     - _Requirements: 14.1, 14.8, 14.10, 14.11, 14.12_

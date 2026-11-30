@@ -6,7 +6,7 @@ Tag Folder Explorer is a desktop-only Obsidian community plugin (TypeScript, Sve
 
 This feature delivers the plan in `codebase_plan/`. Phase A fixes review warnings and correctness issues in place (A0 to A7). Phase B restructures the code base into layers with one-way dependencies (B1 to B8). The requirements honor the owner decisions in `codebase_plan/00_context_and_decisions/02_decisions_log.md` and the rules in `AGENTS.md`.
 
-Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-30 to D-34, D-37, D-40 and D-41) have a stated default behavior below. D-38 and D-39 are decided and are reflected in the requirements below.
+Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-31 to D-34, D-37, D-40 and D-41) have a stated default behavior below. D-30, D-38 and D-39 are decided and are reflected in the requirements below. D-30 (owner): the command "Pull all tags from body into metadata" stays and is reimplemented so that it never writes the note body.
 
 D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tasks A4-12 to A4-17) and are reflected in the requirements below.
 
@@ -157,7 +157,7 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 11. WHILE decision D-41 is open, THE Plugin SHALL keep the current behavior for tag segments that `addChildNode` rewrites, and the characterization tests (`treeBuild.test.ts`, `syncDiff.test.ts`) SHALL record it as current behavior.
 12. THE A7-03 attribute table SHALL record the legend, pinned and lock findings (including the folder legend writes that are skipped and the second legend color on one note) as current behavior, and the tasks A4-12 to A4-17 SHALL be the only changes that flip those scenarios, each flip made deliberately.
 13. THE Manual_Checklist SHALL record that copy, cut and paste of items, hard delete of a file, and lock, unlock and direct folder color have no user interface and are not checked by hand, and the unit tests SHALL cover them, including the validation of clipboard payloads.
-14. THE Manual_Checklist SHALL mark each item that records odd behavior as "current behavior" and SHALL reference the open decision (D-30, D-31, D-34, D-37 or D-41) where one applies, and SHALL tag each item that depends on later work with "(after A4-xx)", "(after A5)", "(after A6-01)" or "(after B7)".
+14. THE Manual_Checklist SHALL mark each item that records odd behavior as "current behavior" and SHALL reference the open decision (D-31, D-34, D-37 or D-41) where one applies, and SHALL tag each item that depends on later work with "(after A4-xx)", "(after A5)", "(after A6-01)" or "(after B7)".
 15. WHEN a task changes a behavior that a Manual_Checklist item tagged "(after ...)" or marked "current behavior" describes, THE task SHALL update that item in the same change and SHALL name the item in its task record (criterion 11 of Requirement 19).
 
 ### Requirement 6: Behavior-affecting fixes (A4)
@@ -179,8 +179,8 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 11. THE Plugin SHALL trim whitespace of each line of the exclusion setting before matching.
 12. WHEN the user changes a setting that affects the Tree, THE Plugin SHALL recompute the Tree.
 13. THE Plugin SHALL delete the body-tag functions `removeTagFromFileBody`, `removeTagFromFile`, `replaceTagInFileBody`, `replaceTagInFile`, `convertBodyTagsToYaml` and `extractAllTagsFromFileBody`, after a usage check (D-02).
-14. WHILE decision D-30 is open, THE Plugin SHALL keep the command "Pull all tags from body into metadata" (id `pull-tags-into-frontmatter`) and SHALL reimplement it with offsets computed from content read inside `vault.process`.
-15. IF decision D-30 selects removal, THEN THE Plugin SHALL remove the command and `shiftTagsFromBodyToMetadata`.
+14. THE Plugin SHALL keep the command "Pull all tags from body into metadata" (id `pull-tags-into-frontmatter`, D-30 decided by the owner) and SHALL reimplement `shiftTagsFromBodyToMetadata` so that it reads the note content once, collects the tags that `checkIfTagIsValid` accepts from the same string while skipping the frontmatter, fenced code blocks, inline code and headings that start with `#`, and writes only the missing tags to the `tags` property with `processFrontMatter`, keeping the existing order.
+15. THE command `pull-tags-into-frontmatter` SHALL NOT write the note body (no `vault.process`, no offsets, no slicing), so the body is byte-identical before and after, and a second run on the same note SHALL change nothing.
 16. THE Plugin SHALL read and write tags in YAML frontmatter only, and SHALL treat notes with only inline `#tags` as untagged.
 17. WHILE decision D-34 is open, THE Plugin SHALL keep the current drag-and-drop behavior for Ctrl plus empty source parent.
 18. THE Plugin SHALL release the lock flag on every error return of every operation that takes the flag, so that a failed `renameFolder` (the removal of the old tag fails) or a failed `removeFileFromFolder` (the `TFile` is missing) leaves the Plugin unlocked (A4-10).

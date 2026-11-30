@@ -25,6 +25,10 @@ export interface FakeVault {
 	/** Live frontmatter per path. Tests may change it to simulate edits. */
 	frontmatter: Map<string, Record<string, unknown>>;
 	files: Map<string, TFile>;
+	/** Paths passed to `fileManager.trashFile`, in order. */
+	trashed: string[];
+	/** Set to make the next `trashFile` call reject with this error. */
+	failTrashWith?: Error;
 	/** The temp directory used as the vault base path. */
 	basePath: string;
 	/** Removes the temp directory used as the vault base path. */
@@ -49,6 +53,7 @@ export function createFakeVault(notes: Record<string, FakeNote> = {}): FakeVault
 	const folders = new Map<string, TFolder>([["/", root]]);
 	const files = new Map<string, TFile>();
 	const frontmatter = new Map<string, Record<string, unknown>>();
+	const trashed: string[] = [];
 	const contents = new Map<string, string>();
 
 	const ensureFolder = (path: string): TFolder => {
@@ -103,15 +108,25 @@ export function createFakeVault(notes: Record<string, FakeNote> = {}): FakeVault
 				fn(fm);
 				return Promise.resolve();
 			},
+			// Records the call and removes the note, like a real trash. ault.trash is deliberately absent:
+			// code that calls it instead of this fails.
+			trashFile: (file: TFile) => {
+				if (handle.failTrashWith) return Promise.reject(handle.failTrashWith);
+				trashed.push(file.path);
+				files.delete(file.path);
+				return Promise.resolve();
+			},
 		},
 	} as unknown as App;
 
-	return {
+	const handle: FakeVault = {
 		app,
 		root,
 		frontmatter,
 		files,
+		trashed,
 		basePath,
 		dispose: () => rmSync(basePath, { recursive: true, force: true }),
 	};
+	return handle;
 }
