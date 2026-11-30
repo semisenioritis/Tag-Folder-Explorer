@@ -1,21 +1,128 @@
 # Manual test checklist
 
-Run this checklist in a clean test vault before every release and after risky changes. The content is written in task A7-05 (see `codebase_plan/02_phase_a_warnings_and_issues/A7_characterization_tests/05_manual_test_checklist.md`).
+Run this checklist in a clean test vault before every release and after risky changes. The unit tests cover the tree, the sync diff, the attribute logic and the helpers. This list covers what they cannot: the real Obsidian UI, drag and drop, dialogs, windows, and what the user sees.
+
+How to use it:
+
+1. Build the test vault below, open it in Obsidian with the developer console open (**Ctrl+Shift+I**), and enable the plugin.
+2. Go through each section. Tick an item only when the result matches. Write what you saw for any item that does not.
+3. Add a row to **Run record** at the bottom. A failing item blocks a release.
+
+Items marked **(after A4-xx)** or **(after B7)** describe behavior a later task changes. Before that task, record what you see and mark the item "not yet". Items marked **current behavior** record something odd on purpose. If it changes, the change must be intentional and this file updated.
+
+## Test vault
+
+Create a vault named `tfe-test` with about 30 notes. Use frontmatter properties, not inline tags.
+
+| Notes | Content |
+|---|---|
+| `Work plan.md`, `Work todo.md` | `tags: [work, work/plan]` and `tags: [work]` |
+| `Deep.md`, `Deep two.md` | `tags: [work/plan/deep]` and `tags: [work/plan/deep, home]` |
+| `Home.md`, `Garden.md` | `tags: [home]` and `tags: [home/garden, hobby]` |
+| 5 more notes | spread over `hobby`, `hobby/music`, `hobby/music/guitar` (three nesting levels) |
+| `Plain 1.md`, `Plain 2.md` | no `tags` property (untagged) |
+| `Empty tags.md` | `tags: []` |
+| `Inline only.md` | no property, and `#inline/tag` in the body (YAML-only scope: this note must show as untagged) |
+| `Excluded/Secret.md` | `tags: [secret]`, with `Excluded` listed in **Folders to skip in tree** |
+| `image.png` | any picture (must not appear in the tree) |
+| 10 filler notes | a mix of tags, so lists scroll |
+
+Add one empty tag folder from the plugin (create it, leave it empty) so a `.TagNodeMeta` file exists for it. Keep a copy of the vault folder so you can start clean again.
 
 ## Startup and view
 
+- [ ] Enable the plugin: the ribbon icon **Open tag explorer** and the commands **Launch tag file explorer** and **Pull all tags from body into metadata** appear.
+- [ ] Run **Launch tag file explorer**: the view opens and the tree builds. With **Enable debug logging** off, the console shows no errors and no plugin output.
+- [ ] Run **Launch tag file explorer** again while a view is open: today it opens a second tab. **current behavior**. After A4-07 it focuses the existing one.
+- [ ] Turn **Enable debug logging** on: the console shows diagnostic lines. Turn it off again.
+- [ ] Open the view right after launching Obsidian, before indexing finishes: a loading or empty state, never an exception **(after A4-03)**.
+- [ ] Disable and enable the plugin with a view open: the view comes back, with the open folder, back and forward history restored.
+- [ ] Close and reopen Obsidian with the view open (layout restore): the same.
+- [ ] Open the explorer in two tabs. Pin a note in one: the other updates without a reload.
+- [ ] Pop a tab out into its own window. Resize handles, drag and drop and timers work there, and the hidden-metadata body class applies in the popout **(after A4-06)**.
+- [ ] Collapse and expand both sidebars; resize them. Record whether the sizes persist after a reload.
+
 ## Tags and tree
+
+- [ ] A note with `tags: [work/plan]` appears under `work` then `plan`. A note with several tags appears under each.
+- [ ] `tags: [a, a/b]` and `tags: "#a/b"` (string, leading #) both work.
+- [ ] `Plain 1`, `Empty tags` and `Inline only` appear as untagged. `image.png` and `Secret.md` appear nowhere.
+- [ ] Edit a note's tags in the Obsidian editor: the tree updates after you stop typing, without another action. Record how long it takes **(after A4-04: once per burst, after the cache re-parse)**.
+- [ ] Change a note's tags from the Properties panel: same.
+- [ ] Rename a note in Obsidian's file explorer: the tree updates, the tags are unchanged.
+- [ ] Create a note in Obsidian with `tags: [new/branch]`: it appears and the folders are created.
+- [ ] Delete a note in Obsidian: it disappears from every tag folder it was in. The now-empty tag folders stay (**current behavior**).
+- [ ] Move a note into `Excluded` in Obsidian's file explorer. **Current behavior (D-37):** it stays in the tree. After the D-37 fix it disappears.
+- [ ] Remove the last tag from a note: it moves to untagged, the old tag folder stays as an empty folder (**current behavior**).
+- [ ] Tag a note `my tag` (with a space) in the property editor. **Current behavior (D-41):** the note is filed as untagged or missing, and an empty `my_tag` folder may appear. Record what you see.
+- [ ] Change **Folders to skip in tree**: record whether the tree updates at once or only after a reload. Expected today: after a reload **(after A4-08: at once)**.
+- [ ] In **Folders to skip in tree**, put `Excluded` and `Ex` on two lines: record that `Ex` also excludes `Excluded` (prefix match, **current behavior**).
+- [ ] Toggle **Show metadata created by Obsidian** and edit **Metadata fields to skip while rendering sidebar**: the right panel shows or hides those fields.
 
 ## File and folder operations
 
+Use the row menus (right-click, or the row's menu button) and the toolbar buttons **New File**, **New Folder**, **Rename File/Folder!** and **Delete Selected**.
+
+- [ ] **New File** inside a tag folder: the note is created in the vault root with that tag. Leave the name empty: the note is called `Untitled`. A name already in use gets a number (`name 1`).
+- [ ] **New Folder** inside a tag folder: the tag folder appears, and `.TagNodeMeta` gets a new file.
+- [ ] **Rename File**: the note is renamed in the vault, tags unchanged. **Rename Folder**: every note under it changes its tag. Try a subfolder too.
+- [ ] **Rename Folder** to its own name: record the result. Today it becomes `name_1` **(after A4-11: nothing happens)**.
+- [ ] **Remove File**: the tag is removed from the note, the note is not deleted, and it shows under its other tags or untagged.
+- [ ] **Delete Folder** on a folder with notes: confirmation first, then the tag is removed from the notes and the folder's metadata file moves to `.trash`.
+- [ ] Deleting follows your Obsidian deletion setting **(after A4-01)**. Before it, deleted items go to the system trash.
+- [ ] **Move File To...** and **Copy File To...**: a move changes the tag, a copy adds the second one.
+- [ ] **Move Folder To...**, **Copy Folder To...** and **Dulpicate Folder** (sic, the label has a typo) on a folder with nested children: the whole subtree moves or copies, notes are re-tagged, legend, pinned and bookmark state follow as before.
+- [ ] Drag a note onto a folder: moved. Drag it with **Ctrl**: copied (it stays in its old folder). Drag a folder with Ctrl: recreated (copied).
+- [ ] Ctrl-drag an untagged note onto a folder: **current behavior (D-34):** it is moved, not copied. Record it.
+- [ ] Drag a note onto the root (empty path) of the left tree: the tag is removed.
+- [ ] Drag a note from Obsidian's own file explorer onto a tag folder: the tag is added.
+- [ ] Reveal: the **Reveal File** menu item shows the note in Obsidian's file explorer.
+- [ ] **Pull all tags from body into metadata** on a note with inline tags: they move into the `tags` property. The command is the only place body tags are read. It is under review (D-30).
+- [ ] Not reachable from the UI today, so not tested by hand: copy, cut and paste of items, and hard delete of a file. The unit tests cover the clipboard validation.
+
+## Naming and dialogs
+
+- [ ] Rename a note to `???`, to `a/b` and to an empty name: the dialog stays open and the notice names the problem.
+- [ ] Rename or create a folder named `my folder?`: the notice lists `?`. Named `my  folder` (two spaces): the folder is `my_folder`.
+- [ ] Rename a note to an existing name: no notice, the new note gets `name 1`.
+- [ ] Press **Escape** in every dialog: nothing changes.
+- [ ] Rename while another action is running: see the busy item under **Notices**.
+
 ## Attributes
+
+- [ ] **Toggle Pin** on a note and on a folder: the pin shows and persists after a reload. Toggle again: it goes away.
+- [ ] Bookmark a note and a folder the same way, if the control is present.
+- [ ] Cycle the legend color of a note and of a folder: Red, Orange, Yellow, Green, Blue, Purple, none, and around.
+- [ ] After opening a folder with several pinned or colored notes, **every** row shows its pin or color, not only the first **(after A4-16)**. Before it, record how many rows show.
+- [ ] A note with a legend color under two tag folders keeps a separate color per folder.
+- [ ] Description: edit a folder's and a note's description in the right panel. The value persists after a reload.
+- [ ] Raindrop link: enter `https://app.raindrop.io/...`: saved. Enter `https://example.com`: the notice and the field is cleared.
+- [ ] The **Modified** time of a folder moves forward when you pin it, bookmark it or change its legend **(after A4-15)**. Before it, record that only some actions change it.
+- [ ] Lock, unlock, and the direct color choice for folders have no UI yet and are not tested by hand. The unit tests cover them (A4-12, A4-17).
 
 ## Folder metadata storage
 
+Show hidden folders in your file manager to look inside the vault.
+
+- [ ] After creating a tag folder, `.TagNodeMeta/<64 hex characters>.json` exists with the folder's path, name, dates, description, legend and Raindrop link.
+- [ ] Rename a tag folder: the old file is gone and a new one exists under the new hash, with the metadata kept.
+- [ ] Delete a tag folder: its JSON moves to `.trash/TagNodeMetadata/` in the vault. Move it back and reload: the folder and its metadata return.
+- [ ] Delete, recreate and delete the same folder again: record whether the first trashed copy is overwritten. Expected today: it is overwritten (D-31).
+- [ ] Copy a vault made before A5 into the test setup: its metadata files load unchanged and nothing is rewritten at startup **(after A5)**.
+- [ ] Vault with no `.TagNodeMeta` folder at all: the plugin starts and creates it.
+
 ## UI and accessibility
 
+- [ ] Light and dark themes: icons, selection and legend colors are readable **(after B7)**.
+- [ ] Keyboard: Tab to the tree, arrow keys move, Enter and Space open, the context menu opens without a mouse **(after B7)**. Before it, record what works.
+- [ ] Resize the window narrow: nothing overlaps or is cut off.
+- [ ] Back, forward, parent, home and refresh buttons work, and the back and forward history survives switching between the two views.
+- [ ] Sort order buttons flip the tree and the main list.
+
 ## Notices (A3-05)
+
 A failure of something you started shows a notice. A normal success shows none. Run each item and read the notice.
+
 - Run **Pull all tags from body into metadata** with no note open: "Open a note first."
 - Run it on a note whose body has an inline tag the plugin does not accept, such as `#café` (tags are limited to A-Z, numbers, `_`, `-` and `/`): "Could not move tags into properties."
 - Rename a note to `???`, to `a/b` and to an empty name: the dialog stays open and the notice names the problem. Rename it to a name that already exists: no notice, the new note gets `name 1`.
@@ -25,9 +132,18 @@ A failure of something you started shows a notice. A normal success shows none. 
 - Enter `https://example.com` as a Raindrop link: "Enter a link that starts with https://app.raindrop.io/" and the field is cleared.
 - Do a rename, a move, a pin, a legend change and a description edit that all work: no notice at all.
 - Not testable by hand, covered by unit tests: a failed tree build ("Tag folder explorer could not build the tag tree.") and a metadata save that throws ("Could not save the description.", "...legend.", "...Raindrop link.").
+
 ## Release
 
+- [ ] `manifest.json`, `package.json` and `versions.json` agree on the version, and `minAppVersion` is the lowest the code needs **(after A6-01)**.
+- [ ] `npm run build` produces `main.js`. Copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/tag-folder-explorer/`: the plugin loads after a reload.
+- [ ] `npm test`, `npm run lint` and `npm run check` pass.
+- [ ] The README states that the plugin is desktop only, that only frontmatter tags are read, and which folder it creates.
+- [ ] The Obsidian developer console shows no errors during the whole run.
+
 ## Run record
+
+Record the date, the Obsidian version, the plugin version, the result per section and anything that differed. A first run is required before A4 starts.
 
 | Date | Obsidian version | Plugin version | Result | Notes |
 | ---- | ---------------- | -------------- | ------ | ----- |

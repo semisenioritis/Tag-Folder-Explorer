@@ -188,10 +188,11 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Record current quirks, including the inverted Ctrl plus empty-parent drag-and-drop branch (D-34)
     - _Requirements: 5.4, 5.5, 5.8_
 
-  - [ ] 6.5 Write the manual test checklist (A7-05)
-    - Create `docs/manual-test-checklist.md` covering drag and drop, modals, view state restore, popout windows, clipboard and storage restore
-    - The "Notices (A3-05)" section already exists in `docs/manual-test-checklist.md`; keep it
-    - _Requirements: 5.7, 5.8, 4.36_
+  - [x] 6.5 Write the manual test checklist (A7-05)
+    - Executed: `docs/manual-test-checklist.md` exists with the sections Test vault, Startup and view, Tags and tree, File and folder operations, Naming and dialogs, Attributes, Folder metadata storage, UI and accessibility, Notices (A3-05), Release and Run record
+    - Items for later behavior are marked "(after ...)" or "current behavior"; the "Notices (A3-05)" section is kept
+    - Clipboard (copy, cut, paste), hard delete and the lock UI cannot be tested by hand (no UI yet); unit tests cover them
+    - _Requirements: 5.7, 5.8, 5.9, 5.13, 5.14, 4.36_
 
   - [ ]* 6.6 Write property test for the `FolderMetadata` round trip
     - **Property 3: FolderMetadata round-trip**
@@ -207,7 +208,9 @@ Rules for every task (Requirement 19.10 to 19.12):
 
 - [ ] 7. A4: Behavior-affecting fixes
   - Owner decision D-41, before 7.2 starts: ask the owner whether to fix the tag segment lookup (look up by the rewritten name, or sanitize the segment before lookup, in one shared helper used by `addFileToTagPath` and `syncExternalFileCreation`). If unanswered, keep the current behavior and the pinned tests in `treeBuild.test.ts` and `syncDiff.test.ts`. If the owner decides on a fix, update those tests deliberately. A4 touches the same read and sync paths.
-  - _Requirements: 6.24_
+  - Before 7.1 starts, the person-performed first run of `docs/manual-test-checklist.md` must be recorded in its Run record (Req 5.9, 5.13). It is not a coding task.
+  - Each A4, A5, A6 and B7 task that changes behavior also updates the matching "(after ...)" or "current behavior" item in `docs/manual-test-checklist.md` (Req 5.15).
+  - _Requirements: 6.24, 5.9, 5.13, 5.15_
 
   - [ ] 7.1 Use `fileManager.trashFile` for note deletion (A4-01)
     - Behavior change D-19: follows the user's deletion setting; covered by a mock test and a checklist item
@@ -644,7 +647,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - Tasks marked with `*` are optional and can be skipped for a faster MVP.
 - Each task references specific requirements for traceability.
 - Property tests validate the universal correctness properties; unit tests validate examples and edge cases.
-- Requirement 5.9 asks for one execution of the Manual_Checklist in a test vault after task 6.5. That step needs a person and is not a coding task, so it has no task here.
+- Requirement 5.9 asks for one execution of the Manual_Checklist in a test vault after task 6.5, recorded in its Run record before task 7.1 starts. That step needs a person and is not a coding task, so it has no task here; it is stated as a gate in the note under task 7. Behavior-changing tasks in A4, A5, A6 and B7 keep the checklist items current (Req 5.15).
 - Checkpoint 5 must pass before Phase A behavior changes start (Requirement 5.10).
 
 ## Task Dependency Graph

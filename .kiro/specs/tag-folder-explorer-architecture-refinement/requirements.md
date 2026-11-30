@@ -136,7 +136,7 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 33. WHEN an operation succeeds, THE Plugin SHALL show no `Notice`, except a one-line summary for a bulk operation.
 34. WHEN task A4-05 wires copy, cut and paste, THE Plugin SHALL add the notices "Nothing to paste" and "Clipboard does not contain tag folder items" to `MESSAGES`, and WHEN task B4-06 runs, `revealFileInNavigation` SHALL return a `Result` and show a `Notice` on failure.
 35. WHEN task B1-02 replaces the lock flag with the OperationLock, THE Plugin SHALL remove `BUSY_ERROR` and the busy branch of `reportFailure`, and WHEN task B5-02 replaces the controller calls, THE Plugin SHALL replace the `reportResult(await controller...)` calls with UiApi calls and SHALL keep `reportFailure`.
-36. THE Manual_Checklist SHALL contain the section "Notices (A3-05)" covering each failure path above.
+36. THE Manual_Checklist SHALL contain the section "Notices (A3-05)" covering each failure path above that a person can trigger, and the unit tests SHALL cover the rest (a failed tree build and a metadata save that throws).
 
 ### Requirement 5: Characterization tests (A7)
 
@@ -150,12 +150,15 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 4. THE Plugin test suite SHALL cover `hashTagPath`, `checkIfTagIsValid`, `checkFileName`, `checkFolderName`, tag normalization and `getTags`.
 5. THE Plugin test suite SHALL compare serializer output and a sample vault against golden files in `src/__tests__/golden/`.
 6. FOR ALL valid `FolderMetadata` values, serializing then parsing then serializing SHALL produce an equivalent value (round-trip property).
-7. THE Plugin SHALL provide the Manual_Checklist, covering drag and drop, modals, view state restore, popout windows, clipboard and storage restore.
+7. THE Plugin SHALL provide the Manual_Checklist with the sections Test vault, Startup and view, Tags and tree, File and folder operations, Naming and dialogs, Attributes, Folder metadata storage, UI and accessibility, Notices (A3-05), Release and Run record, covering drag and drop, modals, view state restore, popout windows and storage restore.
 8. THE Plugin SHALL record current quirks, including the inverted Ctrl plus empty-parent drag-and-drop branch (D-34), the rename-into-excluded-folder behavior (D-37) and the space-in-tag-segment behavior (D-41), as tests or checklist entries marked as current behavior.
-9. WHEN A7 is complete, THE Manual_Checklist SHALL have been executed once in a test vault and the result recorded.
+9. WHEN A7 is complete, THE Manual_Checklist SHALL have been executed once in a test vault by a person, and the result SHALL be recorded as a row in the Run record of the Manual_Checklist before the A4 tasks begin.
 10. THE A7 tests SHALL run before the A4 and A5 tasks begin.
 11. WHILE decision D-41 is open, THE Plugin SHALL keep the current behavior for tag segments that `addChildNode` rewrites, and the characterization tests (`treeBuild.test.ts`, `syncDiff.test.ts`) SHALL record it as current behavior.
 12. THE A7-03 attribute table SHALL record the legend, pinned and lock findings (including the folder legend writes that are skipped and the second legend color on one note) as current behavior, and the tasks A4-12 to A4-17 SHALL be the only changes that flip those scenarios, each flip made deliberately.
+13. THE Manual_Checklist SHALL record that copy, cut and paste of items, hard delete of a file, and lock, unlock and direct folder color have no user interface and are not checked by hand, and the unit tests SHALL cover them, including the validation of clipboard payloads.
+14. THE Manual_Checklist SHALL mark each item that records odd behavior as "current behavior" and SHALL reference the open decision (D-30, D-31, D-34, D-37 or D-41) where one applies, and SHALL tag each item that depends on later work with "(after A4-xx)", "(after A5)", "(after A6-01)" or "(after B7)".
+15. WHEN a task changes a behavior that a Manual_Checklist item tagged "(after ...)" or marked "current behavior" describes, THE task SHALL update that item in the same change and SHALL name the item in its task record (criterion 11 of Requirement 19).
 
 ### Requirement 6: Behavior-affecting fixes (A4)
 
