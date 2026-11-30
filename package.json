@@ -30,7 +30,7 @@
 		"eslint-plugin-obsidianmd": "^0.6.0",
 		"eslint-plugin-svelte": "^3.5.1",
 		"globals": "^17.14.0",
-		"obsidian": "1.10.3",
+		"obsidian": "1.14.4",
 		"prettier": "^3.10.1",
 		"prettier-plugin-svelte": "^4.2.0",
 		"svelte": "^5.44.0",

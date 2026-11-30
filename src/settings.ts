@@ -1,4 +1,5 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
+import type { SettingDefinitionItem } from "obsidian";
 import type TagFolderPlugin from "./main";
 
 export interface TagFolderPluginSettings {
@@ -40,6 +41,44 @@ export function normalizeSettings(raw: unknown): TagFolderPluginSettings {
 		debugLogging: flag("debugLogging"),
 	};
 }
+
+const SKIP_FOLDER_LINES = [
+	"These are physical folders in your vault that you don't want to be indexed and included in the Tag-tree.",
+	"",
+	"Enter each folder path on a new line",
+	"",
+	"For e.g:",
+	"Subject/Maths",
+	"Personal/Journal",
+];
+
+const SKIP_FIELD_LINES = [
+	"These are metadata fields in your files that you dont want to render in the Metadata Sidebar.",
+	"",
+	"Enter each metadata field on a new line",
+	"",
+	"For e.g:",
+	"tags",
+	"assigned",
+	"category",
+];
+
+function fillDesc(el: HTMLElement | DocumentFragment, lines: string[]): void {
+	for (const line of lines) {
+		if (line === "") {
+			el.createEl("br");
+		} else {
+			el.createDiv({ text: line });
+		}
+	}
+}
+
+function descFragment(lines: string[]): DocumentFragment {
+	const frag = document.createDocumentFragment();
+	fillDesc(frag, lines);
+	return frag;
+}
+
 export class TagFolderSettingTab extends PluginSettingTab {
 	plugin: TagFolderPlugin;
 
@@ -48,6 +87,55 @@ export class TagFolderSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	/**
+	 * Declarative definitions (Obsidian 1.13+). They make the settings searchable. Older
+	 * versions ignore this and call `display()` instead.
+	 */
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return [
+			{
+				name: "Folders to skip in tree",
+				desc: descFragment(SKIP_FOLDER_LINES),
+				control: {
+					type: "textarea",
+					key: "folderPathsToSkip",
+					placeholder: "Folder paths",
+					rows: 5,
+				},
+			},
+			{
+				name: "Show metadata created by Obsidian",
+				desc: "Toggle to show or hide Obsidian-created metadata",
+				control: { type: "toggle", key: "showObsMetaData" },
+			},
+			{
+				name: "Metadata fields to skip while rendering sidebar",
+				desc: descFragment(SKIP_FIELD_LINES),
+				control: {
+					type: "textarea",
+					key: "fieldsToSkip",
+					placeholder: "Metadata fields",
+					rows: 5,
+				},
+			},
+			{
+				name: "Enable debug logging",
+				desc: "Write diagnostic messages to the developer console. Leave this off unless you are troubleshooting.",
+				control: { type: "toggle", key: "debugLogging" },
+			},
+		];
+	}
+
+	getControlValue(key: string): unknown {
+		return (this.plugin.settings as unknown as Record<string, unknown>)[key];
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		(this.plugin.settings as unknown as Record<string, unknown>)[key] = value;
+		await this.plugin.saveSettings();
+	}
+
+	/** Fallback for Obsidian versions older than 1.13. */
 	display(): void {
 		const { containerEl } = this;
 
