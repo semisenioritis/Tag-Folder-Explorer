@@ -11,6 +11,7 @@ import { Orchestrator } from "./orchestrator";
 import { EventListener } from "./eventlistener";
 import { shiftTagsFromBodyToMetadata } from "./fileEditor";
 import { initWorkspaceHelpers } from "./windows";
+import { openDocuments } from "./utils/windowDocuments";
 import { VIEW_TYPE_TAG_EXPLORER } from "./constants";
 import {
 	isNavState,
@@ -299,6 +300,13 @@ export default class TagFolderPlugin extends Plugin {
 
 		logger.debug("Tag Folder Plugin loaded");
 
+		// The class must be on the body of every window. A popout that opens later gets it here.
+		this.registerEvent(
+			this.app.workspace.on("window-open", (_workspaceWindow, win) => {
+				this.applyObsMetadataVisibilityTo(win.document);
+			}),
+		);
+
 		this.registerView(VIEW_TYPE_TAG_EXPLORER, (leaf) => new TagExplorerView(leaf, this));
 
 		// Build the tree once, when the workspace is ready. It does not wait for Obsidian to finish
@@ -501,7 +509,10 @@ export default class TagFolderPlugin extends Plugin {
 		// Stop the listener first: it clears the timers of changes that are still waiting
 		this.eventListener?.dispose();
 		this.eventListener = null;
-		activeDocument.body.classList.remove(this.HIDE_OBSIDIAN_METADATA_CLASS);
+		// Take the class off every window, popouts included
+		for (const doc of openDocuments(this.app.workspace)) {
+			doc.body.classList.remove(this.HIDE_OBSIDIAN_METADATA_CLASS);
+		}
 
 		// Clean up the tree reference
 		this.treeRoot = null;
@@ -522,12 +533,18 @@ export default class TagFolderPlugin extends Plugin {
 		this.applyObsMetadataVisibility();
 	}
 
+	/** Hides or shows Obsidian's own properties in the properties panel, in every open window. */
 	private applyObsMetadataVisibility(): void {
-		if (this.settings.showObsMetaData) {
-			activeDocument.body.classList.remove(this.HIDE_OBSIDIAN_METADATA_CLASS);
-			return;
+		for (const doc of openDocuments(this.app.workspace)) {
+			this.applyObsMetadataVisibilityTo(doc);
 		}
+	}
 
-		activeDocument.body.classList.add(this.HIDE_OBSIDIAN_METADATA_CLASS);
+	/** The same for one window. The CSS selector starts with `body.`, so the class goes on that window's body. */
+	private applyObsMetadataVisibilityTo(doc: Document): void {
+		doc.body.classList.toggle(
+			this.HIDE_OBSIDIAN_METADATA_CLASS,
+			!this.settings.showObsMetaData,
+		);
 	}
 }

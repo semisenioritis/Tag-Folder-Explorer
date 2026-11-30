@@ -3,7 +3,9 @@
 	import { logger } from "../utils/logger";
 	import { getNearestExistingPath as nearestExistingPath } from "../utils/paths";
 	import { reportResult } from "../utils/notify";
+	import { onDestroy } from "svelte";
 	import { fade } from "svelte/transition";
+	import { startPointerDrag } from "../utils/pointerDrag";
 	import TagTreeView from "./TagTreeView.svelte";
 	import MainView from "./MainView.svelte";
 	import MetadataView from "./MetadataView.svelte";
@@ -217,13 +219,29 @@
 	let containerEl: HTMLDivElement | null = null;
 
 	let resizing: String = "";
+	/** Ends the drag that is running, if any. */
+	let stopDrag: (() => void) | null = null;
 
-	function startResize(event: MouseEvent, side: "left" | "right") {
+	// The drag listens on the handle, with the pointer captured, not on `window`. In a popout
+	// window `window` is the main window, which never sees that window's mouse events. And the
+	// listeners belong to the handle, so they go away with the component, also in the middle of a
+	// drag.
+	function startResize(event: PointerEvent, side: "left" | "right") {
+		// not `instanceof HTMLElement`: in a popout window the element is of another window's class
+		const handle = event.currentTarget as HTMLElement;
+		event.preventDefault();
+		stopDrag?.();
 		resizing = side;
-
-		window.addEventListener("mousemove", onMouseMove);
-		window.addEventListener("mouseup", stopResize);
+		stopDrag = startPointerDrag(handle, event, {
+			onMove: onMouseMove,
+			onEnd: () => {
+				resizing = "";
+				stopDrag = null;
+			},
+		});
 	}
+
+	onDestroy(() => stopDrag?.());
 
 	function onMouseMove(event: MouseEvent) {
 		if (!containerEl) {
@@ -239,12 +257,6 @@
 		if (resizing === "right") {
 			rightWidth = Math.max(0, bounds.right - event.clientX);
 		}
-	}
-
-	function stopResize() {
-		resizing = "";
-		window.removeEventListener("mousemove", onMouseMove);
-		window.removeEventListener("mouseup", stopResize);
 	}
 
 	// Color dictionary mapping color names to CSS color values
@@ -277,7 +289,6 @@
 		source: "internal" | "external",
 		ctrlPressed: boolean,
 	) {
-
 		if (source == "external") {
 			if (sourceType === "file") {
 				sourcePath = sourcePath + ".md";
@@ -291,28 +302,36 @@
 
 			if (sourceType === "file") {
 				if (targetPath == "") {
-					reportResult(await controller!.removeFileFromFolder(sourceParentPath, sourcePath));
+					reportResult(
+						await controller!.removeFileFromFolder(sourceParentPath, sourcePath),
+					);
 				} else {
 					if (ctrlPressed) {
 						if (sourceParentPath == "") {
-							reportResult(await controller!.moveFileToFolder(
-								sourceParentPath,
-								targetPath,
-								sourcePath,
-							));
+							reportResult(
+								await controller!.moveFileToFolder(
+									sourceParentPath,
+									targetPath,
+									sourcePath,
+								),
+							);
 						} else {
-							reportResult(await controller!.copyFileToFolder(
-								sourceParentPath,
-								targetPath,
-								sourcePath,
-							));
+							reportResult(
+								await controller!.copyFileToFolder(
+									sourceParentPath,
+									targetPath,
+									sourcePath,
+								),
+							);
 						}
 					} else {
-						reportResult(await controller!.moveFileToFolder(
-							sourceParentPath,
-							targetPath,
-							sourcePath,
-						));
+						reportResult(
+							await controller!.moveFileToFolder(
+								sourceParentPath,
+								targetPath,
+								sourcePath,
+							),
+						);
 						// probably display a notice that somethign moved from somewhere to somewhere
 					}
 				}
@@ -320,7 +339,13 @@
 				if (ctrlPressed) {
 					reportResult(await controller!.recreateFolder(sourcePath, targetPath));
 				} else {
-					reportResult(await controller!.moveFolderToFolder(sourceParentPath, targetPath, sourcePath));
+					reportResult(
+						await controller!.moveFolderToFolder(
+							sourceParentPath,
+							targetPath,
+							sourcePath,
+						),
+					);
 					// probably display a notice that somethign moved from somewhere to somewhere
 				}
 			}
@@ -620,8 +645,7 @@
 		</div>
 	</div>
 
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div id="leftHandle" class="handle" onmousedown={(e) => startResize(e, "left")}></div>
+	<div id="leftHandle" class="handle" onpointerdown={(e) => startResize(e, "left")}></div>
 
 	<!-- Main Content Area -->
 	<div class="main-content">
@@ -1043,8 +1067,7 @@
 		<BottomStatusBar />
 	</div>
 
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div id="rightHandle" class="handle" onmousedown={(e) => startResize(e, "right")}></div>
+	<div id="rightHandle" class="handle" onpointerdown={(e) => startResize(e, "right")}></div>
 
 	<!-- Right Sidebar -->
 	<div
