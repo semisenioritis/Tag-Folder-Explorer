@@ -10,6 +10,10 @@ export const MESSAGES = {
 	moveTagsFailed: "Could not move tags into properties.",
 	openExplorerFailed: "Could not open the tag explorer.",
 	buildTreeFailed: "Tag folder explorer could not build the tag tree.",
+	/** Shown inside a view that was opened before the tag tree was built. */
+	treeBuilding: "Building tag tree...",
+	/** Shown inside a view when the tag tree could not be built. */
+	treeUnavailable: "The tag tree could not be built. Reload the plugin to try again.",
 	/** An action was refused because another one is still running (until B1 adds a queue). */
 	busy: "Another action is still running. Try again in a moment.",
 	invalidRaindropUrl: "Enter a link that starts with https://app.raindrop.io/",

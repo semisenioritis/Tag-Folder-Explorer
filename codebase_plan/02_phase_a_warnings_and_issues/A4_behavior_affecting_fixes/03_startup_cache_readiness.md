@@ -21,6 +21,16 @@ The tag tree is built when it is safe to do so, and views never receive `null` s
 5. Catch errors in `initializeTree` and show one `Notice` (A3-03).
 6. Move `console.log(this.treeRoot)` (removed in A2-05).
 
+## What was done
+
+- **Readiness (decided: plan option (a)).** `onload` calls `workspace.onLayoutReady` and builds the tree once, with `TreeRoot.create` (cache, with a fresh read for notes that have no cache entry, A4-02). It no longer checks `resolvedLinks` and no longer registers a `resolved` listener. Two reasons beyond the dead branch: the build is correct without waiting (a test builds with none, some and all notes indexed and compares the trees), and Obsidian fires `resolved` again after every later edit, so a listener would rebuild the tree on every change.
+- **Status.** `TagFolderPlugin.getTreeStatus()` is `building`, then `ready`, or `failed` when the build threw. The failure notice from A3-03 stays.
+- **Views.** `TagExplorerView.doRender` mounts only when the tree, controller and model exist. Before that it shows "Building tag tree..." (or "The tag tree could not be built. Reload the plugin to try again." after a failure) using Obsidian's `pane-empty` class, so no CSS was added. When the build ends the plugin calls `renderIfNotMounted()` on every open view. That call runs inside the render queue, so two calls mount one component, and a closed view mounts nothing. A saved layout keeps its navigation state through the placeholder.
+- **Not changed, on purpose:**
+  - Step 4 (build from `getMarkdownFiles()` and skip leaves for other file types). A7-01 pins that every file enters the file map today, and nothing shows that the UI needs fewer. Revisit in B6.
+  - A note whose persisted cache entry is older than the file on disk (edited while Obsidian was closed) is read from that older entry. Obsidian parses such notes again and fires `changed`, which A4-04 handles. Until A4-04 lands, the tree can show the old tags of such a note until it is edited.
+  - `TagExplorer.svelte` still throws "model is not initialized". The view no longer mounts it without a model, so the throw is unreachable.
+
 ## Acceptance
 
 - Start Obsidian with a large vault: the tree is complete after startup (compare tag counts with a known set).

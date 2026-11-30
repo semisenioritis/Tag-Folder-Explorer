@@ -67,8 +67,9 @@ function makeEnv(options: { resolved?: boolean } = {}) {
 	};
 	const plugin = new TagFolderPlugin(app as never, {} as never);
 	const command = (id: string) => {
-		const c = (plugin as unknown as { commands: Array<{ id: string; callback?: () => unknown }> })
-			.commands.find((x) => x.id === id);
+		const c = (
+			plugin as unknown as { commands: Array<{ id: string; callback?: () => unknown }> }
+		).commands.find((x) => x.id === id);
 		if (!c?.callback) throw new Error(`command ${id} not registered`);
 		return c.callback;
 	};
@@ -132,9 +133,7 @@ describe("command: pull tags from body into metadata", () => {
 
 		await env.command("pull-tags-into-frontmatter")();
 
-		expect(notices().shown).toEqual([
-			"Could not move tags into properties.",
-		]);
+		expect(notices().shown).toEqual(["Could not move tags into properties."]);
 	});
 
 	it("shows a notice instead of an unhandled rejection when the move throws", async () => {
@@ -145,9 +144,7 @@ describe("command: pull tags from body into metadata", () => {
 
 		await expect(env.command("pull-tags-into-frontmatter")()).resolves.toBeUndefined();
 
-		expect(notices().shown).toEqual([
-			"Could not move tags into properties.",
-		]);
+		expect(notices().shown).toEqual(["Could not move tags into properties."]);
 	});
 });
 
@@ -184,9 +181,7 @@ describe("opening the explorer", () => {
 		pick(env)();
 		await flush();
 
-		expect(notices().shown).toEqual([
-			"Could not open the tag explorer.",
-		]);
+		expect(notices().shown).toEqual(["Could not open the tag explorer."]);
 	});
 
 	it("a revealLeaf failure also reaches the user", async () => {
@@ -197,9 +192,7 @@ describe("opening the explorer", () => {
 		env.command("launch-tag-file-explorer")();
 		await flush();
 
-		expect(notices().shown).toEqual([
-			"Could not open the tag explorer.",
-		]);
+		expect(notices().shown).toEqual(["Could not open the tag explorer."]);
 	});
 
 	it("shows nothing when opening works", async () => {
@@ -234,25 +227,75 @@ describe("building the tag tree at startup", () => {
 
 		await expect(env.layoutReady()).resolves.toBeUndefined();
 
-		expect(notices().shown).toEqual([
-			"Tag folder explorer could not build the tag tree.",
-		]);
+		expect(notices().shown).toEqual(["Tag folder explorer could not build the tag tree."]);
 		expect(env.plugin.treeRoot).toBeNull();
 		expect(env.plugin.controller).toBeNull();
 		expect(env.plugin.model).toBeNull();
 	});
 
-	it("the 'resolved' listener path reports a failure the same way and still detaches itself", async () => {
+	it("builds once at layout ready, without waiting for the metadata cache and without a 'resolved' listener", async () => {
+		// A4-03: `resolvedLinks` is always an object, so the old "wait for resolved" branch could
+		// never run. The build does not need to wait either: a note without a cache entry is read
+		// from disk (A4-02). The `resolved` event also fires after every later edit, so a listener
+		// for it would rebuild the tree again and again.
 		const env = makeEnv({ resolved: false });
+		await env.plugin.onload();
+		await env.layoutReady();
+		expect(h.createTree).toHaveBeenCalledTimes(1);
+		expect(env.plugin.treeRoot).not.toBeNull();
+		expect(env.app.metadataCache.on).not.toHaveBeenCalled();
+		expect(env.offref).not.toHaveBeenCalled();
+	});
+
+	it("reports the build status: building, then ready", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		expect(env.plugin.getTreeStatus()).toBe("building");
+		await env.layoutReady();
+		expect(env.plugin.getTreeStatus()).toBe("ready");
+	});
+
+	it("reports the status failed when the build fails", async () => {
+		const env = makeEnv();
 		await env.plugin.onload();
 		h.createTree.mockRejectedValue(new Error("vault unreadable"));
 		await env.layoutReady();
+		expect(env.plugin.getTreeStatus()).toBe("failed");
+	});
 
-		await env.resolved();
+	it("tells every open view when the build ends, so a view opened early can render", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		const early = { renderIfNotMounted: vi.fn(() => Promise.resolve()) };
+		const second = { renderIfNotMounted: vi.fn(() => Promise.resolve()) };
+		env.plugin.addViewInstance(early as never);
+		env.plugin.addViewInstance(second as never);
+		await env.layoutReady();
+		expect(early.renderIfNotMounted).toHaveBeenCalledTimes(1);
+		expect(second.renderIfNotMounted).toHaveBeenCalledTimes(1);
+	});
 
-		expect(notices().shown).toEqual([
-			"Tag folder explorer could not build the tag tree.",
-		]);
-		expect(env.offref).toHaveBeenCalledTimes(1);
+	it("tells the open views also when the build fails, so they can show that", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		const view = { renderIfNotMounted: vi.fn(() => Promise.resolve()) };
+		env.plugin.addViewInstance(view as never);
+		h.createTree.mockRejectedValue(new Error("vault unreadable"));
+		await env.layoutReady();
+		expect(view.renderIfNotMounted).toHaveBeenCalledTimes(1);
+	});
+
+	it("a view that fails to render does not break the build or the other views", async () => {
+		const env = makeEnv();
+		await env.plugin.onload();
+		const broken = {
+			renderIfNotMounted: vi.fn(() => Promise.reject(new Error("render failed"))),
+		};
+		const fine = { renderIfNotMounted: vi.fn(() => Promise.resolve()) };
+		env.plugin.addViewInstance(broken as never);
+		env.plugin.addViewInstance(fine as never);
+		await expect(env.layoutReady()).resolves.toBeUndefined();
+		expect(fine.renderIfNotMounted).toHaveBeenCalledTimes(1);
+		expect(env.plugin.getTreeStatus()).toBe("ready");
 	});
 });

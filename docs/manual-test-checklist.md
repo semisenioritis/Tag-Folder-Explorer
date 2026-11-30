@@ -35,7 +35,10 @@ Add one empty tag folder from the plugin (create it, leave it empty) so a `.TagN
 - [ ] Run **Launch tag file explorer**: the view opens and the tree builds. With **Enable debug logging** off, the console shows no errors and no plugin output.
 - [ ] Run **Launch tag file explorer** again while a view is open: today it opens a second tab. **current behavior**. After A4-07 it focuses the existing one.
 - [ ] Turn **Enable debug logging** on: the console shows diagnostic lines. Turn it off again.
-- [ ] Open the view right after launching Obsidian, before indexing finishes: a loading or empty state, never an exception **(after A4-03)**.
+- [ ] Open the view right after launching Obsidian, before the tree is built: it shows "Building tag tree..." and then the tree, never an exception **(after A4-03)**. With a large vault this is easiest to see by opening the view from the ribbon as soon as the workspace appears.
+- [ ] Start Obsidian with the view already open in the layout (restore): the message first, then the tree, with the same open folder and back and forward history **(after A4-03)**.
+- [ ] After startup the tree is complete: compare the number of root tag folders and a few note counts with what you expect from the vault **(after A4-03)**.
+- [ ] A note you edited outside Obsidian while it was closed: record whether the tree shows its old or its new tags after startup. Expected until A4-04: old tags until you edit the note **(after A4-03, fixed by A4-04)**.
 - [ ] Disable and enable the plugin with a view open: the view comes back, with the open folder, back and forward history restored.
 - [ ] Close and reopen Obsidian with the view open (layout restore): the same.
 - [ ] Open the explorer in two tabs. Pin a note in one: the other updates without a reload.
