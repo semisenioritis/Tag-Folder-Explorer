@@ -12,6 +12,8 @@ import type {
 import { TagNode } from "./TagNode";
 import { FileLeaf } from "./FileLeaf";
 import { FolderMetaStore } from "./io/folderMetaStore";
+import { MESSAGES } from "./utils/messages";
+import { notifyError } from "./utils/notify";
 import type { MetaRecord } from "./types/frontmatter";
 import type { ReadMode } from "./utils/frontmatter";
 import { parseExcludedFolders } from "./utils/excludedFolders";
@@ -143,7 +145,8 @@ export class TreeRoot implements ITreeRoot {
 	): Promise<TreeRoot> {
 		if (!store) {
 			store = new FolderMetaStore(app.vault.adapter);
-			await store.load();
+			// A folder that cannot be read is not fatal: the tree builds without that metadata.
+			if (!(await store.load())) notifyError(MESSAGES.metadataLoadFailed);
 		}
 		const instance = new TreeRoot(app, settings, store);
 		instance.rootTagNode = instance.constructRootNode();

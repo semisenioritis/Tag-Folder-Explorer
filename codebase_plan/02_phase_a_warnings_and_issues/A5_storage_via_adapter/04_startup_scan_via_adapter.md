@@ -37,3 +37,16 @@ None intended.
 ## Depends on
 
 A5-01.
+## Result (done)
+- The scan itself (`FolderMetaStore.load()`: exists, list, parallel reads with a limit of 16, hash check of each file name) was built in A5-01 and runs before the first tree build since A5-02 (`TreeRoot.create`). `populateEmptyTagFoldersFromMetadata` is synchronous over `store.allPaths()`.
+- **Failure handling added here.** `load()` never throws. It returns false when the folder cannot be listed or a file cannot be read, and what was read stays available. `TreeRoot.create` then shows one notice (`MESSAGES.metadataLoadFailed`) and builds the tree without that metadata. A file that is skipped on purpose (wrong name, damaged JSON, no `path`) is not a failure.
+- **Safety added with it.** `update` (add, append) refuses to write when a file with that name is on disk but was not loaded, so a failed or partial load can never replace a real file with a new one. A staged create already skipped existing files (A5-02). Both are tested, including a tree build on an adapter whose `list` fails.
+- **Timing** (a vault of 1,000 notes and 100 tag folders, median of 7 runs, the fake vault over Node `fs`, so only a relative comparison):
+
+| | Before A5 (`fs`, commit 2204dc0) | After A5-04 (adapter) |
+|---|---|---|
+| First build, 100 metadata files created | 121 ms | 63 ms |
+| Second build, 100 metadata files read | 76 ms | 72 ms |
+
+  The real Obsidian adapter adds its own cost per call, so check the start time on a large vault once (A5-05).
+- Tests: `folderMetaStore.test.ts` (load results, never overwrite a file that was not loaded, `TreeRoot.create` with a failing adapter and the notice).

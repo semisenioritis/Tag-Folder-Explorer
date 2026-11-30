@@ -1,7 +1,10 @@
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { Notice } from "obsidian";
 import { TagNode } from "../TagNode";
+import { TreeRoot } from "../TreeRoot";
+import { MESSAGES } from "../utils/messages";
 import { createFakeVault } from "./helpers/fakeVault";
 import { FolderMetaStore, type MetaAdapter } from "../io/folderMetaStore";
 import { hashTagPathAsync } from "../utils/hash";
@@ -16,11 +19,14 @@ class MemoryAdapter implements MetaAdapter {
 	writes: string[] = [];
 	failWrites = false;
 	failRenames = false;
+	failList = false;
+	failReads = new Set<string>();
 
 	exists(path: string): Promise<boolean> {
 		return Promise.resolve(this.files.has(path) || this.folders.has(path));
 	}
 	read(path: string): Promise<string> {
+		if (this.failReads.has(path)) return Promise.reject(new Error("read failed " + path));
 		const text = this.files.get(path);
 		return text === undefined ? Promise.reject(new Error("ENOENT " + path)) : Promise.resolve(text);
 	}
@@ -48,6 +54,7 @@ class MemoryAdapter implements MetaAdapter {
 		return Promise.resolve();
 	}
 	list(path: string): Promise<{ files: string[]; folders: string[] }> {
+		if (this.failList) return Promise.reject(new Error("list failed"));
 		const prefix = path + "/";
 		const files = [...this.files.keys()].filter(
 			(f) => f.startsWith(prefix) && !f.slice(prefix.length).includes("/"),
@@ -495,6 +502,103 @@ describe("trash move on a real directory (TagNode.deleteMeta)", () => {
 			expect(readdirSync(join(vault.basePath, ".TagNodeMeta"))).toEqual([]);
 			expect(readdirSync(join(vault.basePath, ".trash", "TagNodeMetadata"))).toEqual([name]);
 			expect(node.deleteMeta()).toBe(false);
+		} finally {
+			vault.dispose();
+		}
+	});
+});
+
+// A5-04: the startup scan. load() never throws, says whether it read everything, and a file that
+// was not loaded is never overwritten by a later write.
+describe("load failures", () => {
+	it("returns true for a clean folder and for a missing one", async () => {
+		expect(await store.load()).toBe(true);
+		adapter.folders.add(".TagNodeMeta");
+		adapter.files.set(await fileFor("a"), seedText("a"));
+		expect(await store.load()).toBe(true);
+	});
+
+	it("returns false and does not throw when the folder cannot be listed", async () => {
+		adapter.folders.add(".TagNodeMeta");
+		adapter.files.set(await fileFor("a"), seedText("a"));
+		adapter.failList = true;
+		expect(await store.load()).toBe(false);
+		expect(store.allPaths()).toEqual([]);
+	});
+
+	it("returns false when one file cannot be read, and still loads the others", async () => {
+		adapter.folders.add(".TagNodeMeta");
+		adapter.files.set(await fileFor("a"), seedText("a"));
+		adapter.files.set(await fileFor("b"), seedText("b"));
+		adapter.failReads.add(await fileFor("a"));
+		expect(await store.load()).toBe(false);
+		expect(store.allPaths()).toEqual(["b"]);
+	});
+
+	it("a skipped file (wrong name, damaged JSON) is not a failure", async () => {
+		adapter.folders.add(".TagNodeMeta");
+		adapter.files.set(".TagNodeMeta/not-the-hash.json", seedText("x"));
+		adapter.files.set(await fileFor("bad"), "{oops");
+		expect(await store.load()).toBe(true);
+	});
+});
+
+describe("a file that was not loaded is never overwritten", () => {
+	it("add and append refuse and leave the file as it is", async () => {
+		adapter.folders.add(".TagNodeMeta");
+		const file = await fileFor("a/b");
+		adapter.files.set(file, "{not json");
+		await store.load();
+		expect(await store.update("a/b", { x: 1 }, "add")).toBe(false);
+		expect(await store.update("a/b", { x: 1 }, "append")).toBe(false);
+		expect(adapter.files.get(file)).toBe("{not json");
+		expect(adapter.writes).toEqual([]);
+	});
+
+	it("after a failed load a staged create does not replace the real file", async () => {
+		adapter.folders.add(".TagNodeMeta");
+		const file = await fileFor("a");
+		adapter.files.set(file, seedText("a", { description: "precious" }));
+		adapter.failList = true;
+		await store.load();
+		adapter.failList = false;
+		expect(store.createStaged("a", "a")).toBe(true);
+		await store.whenIdle();
+		expect(store.has("a")).toBe(false);
+		expect(adapter.files.get(file)).toContain("precious");
+		expect(adapter.writes).toEqual([]);
+	});
+});
+
+describe("TreeRoot.create when the metadata folder cannot be read", () => {
+	const settings = { folderPathsToSkip: "", showObsMetaData: false, fieldsToSkip: "", debugLogging: false };
+
+	it("builds the tree, shows one notice, and keeps the files that exist", async () => {
+		const vault = createFakeVault({ "n.md": { frontmatter: { tags: ["a"] } } });
+		try {
+			const dir = join(vault.basePath, ".TagNodeMeta");
+			const store0 = new FolderMetaStore(vault.app.vault.adapter);
+			await store0.create("a", "a");
+			await store0.update("a", { description: "precious" }, "replace");
+			const before = readdirSync(dir);
+			(vault.app.vault.adapter as { list: unknown }).list = () => Promise.reject(new Error("list failed"));
+			(Notice as unknown as { reset(): void }).reset();
+			const tree = await TreeRoot.create(vault.app, settings);
+			expect([...tree.getRootTags()].map((t) => t.getName())).toEqual(["a"]);
+			expect((Notice as unknown as { shown: string[] }).shown).toEqual([MESSAGES.metadataLoadFailed]);
+			expect(readdirSync(dir)).toEqual(before);
+			expect(readFileSync(join(dir, before[0]), "utf-8")).toContain("precious");
+		} finally {
+			vault.dispose();
+		}
+	});
+
+	it("shows no notice when everything is read", async () => {
+		const vault = createFakeVault({ "n.md": { frontmatter: { tags: ["a"] } } });
+		try {
+			(Notice as unknown as { reset(): void }).reset();
+			await TreeRoot.create(vault.app, settings);
+			expect((Notice as unknown as { shown: string[] }).shown).toEqual([]);
 		} finally {
 			vault.dispose();
 		}
