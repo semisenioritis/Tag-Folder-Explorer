@@ -5,7 +5,7 @@ import { logger } from "./utils/logger";
 import * as path from "path";
 import * as fs from "fs";
 import { hashTagPath } from "./utils/hash";
-import { normalizeTag } from "./utils/tags";
+import { checkIfTagIsValid, normalizeTag } from "./utils/tags";
 import { checkFileName } from "./utils/nameValidation";
 import { getPropertyTypes, getVaultBasePath } from "./utils/obsidianShims";
 import {
@@ -619,53 +619,7 @@ export async function normalizeFrontmatter(app: App, file: TFile): Promise<boole
 	}
 }
 
-/**
- * Check if a tag string is valid
- * Valid tags can contain letters, numbers, underscores, hyphens, and forward slashes (for nesting)
- * @param tag - Tag string to validate (with or without '#' prefix)
- * @returns Boolean indicating if the tag is valid
- */
-export function checkIfTagIsValid(tag: string): boolean {
-	try {
-		// Remove '#' prefix if present
-		const normalizedTag = normalizeTag(tag);
 
-		// Check if tag is empty
-		if (!normalizedTag || normalizedTag.trim() === "") {
-			return false;
-		}
-
-		// Check for invalid characters (spaces, special characters except / - _)
-		// Valid characters: letters, numbers, underscore, hyphen, forward slash
-		const validPattern = /^[a-zA-Z0-9_/-]+$/;
-		if (!validPattern.test(normalizedTag)) {
-			return false;
-		}
-
-		// Check for consecutive slashes
-		if (normalizedTag.includes("//")) {
-			return false;
-		}
-
-		// Check if starts or ends with slash
-		if (normalizedTag.startsWith("/") || normalizedTag.endsWith("/")) {
-			return false;
-		}
-
-		// Check if any segment is empty (e.g., "a//b" would have empty segment)
-		const segments = normalizedTag.split("/");
-		for (const segment of segments) {
-			if (segment.trim() === "") {
-				return false;
-			}
-		}
-
-		return true;
-	} catch (error) {
-		logger.error("Error validating tag:", error);
-		return false;
-	}
-}
 
 /**
  * Determine the Obsidian metadata type for a given key-value pair
@@ -1186,3 +1140,6 @@ export function metadataAppendToProperty(
 		return false;
 	}
 }
+
+// checkIfTagIsValid moved to utils/tags.ts (A5-01). Re-exported so existing imports keep working.
+export { checkIfTagIsValid };
