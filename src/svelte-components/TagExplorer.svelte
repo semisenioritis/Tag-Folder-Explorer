@@ -513,6 +513,9 @@
 			<TagTreeView
 				bind:this={tagTreeViewRef}
 				{currentPath}
+				{focusedObjectType}
+				{focusedObjectPath}
+				{focusedObjectParent}
 				onUpdate={handleUpdate}
 				onFocusChange={handleFocusChange}
 				refreshKey={mainViewRefreshKey}
