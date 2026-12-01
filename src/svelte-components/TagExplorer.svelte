@@ -564,6 +564,14 @@
 				>
 					<Icon name="arrow-up" />
 				</button>
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
+					onclick={() => goToHomeFolder()}
+					use:tooltip={"Home"}
+				>
+					<Icon name="home" />
+				</button>
 			</div>
 
 			<nav
@@ -577,9 +585,8 @@
 					class="clickable-icon tag-folder-crumb tag-folder-crumb-home"
 					class:is-current={pathSegments.length === 0}
 					onclick={() => goToHomeFolder()}
-					use:tooltip={"Home"}
+					use:tooltip={"Vault root"}
 				>
-					<Icon name="home" />
 					<span class="crumb-label">{currVaultName}</span>
 				</button>
 				{#each pathSegments as segment, index (segment.path)}
