@@ -11,7 +11,7 @@ The view's `contentEl` has no plugin class. Component styles are Svelte-scoped, 
 ## Design
 
 - `TagExplorerView.onOpen` adds the class `tag-folder-explorer` to `contentEl`. The "tree is being built" placeholder (`pane-empty`) is inside the same element, so it inherits the tokens.
-- The root fills the pane (`height: 100%`, `display: flex` as needed). Whether Obsidian's own `.view-content` padding applies is checked in C0-02 and neutralized on the root if so.
+- The root fills the pane (`height: 100%`, `display: flex` as needed). Checked in C0-02: the plugin's `.view-content` has `padding: 12px 12px 32px`. `contentEl` is that element, so the root rule sets `padding: 0` and the panes fill the tab edge to edge (a visible change: the 12 px inset and the 32 px bottom gap disappear).
 - Tokens are set on `.tag-folder-explorer` (C1-02). Popout windows copy the plugin stylesheet, so the same selector works there.
 - The `body.tag-folder-hide-metadata` rule (hides plugin metadata in Obsidian's Properties UI) stays as it is. It is a behavior feature and is outside the plugin's own UI.
 

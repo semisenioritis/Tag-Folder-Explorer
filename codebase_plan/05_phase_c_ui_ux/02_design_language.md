@@ -56,8 +56,8 @@ Defined once in `styles.css` on the view's root class `.tag-folder-explorer` (no
 | `--tf-gap-1` ... `--tf-gap-6` | `--size-4-1` ... `--size-4-6` | Spacing |
 | `--tf-font-smaller` / `-small` / `-medium` | `--font-ui-smaller` / `--font-ui-small` / `--font-ui-medium` | Type |
 | `--tf-weight-medium` / `-semibold` | `--font-medium` / `--font-semibold` | Emphasis |
-| `--tf-icon-s` / `-m` / `-xl` | `--icon-s` / `--icon-m` / `--icon-xl` | Glyph sizes |
-| `--tf-icon-stroke-s` / `-m` / `-xl` | `--icon-s-stroke-width` / `--icon-m-stroke-width` / `--icon-xl-stroke-width` | Glyph strokes |
+| `--tf-icon-s` / `-xl` | `--icon-s` / `--icon-xl` | Glyph sizes (`--icon-m` is also 16 px in current Obsidian, so it is not used) |
+| `--tf-icon-stroke-s` / `-xl` | `--icon-s-stroke-width` / `--icon-xl-stroke-width` | Glyph strokes |
 | `--tf-legend-red` ... `-purple` | `--color-red`, `--color-orange`, `--color-yellow`, `--color-green`, `--color-blue`, `--color-purple` | Legend palette |
 | `--tf-duration` | constant `120ms` | Transitions (no Obsidian variable is documented for this) |
 | `--tf-ease` | constant `ease-out` | Transitions |
@@ -87,8 +87,7 @@ Sentence case everywhere. No uppercase transforms.
 
 | Glyph | Size and stroke |
 |---|---|
-| Toolbar and row glyphs | `--icon-s` (16 px), stroke `--icon-s-stroke-width` |
-| Panel and header glyphs | `--icon-m` (18 px) |
+| Toolbar, row, panel, and header glyphs | `--icon-s` (16 px), stroke `--icon-s-stroke-width` |
 | Card glyph and metadata hero | `--icon-xl` (32 px), stroke `--icon-xl-stroke-width` |
 
 ## 5. Borrowed classes and components
@@ -111,7 +110,7 @@ Native components: `Menu` (context menu), `Modal` and `Setting` (dialogs), `Noti
 | Pattern | Rule |
 |---|---|
 | **Icon button** | Transparent. About 28 px hit area: the 16 px icon plus `--size-2-3` (6 px) padding on each side. Muted icon. Hover: `--tf-bg-hover` and normal text color. Pressed: `--tf-bg-active`. Disabled: 40% opacity. Danger: icon turns `--tf-danger` on hover, no fill. Always a real `<button>` with `aria-label` and a tooltip. |
-| **Row** (tree, list) | Height from `--nav-item-padding`. Left-aligned. Hover and selected fills. Count or badge right-aligned in `--tf-text-faint`. |
+| **Row** (tree, list) | Tree rows take their size from Obsidian (`--nav-item-padding` is `4px 8px 4px 24px`, with room for the chevron, so it is not used for list rows). List rows use `--tf-gap-1` `--tf-gap-2`. Left-aligned. Hover and selected fills. Count or badge right-aligned in `--tf-text-faint`. |
 | **Card** (grid) | Transparent. Hover fill. Selected: fill plus inset ring in `--tf-accent`. Radius `--tf-radius-m`. Name below the glyph, two lines at most. |
 | **Marker** (pin, legend dot) | Pin: accent glyph at 14 px, always visible when pinned, otherwise on hover or focus. Legend dot: 10 px filled circle in the legend color with a faint ring; empty state shows a faint ring on hover or focus only. Hit area grows with padding, not with size. |
 | **Section** (metadata) | Heading with a muted chevron, hairline between sections, 12 px between fields. |
