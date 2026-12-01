@@ -121,12 +121,40 @@
 		};
 	}
 
+	/*
+	 * A sidebar slides over the main view; the main view changes width once per toggle.
+	 * - Collapse: the grid track shrinks at once, so the main view widens at the start. The panel
+	 *   then slides shut over it.
+	 * - Expand: the panel slides open over the main view. The track widens when the slide ends, so
+	 *   the main view narrows at the end.
+	 * `*LayoutOpen` is the grid track's state; `*Collapsed` is the panel's.
+	 */
+	let leftLayoutOpen = $state(true);
+	let rightLayoutOpen = $state(true);
+	let leftSidebarEl: HTMLDivElement | null = $state(null);
+	let rightSidebarEl: HTMLDivElement | null = $state(null);
+
+	/** True when the panel's width transition takes no time (reduced motion), so no transitionend comes. */
+	function slideIsInstant(el: HTMLElement | null): boolean {
+		const style = el?.ownerDocument.defaultView?.getComputedStyle(el);
+		return !style || parseFloat(style.transitionDuration) === 0;
+	}
+
 	function toggleLeft() {
 		leftCollapsed = !leftCollapsed;
+		if (leftCollapsed || slideIsInstant(leftSidebarEl)) leftLayoutOpen = !leftCollapsed;
 	}
 
 	function toggleRight() {
 		rightCollapsed = !rightCollapsed;
+		if (rightCollapsed || slideIsInstant(rightSidebarEl)) rightLayoutOpen = !rightCollapsed;
+	}
+
+	/** When a panel's slide ends, the grid track takes the panel's state. */
+	function onSidebarTransitionEnd(event: TransitionEvent, side: "left" | "right") {
+		if (event.target !== event.currentTarget || event.propertyName !== "width") return;
+		if (side === "left") leftLayoutOpen = !leftCollapsed;
+		else rightLayoutOpen = !rightCollapsed;
 	}
 
 	// Handle updates to focused object
@@ -236,7 +264,32 @@
 	let rightWidth = $state(250);
 	let containerEl: HTMLDivElement | null = null;
 
-	let resizing: String = "";
+	// Open sidebars are kept between these widths, whatever the drag gives.
+	const SIDEBAR_MIN_WIDTH = 250;
+	const SIDEBAR_MAX_WIDTH = 450;
+	// A collapsed sidebar is a strip that holds only the expand button.
+	const COLLAPSED_TRACK = "calc(var(--tf-icon-button-size) + 2 * var(--tf-gap-1))";
+
+	function clampSidebarWidth(width: number): number {
+		return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width));
+	}
+
+	let leftOpenWidth = $derived(clampSidebarWidth(leftWidth));
+	let rightOpenWidth = $derived(clampSidebarWidth(rightWidth));
+
+	// Columns: left sidebar, left handle, main view, right handle, right sidebar. The tracks do not
+	// animate; the panels do (see toggleLeft).
+	let gridColumns = $derived(
+		[
+			leftLayoutOpen ? `${leftOpenWidth}px` : COLLAPSED_TRACK,
+			"0",
+			"minmax(0, 1fr)",
+			"0",
+			rightLayoutOpen ? `${rightOpenWidth}px` : COLLAPSED_TRACK,
+		].join(" "),
+	);
+
+	let resizing = $state<"" | "left" | "right">("");
 	/** Ends the drag that is running, if any. */
 	let stopDrag: (() => void) | null = null;
 
@@ -453,12 +506,19 @@
 	</div>
 {/if}
 
-<div class="dual-sidebar-container" bind:this={containerEl}>
+<div
+	class="dual-sidebar-container"
+	class:is-resizing={resizing !== ""}
+	style:grid-template-columns={gridColumns}
+	bind:this={containerEl}
+>
 	<!-- Left Sidebar -->
 	<div
 		class="sidebar left-sidebar"
 		class:collapsed={leftCollapsed}
-		style:width={leftCollapsed ? null : `${leftWidth}px`}
+		style:--tf-sidebar-open-width={`${leftOpenWidth}px`}
+		bind:this={leftSidebarEl}
+		ontransitionend={(e) => onSidebarTransitionEnd(e, "left")}
 	>
 		<div class="sidebar-header">
 			<button
@@ -713,7 +773,9 @@
 	<div
 		class="sidebar right-sidebar"
 		class:collapsed={rightCollapsed}
-		style:width={rightCollapsed ? null : `${rightWidth}px`}
+		style:--tf-sidebar-open-width={`${rightOpenWidth}px`}
+		bind:this={rightSidebarEl}
+		ontransitionend={(e) => onSidebarTransitionEnd(e, "right")}
 	>
 		<div class="sidebar-header">
 			<button
@@ -802,7 +864,7 @@
 	 */
 	.handle {
 		position: relative;
-		z-index: 15;
+		z-index: 25;
 		flex-shrink: 0;
 		width: 8px;
 		margin: 0 -4px;
@@ -825,29 +887,69 @@
 		background-color: var(--divider-color-hover, var(--tf-accent));
 	}
 
+	/*
+	 * Five columns, set inline: left sidebar, left handle, main view, right handle, right sidebar.
+	 * The handles sit in zero-width tracks. The tracks do not animate.
+	 */
 	.dual-sidebar-container {
-		display: flex;
+		display: grid;
+		grid-template-rows: minmax(0, 1fr);
 		height: 100%;
 		width: 100%;
 		overflow: hidden;
 	}
 
-	/* Panels sit on the secondary background. The resize handle is the divider. */
+	/*
+	 * Panels sit on the secondary background. The resize handle is the divider.
+	 * A panel animates its own width. While it is wider than its track it overflows over the main
+	 * view: the left panel to the right, the right panel to the left. It sits above the main view's
+	 * sticky toolbars (z-index 10) and below the resize handles (25), which overlap its edge.
+	 */
 	.sidebar {
+		position: relative;
+		z-index: 20;
 		display: flex;
 		flex-direction: column;
 		background-color: var(--tf-bg-panel);
-		min-width: 250px;
-		max-width: 450px;
-		transition: width var(--tf-duration) var(--tf-ease);
-		flex-shrink: 0;
+		width: var(--tf-sidebar-open-width);
+		min-width: 0;
+		overflow: hidden;
 		border-radius: 5px;
+		transition: width var(--tf-duration) var(--tf-ease);
+	}
+
+	.left-sidebar {
+		justify-self: start;
+	}
+
+	.right-sidebar {
+		justify-self: unsafe end;
+	}
+
+	/* No animation while a handle is dragged, so the panel follows the pointer. */
+	.dual-sidebar-container.is-resizing .sidebar {
+		transition: none;
 	}
 
 	/* Collapsed: a slim strip that holds only the expand button. */
 	.sidebar.collapsed {
 		width: calc(var(--tf-icon-button-size) + 2 * var(--tf-gap-1));
-		min-width: 0;
+	}
+
+	/*
+	 * An open panel's header and content keep the open width while the track animates. The panel
+	 * clips them, so they slide in instead of squeezing. The left panel's content is pinned to its
+	 * right edge, the side that moves.
+	 */
+	.sidebar:not(.collapsed) > .sidebar-header,
+	.sidebar:not(.collapsed) > .sidebar-content {
+		width: var(--tf-sidebar-open-width);
+		box-sizing: border-box;
+	}
+
+	.left-sidebar:not(.collapsed) > .sidebar-header,
+	.left-sidebar:not(.collapsed) > .sidebar-content {
+		align-self: flex-end;
 	}
 
 	.sidebar.collapsed .sidebar-header {
@@ -920,7 +1022,7 @@
 	}
 
 	.main-content {
-		flex: 1;
+		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		overflow-y: auto;
