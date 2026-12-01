@@ -18,8 +18,8 @@
 	},
 	"src/svelte-components/TagExplorer.svelte": {
 		"no-color-literal": 1,
-		"no-pasted-svg": 25,
-		"no-static-style": 22,
+		"no-pasted-svg": 24,
+		"no-static-style": 21,
 		"no-title-tooltip": 8,
 		"no-px-font": 3
 	},
