@@ -92,6 +92,7 @@ function makeView() {
 	const view = new TagExplorerView(leaf as never, plugin as never);
 	(view as unknown as { contentEl: unknown }).contentEl = {
 		empty: () => h.log.push("empty"),
+		addClass: () => undefined,
 		createDiv: (options: { text?: string }) => {
 			h.shown.push(options.text ?? "");
 			return {};

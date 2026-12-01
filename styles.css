@@ -1,3 +1,8 @@
+/* View root. Obsidian gives a view's content element padding of 12px 12px 32px; the panes fill the tab instead. */
+.tag-folder-explorer {
+	padding: 0;
+}
+
 body.tag-folder-hide-metadata .metadata-property[data-property-key^="🏷-"] {
 	display: none;
 }
