@@ -4,15 +4,17 @@
 
 Tag Folder Explorer is a desktop-only Obsidian community plugin (TypeScript, Svelte 5, esbuild) that builds virtual folders from nested YAML frontmatter tags. Folder metadata (description, legend, pinned, bookmark, Raindrop link) is stored as one JSON file per tag folder in the hidden vault folder `.TagNodeMeta`.
 
-This feature delivers the plan in `codebase_plan/`. Phase A fixes review warnings and correctness issues in place (A0 to A7). Phase B restructures the code base into layers with one-way dependencies (B1 to B8). The requirements honor the owner decisions in `codebase_plan/00_context_and_decisions/02_decisions_log.md` and the rules in `AGENTS.md`.
+This feature delivers the plan in `codebase_plan/`. Phase A fixes review warnings and correctness issues in place (A0 to A7). Phase C polishes the user interface visually (C0 to C9, `codebase_plan/05_phase_c_ui_ux/`). Phase B restructures the code base into layers with one-way dependencies (B1 to B8). The requirements honor the owner decisions in `codebase_plan/00_context_and_decisions/02_decisions_log.md` and the rules in `AGENTS.md`.
 
-Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Items still open in the decisions log (D-32 to D-34, D-37, D-40, D-41, D-49 and D-51) have a stated default behavior below. D-55 is a default (A5-02) and is stated in Requirement 7. D-30, D-31, D-38 and D-39 are decided and are reflected in the requirements below. D-30 (owner): the command "Pull all tags from body into metadata" stays and is reimplemented so that it never writes the note body.
+Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then C0 to C9, then B1 to B8 (D-56, owner). Phase A is complete. The Phase C folder is numbered `05` only to keep existing links valid. B1 depends on C9. Requirement 21 (Phase C) sits after Requirement 8 in this document, and its number follows the order in which it was added. Items still open in the decisions log (D-32 to D-34, D-37, D-40, D-41, D-49 and D-51) have a stated default behavior below. D-55 is a default (A5-02) and is stated in Requirement 7. D-30, D-31, D-38 and D-39 are decided and are reflected in the requirements below. D-30 (owner): the command "Pull all tags from body into metadata" stays and is reimplemented so that it never writes the note body.
 
 D-50 is decided (owner, A4-02 review, applied in A4-04): the metadata cache is read only for the first build after launch, and every sync handler, including the one triggered by the metadata cache `changed` event, reads the note itself. D-49 stays open with its default behavior.
 
 D-52 is decided (owner, A4 review): the ribbon icon and the command "Launch tag file explorer" open a new tab every time and never focus an existing explorer. Task A4-07 (reuse the existing leaf) was removed from the plan and its number is unused. The other A4 numbers did not change. D-54 is a default (A4-08): a changed "Folders to skip in tree" is applied by one debounced rebuild through the shared flag. D-55 is a default (A5-02, tasks A5-01 and A5-02 are done): the FolderMetaStore registers or removes folder metadata in memory at once and writes the file in the background, where the caller cannot wait. D-53 is decided (owner, A4-08 review): an entry matches the folder itself and every path that starts with the entry followed by `/`, so `Subject/Maths` no longer excludes `Subject/Maths2`.
 
 D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tasks A4-12 to A4-17) and are reflected in the requirements below.
+
+D-56 and D-57 are decided (owner): Phase C runs before Phase B and is visual only, with no behavior, data or API change. D-58, D-59, D-60, D-62, D-64, D-71 and D-72 are defaults and are stated in Requirement 21. D-61, D-63, D-65, D-66, D-67, D-68, D-69 and D-70 are decided (owner) and are stated in Requirement 21: D-61 two-row toolbar, D-63 compact flat metadata header, D-65 the word "file" stays in user-facing text, D-66 no screenshots are committed and captures stay local and git-ignored, D-67 the theme matrix is Default light and dark, Minimal, Things and Catppuccin, D-68 the status line shows Ready or Working only, D-69 path segments are clickable as a trial that is committed on its own and can be reverted alone, and D-70 the existing Raindrop button stays as it is (fixed Raindrop blue, label revealed on hover, C6-04 skipped). D-69 is the one exception to "visual only". Phase C does the visual work of B7-02 (icons) and B7-05 (theming and CSS), which shrink to acceptance greps, and B7-06 (accessibility) stays in Phase B (Requirement 17).
 
 ## Glossary
 
@@ -36,7 +38,14 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 - **Attribute_Engine**: The single generic service for legend, pinned and bookmark operations (kinds) on files and folders.
 - **Metadata_Folder**: The hidden vault folder `.TagNodeMeta`.
 - **Review_Scanner**: The Obsidian community plugin review bot, reproduced locally by ESLint with `eslint-plugin-obsidianmd`.
-- **Lint_Pipeline**: The npm scripts `lint`, `check`, `test` and `build`.
+- **Lint_Pipeline**: The npm scripts `lint`, `check`, `test` and `build`, and from Phase C (C1-02) the UI_Guard script `check:ui`.
+- **Phase_C**: The UI and UX polish phase C0 to C9, which runs after Phase A and before Phase B (D-56) and changes only how the Plugin looks and reads.
+- **Design_Tokens**: The `--tf-*` CSS custom properties defined once on the view root class `.tag-folder-explorer`, each mapped to an Obsidian CSS variable (D-58).
+- **Icon_Component**: The one Svelte component `Icon` that renders every glyph through Obsidian's `setIcon`, with two sizes, `s` and `xl` (D-59).
+- **UI_Guard**: The dev script `scripts/check-ui.mjs`, run as `npm run check:ui`, that counts color literals, pasted SVG, static inline styles, `title=` attributes, pixel font sizes and unprefixed global classes (D-72). It is not part of the bundle.
+- **Theme_Matrix**: The fixed list of themes and settings on which Phase C is verified in light and dark (D-67), defined in C0-01.
+- **Design_Language**: The rules every Phase C task follows, published in C0-03 as `docs/ui-design-language.md`.
+- **Legend_Palette**: The six legend colors red, orange, yellow, green, blue and purple, drawn from the Obsidian variables `--color-red` to `--color-purple` while the stored color names stay unchanged (D-60).
 - **Composition_Root**: The `createServices()` function that builds and wires all services once.
 - **PluginContext**: A narrow interface exposing `app`, `manifest` and `settings` to services, so no service imports the Plugin class.
 - **Release_Workflow**: The GitHub Actions workflow that builds and publishes a tagged release with attestations.
@@ -157,7 +166,7 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 4. THE Plugin test suite SHALL cover `hashTagPath`, `checkIfTagIsValid`, `checkFileName`, `checkFolderName`, tag normalization and `getTags`.
 5. THE Plugin test suite SHALL compare serializer output and a sample vault against golden files in `src/__tests__/golden/`.
 6. FOR ALL valid `FolderMetadata` values, serializing then parsing then serializing SHALL produce an equivalent value (round-trip property).
-7. THE Plugin SHALL provide the Manual_Checklist with the sections Test vault, Startup and view, Tags and tree, File and folder operations, Naming and dialogs, Attributes, Folder metadata storage, UI and accessibility, Notices (A3-05), Release and Run record, covering drag and drop, modals, view state restore, popout windows and storage restore.
+7. THE Plugin SHALL provide the Manual_Checklist with the sections Test vault, UI test data, Theme matrix, Startup and view, Tags and tree, File and folder operations, Naming and dialogs, Attributes, Folder metadata storage, UI and accessibility, Notices (A3-05), Release and Run record, covering drag and drop, modals, view state restore, popout windows and storage restore.
 8. THE Plugin SHALL record current quirks, including the inverted Ctrl plus empty-parent drag-and-drop branch (D-34), the rename-into-excluded-folder behavior (D-37) and the space-in-tag-segment behavior (D-41), as tests or checklist entries marked as current behavior.
 9. WHEN A7 is complete, THE Manual_Checklist SHALL have been executed once in a test vault by a person, and the result SHALL be recorded as a row in the Run record of the Manual_Checklist before the A4 tasks begin.
 10. THE A7 tests SHALL run before the A4 and A5 tasks begin.
@@ -305,6 +314,46 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 12. THE Plugin SHALL provide sensible defaults and validation for every setting.
 13. WHEN settings are loaded, THE Plugin SHALL build a new settings object in which a missing or wrong-typed field has its default and unknown fields are dropped, and THE shared `DEFAULT_SETTINGS` SHALL NOT be mutated.
 
+### Requirement 21: UI and UX polish (Phase C, C0 to C9)
+
+Execution order: this requirement runs after Requirement 8 (Phase A) and before Requirement 9 (Phase B). The number 21 keeps the existing requirement numbers stable.
+
+**User Story:** As a user, I want a modern, minimal interface that looks like it belongs in Obsidian and still reads as its own tool, so that the explorer feels coherent in every theme without any change in what it does.
+
+#### Acceptance Criteria
+
+1. THE Plugin SHALL run Phase_C after Phase A and before Phase B (D-56), and WHEN the owner has signed off C9, THE Plugin SHALL allow B1 to start, and B1 SHALL NOT start before that sign-off.
+2. THE Phase_C tasks SHALL change only colors, surfaces, borders, icons, layout, states, motion and wording (D-57), and SHALL NOT change behavior, stored data, the UiApi or controller surface, the plugin `id`, any command ID or any stored legend color name.
+3. IF a Phase_C task needs a script change, THEN THE task SHALL limit the change to presentation wiring and SHALL list it under "Script touch" in the task record.
+4. IF a Phase_C idea adds UI content or behavior, THEN THE idea SHALL be recorded in the decisions log first and SHALL NOT be built until the owner decides.
+5. WHEN a Phase_C task completes, THE Lint_Pipeline SHALL pass `npm run lint`, `npm run check`, `npm run test` and `npm run build`, and THE Plugin SHALL load in the test vault.
+6. WHEN a Phase_C task completes, THE task record SHALL attach captures of the surfaces it touched in at least the Default light and Default dark themes.
+7. WHEN C0 completes, THE test vault, THE Theme_Matrix, the baseline captures and the Design_Language SHALL exist, and no style change SHALL be made before C0 completes.
+8. THE Plugin SHALL complete C1 and C2 before C3 to C7, and SHALL complete the `tooltip` action of C3-02 before C7.
+9. THE Plugin SHALL contain no hex, `rgb()` or `hsl()` color value in `styles.css` or in any `.svelte` file, and `color-mix()` over variables SHALL be allowed.
+10. THE Plugin SHALL define the Design_Tokens once on `.tag-folder-explorer`, not on `body` or `:root`, and each token SHALL map to an Obsidian CSS variable, with a constant only for `--tf-duration` and `--tf-ease` (D-58).
+11. THE Plugin SHALL render every glyph through the Icon_Component on Obsidian's `setIcon` in two sizes (`--icon-s` and `--icon-xl`; `--icon-m` equals `--icon-s` in current Obsidian, so it is not used), SHALL contain no pasted `<svg` in any component, and SHALL add no icon pack (D-59).
+12. THE Plugin SHALL contain no static `style=` attribute in any component, and SHALL pass dynamic values through CSS variables.
+13. THE Plugin SHALL attach every tooltip through `setTooltip` and SHALL contain no `title=` attribute in any component (D-71).
+14. THE Plugin SHALL prefix every global CSS class with `tag-folder-` and SHALL keep component styles scoped.
+15. THE Plugin SHALL draw the Legend_Palette for folders and notes from one set of `--color-*` variables, and SHALL keep the stored color names `red`, `orange`, `yellow`, `green`, `blue` and `purple` unchanged (D-60).
+16. THE Plugin SHALL show tag folders with the accent color and notes in neutral colors, and SHALL add no brand color beyond the Legend_Palette (D-62).
+17. THE Plugin SHALL use at most two background tiers per surface, plus the hover and selected fills.
+18. WHEN an element is hovered, selected or dragged over, THE Plugin SHALL keep the element size unchanged.
+19. THE Plugin SHALL show the current selection, the item that rename and delete act on, at all times, and SHALL show a visible focus ring on every interactive element reached by keyboard.
+20. THE Plugin SHALL use one transition duration and one easing for all motion, and WHILE the user prefers reduced motion, THE Plugin SHALL show no animation.
+21. THE Plugin SHALL present the new, rename and delete dialogs in the native pattern (D-64): a full-width input, a right-aligned button row, `mod-cta` on the confirm button, and `mod-warning` on the confirm button of a destructive dialog, selected through an optional `destructive` flag on `ModalConfig`.
+22. THE Plugin SHALL use sentence case in all user-facing text, SHALL correct the typo "Dulpicate", SHALL show no trailing "!", SHALL show no emoji in dialog titles, and SHALL label the pin action "Pin" or "Unpin" according to the state of the item.
+23. THE Plugin SHALL list every changed user-facing string in the wording inventory of C7-04 with the owner's decision, and THE Plugin SHALL keep the word "file" in user-facing text and SHALL NOT use "note" for markdown files (D-65).
+24. THE Plugin SHALL show the toolbar in two rows, a navigation row and an action row, without the label "Options:", SHALL make the navigation row and the action row each 36 px high and the status line 24 px high, and SHALL keep the fixed chrome in the main column at 96 px or less, down from 110 px (D-61).
+25. THE Plugin SHALL show the metadata panel header as a compact flat header with glyph, name and path, in place of the gradient tile (D-63).
+26. THE Plugin SHALL keep the existing Raindrop button as it is, with its fixed Raindrop blue and its label revealed on hover, SHALL draw its motion durations from the shared tokens, and SHALL keep the link, validation and save logic unchanged (D-70, owner decision; C6-04 was skipped).
+27. THE status line SHALL show only "Ready" or "Working" and no item counts, right-aligned (D-68, D-61), and THE path bar SHALL draw the path as a breadcrumb in which the vault name segment opens the home folder and every other segment except the last opens that level through the same handler as a folder click, so history, focus and the metadata panel update as for a normal folder click (D-69, a trial). IF the owner reverts the D-69 trial, THEN THE path bar SHALL keep the same look with segments that are not clickable.
+28. THE UI_Guard SHALL fail WHEN it finds a color literal, a pasted SVG, a static inline style, a `title=` attribute, a pixel font size or an unprefixed global class that the `ALLOWED` list in `scripts/check-ui.mjs` does not name, and THE `ALLOWED` list SHALL name only the Raindrop button (two color literals and two pixel font sizes, D-70), so that THE UI_Guard reports no other hit at C9 (D-72).
+29. WHEN C9 runs the Theme_Matrix pass, THE Plugin SHALL be readable and correct in light and dark in each theme of the Theme_Matrix, with the accent color changed once, a larger font size, a narrow window and a popout window, and THE Theme_Matrix SHALL be Default (light and dark), Minimal, Things and Catppuccin (D-67), and the captures SHALL be kept only in the local, git-ignored folders `docs/ui/baseline/` and `docs/ui/after/`, out of the repository and out of the README (D-66).
+30. WHEN C9 completes, THE `docs/ui-design-language.md` file SHALL exist and match what shipped, THE UI section of the Manual_Checklist SHALL be updated, and THE owner SHALL have signed off the before and after captures.
+31. THE Phase_C tasks SHALL add no new dependency, no icon pack and no CSS framework.
+
 ### Requirement 9: Composition root and plugin context (B1-01)
 
 **User Story:** As a maintainer, I want services built once in one place, so that no import cycles or nullable service fields exist.
@@ -439,18 +488,20 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 
 1. THE TreeState SHALL hold the tree, current path and navigation state as a reactive runes object, updated through ChangeBus events.
 2. THE Svelte components SHALL NOT use `bind:this` to call child methods, and SHALL NOT use exported functions as an API.
-3. THE Plugin SHALL provide an `Icon` component and SHALL contain no pasted inline SVG markup in other components.
+3. THE Plugin SHALL provide an `Icon` component and SHALL contain no pasted inline SVG markup in other components. The Icon_Component is built in C2 (Requirement 21), so B7-02 only confirms that no `<svg` is left and moves `Icon.svelte` and `iconNames.ts` into `ui/svelte/`.
 4. THE Plugin SHALL split `MainView`, `TagExplorer`, `TagTreeView` and `MetadataView` into components of at most about 400 lines each.
-5. THE Plugin SHALL use Obsidian CSS variables in place of hard-coded colors, and SHALL prefix all global CSS class names.
-6. THE Plugin SHALL replace inline `style=` attributes with CSS classes, except for dynamic values.
-7. THE Plugin SHALL display correctly in light and dark themes.
-8. THE interactive elements SHALL be operable by keyboard, SHALL expose roles and labels, and SHALL show a visible focus state.
+5. THE Plugin SHALL use Obsidian CSS variables in place of hard-coded colors, and SHALL prefix all global CSS class names. Phase C does this work (C1 and C3 to C8, Requirement 21), so B7-05 only confirms after the component split that `npm run check:ui` still reports no hit beyond `ALLOWED` (the Raindrop button, D-70) and the acceptance greps of B7-05 pass.
+6. THE Plugin SHALL replace inline `style=` attributes with CSS classes, except for dynamic values, which go through CSS variables. Phase C does this work, and B7-05 only confirms it (criterion 5).
+7. THE Plugin SHALL display correctly in light and dark themes, and each component split of B7-03 and B7-04 SHALL move markup without restyling, so that the C9 captures of the Theme_Matrix stay pixel-identical after the split.
+8. THE interactive elements SHALL be operable by keyboard, SHALL expose roles and labels, and SHALL show a visible focus state. Task B7-06 (accessibility and the keyboard model) stays in Phase B, and Phase C only draws the focus ring, the selected state and the contrast (Requirement 21, criterion 19).
 9. THE Plugin SHALL remove the `experimental.async` option from `esbuild.config.mjs` and `svelte.config.js`.
 10. THE Plugin SHALL NOT assign to a derived value.
 11. THE `TagExplorerView` SHALL live in `ui/TagExplorerView.ts` and SHALL await unmount before re-mounting.
 12. THE Plugin SHALL contain no debug logging and no commented-out blocks in components.
 13. WHEN the OperationLock is busy, THE status bar SHALL display the busy state.
 14. WHILE the Tree build status is building, THE Svelte views SHALL display "Building tag tree...", IF the build fails, THEN THE Svelte views SHALL display "The tag tree could not be built. Reload the plugin to try again.", and WHEN the build ends, THE Svelte views that were opened earlier SHALL render the Tree (D-49).
+15. WHEN a B7 task completes, THE UI_Guard SHALL report no hit beyond `ALLOWED`, and THE line numbers in the B7 findings, which were refreshed after Phase C, SHALL be checked again before the task starts.
+16. WHEN a B7 split changes markup, THE split SHALL be accepted only WHEN the captures of the same surfaces in the Theme_Matrix match the C9 captures pixel for pixel in T1 to T4, light and dark, and `npm run check:ui` still passes.
 
 ### Requirement 18: Naming, formatting and documentation (B8)
 
@@ -486,6 +537,8 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 10. WHEN a task completes, THE Lint_Pipeline SHALL pass `npm run lint`, `npm run check`, `npm test` and `npm run build`.
 11. WHEN a task changes behavior, THE task record SHALL state the behavior change and name the covering test or Manual_Checklist item.
 12. THE Plugin SHALL record the lint finding count before and after each sub-phase in the sub-phase overview.
+13. THE Phase_C tasks SHALL make no behavior change (D-57), so each Phase_C task record SHALL state "no behavior change", and a task that cannot say so SHALL stop and ask the owner (criterion 11 does not apply to Phase_C).
+14. WHEN Phase C completes, THE UI_Guard SHALL report no hit beyond `ALLOWED` (D-70), THE Theme_Matrix pass SHALL be recorded, and THE row "UI coherence" of the verification table in `architecture_and_roadmap.md` SHALL be met.
 
 ### Requirement 20: Documented deliberate behavior changes
 
@@ -497,3 +550,4 @@ D-35 is superseded by D-42. D-42 to D-48 are decided (lock and legend fixes, tas
 2. WHEN an external file change arrives during a plugin operation, THE Plugin SHALL replay it afterwards, in place of dropping it.
 3. WHEN the Plugin deletes a note, THE Plugin SHALL follow the user's deletion setting, in place of always using the system trash (D-19).
 4. THE README SHALL list each deliberate behavior change in this requirement.
+5. THE Phase_C tasks SHALL add no entry to this requirement, because Phase C changes no behavior, data or API (D-57), and only the look, the icons and the wording of the interface change.

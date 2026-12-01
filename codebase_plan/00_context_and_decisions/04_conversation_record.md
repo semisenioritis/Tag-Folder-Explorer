@@ -51,6 +51,9 @@ Chronological record of what the owner asked and what was found or decided. Noth
 
 **Result:** This folder.
 
+## Turn 8: Phase C, UI and UX
+**Owner said:** Phase A is complete. Introduce a Phase C, implemented before Phase B. Its goal is to refine the aesthetic look and give the project a modern, minimalist UI and UX. Determine the current status of the UI and what can and should be improved. The phase is not about code optimization or standards. The UI should blend into the classic Obsidian interface just enough for visual coherence while keeping its independence. Plan extensively. Do all of it on a new git branch called `ui/ux`.
+**Result:** Branch `ui/ux` created from `plan/codebase-refactor-plan`. New folder [05_phase_c_ui_ux](../05_phase_c_ui_ux/00_overview.md): the phase overview, a [UI audit](../05_phase_c_ui_ux/01_current_ui_audit.md) (38 findings with file and line evidence), a [design language](../05_phase_c_ui_ux/02_design_language.md) (three tiers: inherit, borrow, own; about 30 `--tf-*` tokens mapped to Obsidian variables), and ten sub-phases C0 to C9 with 35 task files. Decisions D-56 to D-72 recorded; D-61, D-63, D-65 (one part), D-66, D-67, D-68, and D-69 are open. The roadmap, the Phase B overview, and the B7 files were updated to show that Phase C runs before Phase B and absorbs B7-02 and B7-05. No source code was changed.
 ## Notes about the sub-agent analyses
 
 The sub-agents read code and ran regex counts only; they did not run ESLint or tests. Counts per root cause are estimates from sampling. The full local ESLint run later confirmed the totals per rule.

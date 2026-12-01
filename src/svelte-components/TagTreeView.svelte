@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from "./Icon.svelte";
 
 	import { openFileInNewTab, openTagExplorerInNewTab } from "../windows";
 	import { logger } from "../utils/logger";
@@ -9,6 +10,10 @@
 	// Props
 	interface Props {
 		currentPath: string;
+		/** What the user has selected, for the highlight. Set by the explorer. */
+		focusedObjectType?: "folder" | "file";
+		focusedObjectPath?: string;
+		focusedObjectParent?: string;
 		onUpdate: (newPath: string) => void; // Add function signature
 		onFocusChange?: (type: "folder" | "file", path: string, parentpath: string) => void; // Handler for focus changes
 		refreshKey?: number;
@@ -32,6 +37,9 @@
 
 	let {
 		currentPath,
+		focusedObjectType,
+		focusedObjectPath,
+		focusedObjectParent,
 		onUpdate,
 		onFocusChange,
 		refreshKey,
@@ -72,6 +80,17 @@
 		void refreshKey;
 		treeData = model!.getleftSidebarTree(treeViewSortFlag).tree as SerializedTreeData;
 	});
+
+	// Highlight helpers. The current folder gets Obsidian's is-active look; a selected item gets a fill.
+	function isFolderSelected(path: string): boolean {
+		return focusedObjectType === "folder" && focusedObjectPath === path && path !== currentPath;
+	}
+
+	/** parent is given for rows inside a tag folder, so a note filed under several tags marks only the one that was clicked. */
+	function isFileSelected(path: string, parent?: string): boolean {
+		if (focusedObjectType !== "file" || focusedObjectPath !== path) return false;
+		return parent === undefined || focusedObjectParent === undefined || focusedObjectParent === parent;
+	}
 
 	function toggleTag(path: string) {
 		if (expandedTags.has(path)) {
@@ -384,7 +403,9 @@
 			ondragstart={(e) => handleDragStart(e, "folder", node.path, parentPath)}
 			ondragover={handleDragOver}
 			ondrop={(e) => handleDrop(e, "folder", node.path, parentPath)}
-			class:active={activeIndex === `${level}_${index}`}
+			class:tag-folder-drop-target={activeIndex === `${level}_${index}`}
+			class:is-active={node.path === currentPath}
+			class:tag-folder-selected={isFolderSelected(node.path)}
 			ondragenter={() => handleDragEnter(index, level)}
 			ondragleave={(e) => handleDragLeave(e, index)}
 			aria-label={node.path}
@@ -397,20 +418,7 @@
 				onclick={() => toggleTag(node.path)}
 				onkeydown={(e) => e.key === "Enter" && toggleTag(node.path)}
 			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="24"
-					height="24"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					class="svg-icon right-triangle"
-				>
-					<path d="M3 8L12 17L21 8"></path>
-				</svg>
+				<Icon name="right-triangle" size="inherit" />
 			</div>
 			<div
 				class="tree-item-inner nav-folder-title-content my-tree"
@@ -430,7 +438,6 @@
 		{#if isExpanded(node.path)}
 			<div
 				class="tree-item-children nav-folder-children"
-				class:active={activeIndex === `${level}_${index}`}
 			>
 				<!-- Render child tags -->
 				{#if node.children && node.children.length > 0}
@@ -446,6 +453,7 @@
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
 							<div
 								class="tree-item-self nav-file-title tappable is-clickable"
+								class:tag-folder-selected={isFileSelected(file.path, node.path)}
 								data-path={file.path}
 								role="button"
 								tabindex="0"
@@ -487,7 +495,7 @@
 					ondrop={(e) => handleRootDrop(e, "folder", "")}
 					onclick={() => toggleTag(ROOT_TAGS_NODE_PATH)}
 					onkeydown={(e) => e.key === "Enter" && toggleTag(ROOT_TAGS_NODE_PATH)}
-					class:active={isRootActive === true}
+					class:tag-folder-drop-target={isRootActive === true}
 					ondragenter={() => handleDragEnterRoot()}
 					ondragleave={(e) => handleDragLeaveRoot(e)}
 				>
@@ -495,20 +503,7 @@
 						class="tree-item-icon collapse-icon"
 						class:is-collapsed={!isExpanded(ROOT_TAGS_NODE_PATH)}
 					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="24"
-							height="24"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="svg-icon right-triangle"
-						>
-							<path d="M3 8L12 17L21 8"></path>
-						</svg>
+						<Icon name="right-triangle" size="inherit" />
 					</div>
 					<div class="tree-item-inner nav-folder-title-content main-folder-title">
 						Tags
@@ -539,7 +534,7 @@
 						ondrop={(e) => handleUntaggedDrop(e, "folder", "")}
 						onclick={() => toggleTag("__untagged__")}
 						onkeydown={(e) => e.key === "Enter" && toggleTag("__untagged__")}
-						class:active={isUntaggedActive === true}
+						class:tag-folder-drop-target={isUntaggedActive === true}
 						ondragenter={() => handleDragEnterUntagged()}
 						ondragleave={(e) => handleDragLeaveUntagged(e)}
 					>
@@ -547,23 +542,10 @@
 							class="tree-item-icon collapse-icon"
 							class:is-collapsed={!isExpanded("__untagged__")}
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="24"
-								height="24"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								class="svg-icon right-triangle"
-							>
-								<path d="M3 8L12 17L21 8"></path>
-							</svg>
+							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
-							Untagged Files
+							Untagged files
 						</div>
 						<div class="tree-item-flair-outer">
 							<span class="tree-item-flair">{treeData.untaggedFiles.length}</span>
@@ -573,13 +555,13 @@
 					{#if isExpanded("__untagged__")}
 						<div
 							class="tree-item-children nav-folder-children"
-							class:active={isUntaggedActive === true}
 						>
 							{#each treeData.untaggedFiles as file}
 								<div class="tree-item nav-file">
 									<!-- svelte-ignore a11y_no_static_element_interactions -->
 									<div
 										class="tree-item-self nav-file-title tappable is-clickable"
+										class:tag-folder-selected={isFileSelected(file.path)}
 										data-path={file.path}
 										role="button"
 										tabindex="0"
@@ -620,7 +602,7 @@
 						ondrop={(e) => handleUntaggedDrop(e, "folder", "")}
 						onclick={() => toggleTag("__untagged__")}
 						onkeydown={(e) => e.key === "Enter" && toggleTag("__untagged__")}
-						class:active={isUntaggedActive === true}
+						class:tag-folder-drop-target={isUntaggedActive === true}
 						ondragenter={() => handleDragEnterUntagged()}
 						ondragleave={(e) => handleDragLeaveUntagged(e)}
 					>
@@ -628,23 +610,10 @@
 							class="tree-item-icon collapse-icon"
 							class:is-collapsed={!isExpanded("__untagged__")}
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="24"
-								height="24"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								class="svg-icon right-triangle"
-							>
-								<path d="M3 8L12 17L21 8"></path>
-							</svg>
+							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
-							Untagged Files
+							Untagged files
 						</div>
 						<div class="tree-item-flair-outer">
 							<span class="tree-item-flair">{treeData.untaggedFiles.length}</span>
@@ -654,13 +623,13 @@
 					{#if isExpanded("__untagged__")}
 						<div
 							class="tree-item-children nav-folder-children"
-							class:active={isUntaggedActive === true}
 						>
 							{#each treeData.untaggedFiles as file}
 								<div class="tree-item nav-file">
 									<!-- svelte-ignore a11y_no_static_element_interactions -->
 									<div
 										class="tree-item-self nav-file-title tappable is-clickable"
+										class:tag-folder-selected={isFileSelected(file.path)}
 										data-path={file.path}
 										role="button"
 										tabindex="0"
@@ -707,23 +676,10 @@
 							class="tree-item-icon collapse-icon"
 							class:is-collapsed={!isExpanded("__emptyfolders__")}
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="24"
-								height="24"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								class="svg-icon right-triangle"
-							>
-								<path d="M3 8L12 17L21 8"></path>
-							</svg>
+							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
-							Empty Folders
+							Empty folders
 						</div>
 						<div class="tree-item-flair-outer">
 							<span class="tree-item-flair">{treeData.emptyTagNodes.length}</span>
@@ -756,23 +712,10 @@
 							class="tree-item-icon collapse-icon"
 							class:is-collapsed={!isExpanded("__allfiles__")}
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="24"
-								height="24"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								class="svg-icon right-triangle"
-							>
-								<path d="M3 8L12 17L21 8"></path>
-							</svg>
+							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
-							All Files
+							All files
 						</div>
 						<div class="tree-item-flair-outer">
 							<span class="tree-item-flair">{treeData.allFiles.length}</span>
@@ -786,6 +729,7 @@
 									<!-- svelte-ignore a11y_no_static_element_interactions -->
 									<div
 										class="tree-item-self nav-file-title tappable is-clickable"
+										class:tag-folder-selected={isFileSelected(file.path)}
 										data-path={file.path}
 										role="button"
 										tabindex="0"
@@ -824,23 +768,10 @@
 						class="tree-item-icon collapse-icon"
 						class:is-collapsed={!isExpanded("__allfolders__")}
 					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="24"
-							height="24"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="svg-icon right-triangle"
-						>
-							<path d="M3 8L12 17L21 8"></path>
-						</svg>
+						<Icon name="right-triangle" size="inherit" />
 					</div>
 					<div class="tree-item-inner nav-folder-title-content main-folder-title">
-						All Folders
+						All folders
 					</div>
 					<div class="tree-item-flair-outer">
 						<span class="tree-item-flair">{treeData.allTagNodeFolders.length}</span>
@@ -879,25 +810,39 @@
 	}
 
 	.collapse-icon {
-		transition: transform 100ms ease-in-out;
+		transition: transform var(--tf-duration) var(--tf-ease);
 	}
 
+	/* Keyboard focus on a row's label or chevron. Only :focus-visible, so mouse clicks leave no ring. */
+	.tree-item-inner:focus-visible,
+	.collapse-icon:focus-visible {
+		outline: none;
+		box-shadow: var(--tf-focus-shadow-inset);
+	}
 	.placeholder-text {
-		color: var(--text-muted);
-		font-size: 14px;
-		padding: 12px;
+		color: var(--tf-text-muted);
+		font-size: var(--tf-font-small);
+		padding: var(--tf-gap-3);
 	}
 
 	.my-tree {
 		width: 100%;
 	}
 
+	/* Group rows (Tags, Untagged files, ...) are headings by weight, not by color. */
 	.main-folder-title {
-		color: var(--interactive-accent);
+		font-weight: var(--tf-weight-medium);
 	}
 
-	.active {
-		background-color: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
-		border: 1px solid color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+	/* A row that a drag would drop onto. Drawn with an outline, so the row does not change size. */
+	.tag-folder-drop-target {
+		background-color: var(--tf-bg-selected);
+		outline: 1px solid var(--tf-accent);
+		outline-offset: -1px;
+	}
+
+	/* The item the toolbar acts on (rename, delete). The open folder uses Obsidian's is-active look. */
+	.tag-folder-selected {
+		background-color: var(--tf-bg-selected);
 	}
 </style>

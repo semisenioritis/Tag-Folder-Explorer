@@ -5,7 +5,7 @@
 - Tests: Vitest with a mock of the `obsidian` module, fast-check for property tests, golden files in `src/__tests__/golden/`.
 - Lint: ESLint with `eslint-plugin-obsidianmd` reproduces the Obsidian review scanner. Format with Prettier using tabs.
 
-Scripts (target state): `npm run lint`, `npm run check` (includes `svelte-check`), `npm run test`, `npm run build`.
+Scripts (target state): `npm run lint`, `npm run check` (includes `svelte-check`), `npm run test`, `npm run build`, and from Phase C `npm run check:ui` (`scripts/check-ui.mjs`, a dev tool outside the bundle, D-72; at C9 it reports no hits except the owner exceptions in `ALLOWED`, D-70).
 
 Rules:
 - Run `npm run test` without watch mode.

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Icon from "./Icon.svelte";
+	import { tooltip } from "./tooltip";
 	import { onDestroy } from "svelte";
 	import { logger } from "../utils/logger";
 	import { reportResult } from "../utils/notify";
@@ -19,7 +21,9 @@
 		refreshKey?: number; // Key to force re-derivation of mainViewData
 		controller: ControllerInterface | null | undefined;
 		model: ModelInterface | null | undefined;
-		colorDictionary: Record<string, string>;
+		/** What the user has selected, for the highlight. Set by the explorer. */
+		focusedObjectType?: "folder" | "file";
+		focusedObjectPath?: string;
 		getColorForName: (name: string) => string;
 		onItemDrop: (
 			sourceType: "folder" | "file",
@@ -42,7 +46,8 @@
 		refreshKey = 0,
 		controller,
 		model,
-		colorDictionary,
+		focusedObjectType,
+		focusedObjectPath,
 		getColorForName,
 		onItemDrop,
 		mainViewSortFlag,
@@ -53,10 +58,18 @@
 		throw new Error("model is not initialized");
 	}
 
+	// Narrowing from the guard above does not carry into closures or the template.
+	function requireModel(): ModelInterface {
+		if (!model) {
+			throw new Error("model is not initialized");
+		}
+		return model;
+	}
+
 	let mainViewData: ISerializedTagNode | null = $derived.by(() => {
 		// Include refreshKey in the derivation to force recalculation when it changes
 		void refreshKey;
-		return model.getmainViewData(currentPath, mainViewSortFlag);
+		return requireModel().getmainViewData(currentPath, mainViewSortFlag);
 	});
 
 	// Track click timeouts to prevent single-click on double-click
@@ -96,7 +109,7 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Toggle Pin`)
+					.setTitle(filePinnedStatuses[item.path] ? `Unpin` : `Pin`)
 					.setIcon("pin")
 					.onClick(async () => {
 						reportResult(await controller?.cyclePinnedOfFile(item.path, currentPath));
@@ -138,9 +151,10 @@
 			//     })
 			// );
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Copy File To...`)
+					.setTitle(`Copy to...`)
 					.setIcon("clipboard-plus")
 					.onClick(async () => {
 						await controller!.triggerCopyModal(type, item.path, currentPath);
@@ -149,7 +163,7 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Move File To...`)
+					.setTitle(`Move to...`)
 					.setIcon("file-symlink")
 					.onClick(async () => {
 						await controller!.triggerMoveModal(type, item.path, currentPath);
@@ -158,26 +172,29 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Reveal File`)
+					.setTitle(`Reveal in file explorer`)
 					.setIcon("file-search-corner")
 					.onClick(async () => {
 						await controller!.revealFileInNavigation(item.path);
 					}),
 			);
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Rename File`)
+					.setTitle(`Rename`)
 					.setIcon("text-cursor-input")
 					.onClick(async () => {
 						await controller!.triggerRenameModal(type, item.path, currentPath);
 					}),
 			);
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Remove File`)
+					.setTitle(`Remove file`)
 					.setIcon("trash-2")
+					.setWarning(true)
 					.onClick(async () => {
 						await controller!.triggerDeleteModal(type, item.path, currentPath);
 					}),
@@ -200,7 +217,7 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Toggle Pin`)
+					.setTitle(getFolderPinnedStatus(item as frontendFolder) ? `Unpin` : `Pin`)
 					.setIcon("pin")
 					.onClick(async () => {
 						reportResult(await controller?.cyclePinnedOfFolder(item.path));
@@ -237,9 +254,10 @@
 			//     })
 			// );
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Copy Folder To...`)
+					.setTitle(`Copy to...`)
 					.setIcon("clipboard-plus")
 					.onClick(async () => {
 						await controller!.triggerCopyModal(type, item.path, currentPath);
@@ -248,7 +266,7 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Move Folder To...`)
+					.setTitle(`Move to...`)
 					.setIcon("folder-symlink")
 					.onClick(async () => {
 						await controller!.triggerMoveModal(type, item.path, currentPath);
@@ -257,26 +275,29 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Dulpicate Folder`)
+					.setTitle(`Duplicate`)
 					.setIcon("folder-plus")
 					.onClick(async () => {
 						reportResult(await controller!.recreateFolder(item.path, currentPath));
 					}),
 			);
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Rename Folder`)
+					.setTitle(`Rename`)
 					.setIcon("text-cursor-input")
 					.onClick(async () => {
 						await controller!.triggerRenameModal(type, item.path, currentPath);
 					}),
 			);
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Delete Folder`)
+					.setTitle(`Delete folder`)
 					.setIcon("trash-2")
+					.setWarning(true)
 					.onClick(async () => {
 						await controller!.triggerDeleteModal(type, item.path, currentPath);
 					}),
@@ -369,6 +390,19 @@
 			},
 			CLICK_DELAY,
 		);
+	}
+
+	/** Tooltip texts for the pin and legend markers. */
+	function pinTooltip(pinned: boolean): string {
+		return pinned ? "Unpin" : "Pin";
+	}
+
+	function legendTooltip(color: string | undefined): string {
+		return color ? `Legend: ${color}. Select to change.` : "Add legend color";
+	}
+
+	function isSelected(type: "folder" | "file", path: string): boolean {
+		return focusedObjectType === type && focusedObjectPath === path;
 	}
 
 	function handleKeyDown(event: KeyboardEvent, handler: Function, item: any) {
@@ -768,8 +802,8 @@
 		{ id: "name", label: "Name", width: 260, minWidth: 160 },
 		{ id: "desc", label: "Description", width: 380, minWidth: 80 },
 		{ id: "path", label: "Path", width: 320, minWidth: 180 },
-		{ id: "created", label: "Created Time", width: 175, minWidth: 67 },
-		{ id: "modified", label: "Last Mod Time", width: 175, minWidth: 67 },
+		{ id: "created", label: "Created time", width: 175, minWidth: 67 },
+		{ id: "modified", label: "Modified time", width: 175, minWidth: 67 },
 		{ id: "contents", label: "Contents", width: 380, minWidth: 80 },
 		{ id: "parent", label: "Parent", width: 100, minWidth: 80 },
 		{ id: "legend", label: "Legend", width: 110, minWidth: 50 },
@@ -856,8 +890,9 @@
 		onclick={handleMainViewClick}
 		draggable="false"
 		ondragend={handleDragSessionEnd}
-		ondrop={(e) => handleBgDrop(e, "folder", mainViewData.path, mainViewData.parent ?? "")}
-		class:active={isBackgroundActive}
+		ondrop={(e) =>
+			mainViewData && handleBgDrop(e, "folder", mainViewData.path, mainViewData.parent ?? "")}
+		class:tag-folder-drop-zone={isBackgroundActive}
 		ondragover={(e) => handleBackgroundDragOver(e)}
 		ondragleave={handleBackgroundDragLeave}
 	>
@@ -874,10 +909,11 @@
 							{#each mainViewData.children as child, index}
 								{#if getFolderPinnedStatus(child) == true}
 									<div
-										class="item-blocks folder"
+										class="item-blocks tag-folder-card tag-folder-card-folder"
+										class:tag-folder-selected={isSelected("folder", child.path)}
 										role="button"
 										tabindex="0"
-										title={child.path}
+										use:tooltip={child.path}
 										onclick={(e) =>
 											handleItemClick(e, handleFolderClick, child)}
 										oncontextmenu={(e) => handleContextMenu(e, "folder", child)}
@@ -906,7 +942,7 @@
 											)}
 										ondrop={(e) =>
 											handleDrop(e, "folder", child.path, child.parentPath)}
-										class:active={activeDropTargetKey ===
+										class:tag-folder-drop-target={activeDropTargetKey ===
 											getDropTargetKey(
 												"folder",
 												child.path,
@@ -914,38 +950,22 @@
 											)}
 									>
 										<div class="icon-blocks">
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="24"
-												height="24"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="#c1acec"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-folder-icon lucide-folder"
-											>
-												<path
-													d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-												/>
-											</svg>
+											<Icon name="folder" size="xl" class="tag-folder-glyph-folder" />
 										</div>
 										<div class="label-blocks">{child.name}</div>
 										{#if currentPath !== ""}
 											<button
-												class="legend-button circle"
+												class="legend-button circle tag-folder-swatch"
 												class:hidden={getFolderButtonColor(child) === ""}
-												style="background-color: {getColorForName(
-													getFolderButtonColor(child),
-												)}"
+												style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 												onclick={(e) =>
 													handleLegendActionButtonClickFolder(
 														e,
 														child.path,
 													)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Legend: {getFolderButtonColor(child)}"
+												aria-label={legendTooltip(getFolderButtonColor(child))}
+												use:tooltip={legendTooltip(getFolderButtonColor(child))}
 											></button>
 										{/if}
 
@@ -955,25 +975,9 @@
 											onclick={(e) =>
 												handlePinnedActionButtonClickFolder(e, child.path)}
 											ondblclick={(e) => e.stopPropagation()}
-											aria-label="Pin"
+											use:tooltip={pinTooltip(getFolderPinnedStatus(child) == true)}
 										>
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="15"
-												height="15"
-												style="opacity: 70%;"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-pin-icon lucide-pin"
-											>
-												<path d="M12 17v5" /><path
-													d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-												/>
-											</svg>
+											<Icon name="pin" />
 										</button>
 									</div>
 								{/if}
@@ -984,7 +988,8 @@
 								{#each mainViewData.files as file}
 									{#if filePinnedStatuses[file.path] === true}
 										<div
-											class="item-blocks file"
+											class="item-blocks tag-folder-card tag-folder-card-note"
+											class:tag-folder-selected={isSelected("file", file.path)}
 											role="button"
 											tabindex="0"
 											aria-label={file.path}
@@ -1016,43 +1021,23 @@
 												)}
 										>
 											<div class="icon-blocks">
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="24"
-													height="24"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="#ffffffB0"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-file-text-icon lucide-file-text"
-												>
-													<path
-														d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-													/><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path
-														d="M10 9H8"
-													/><path d="M16 13H8" /><path d="M16 17H8" />
-												</svg>
+												<Icon name="file-text" size="xl" class="tag-folder-glyph-note" />
 											</div>
 											<div class="label-blocks">{file.name}</div>
 											{#if currentPath !== ""}
-												<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+												<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 												<button
-													class="legend-button circle"
+													class="legend-button circle tag-folder-swatch"
 													class:hidden={!fileButtonColors[file.path]}
-													style="background-color: {fileButtonColors[
-														file.path
-													] ?? ''}"
+													style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 													onclick={(e) =>
 														handleLegendActionButtonClickFile(
 															e,
 															file.path,
 														)}
 													ondblclick={(e) => e.stopPropagation()}
-													aria-label="Legend: {fileButtonColors[
-														file.path
-													]}"
+													aria-label={legendTooltip(fileButtonColors[file.path])}
+													use:tooltip={legendTooltip(fileButtonColors[file.path])}
 												></button>
 											{/if}
 
@@ -1063,25 +1048,9 @@
 												onclick={(e) =>
 													handlePinnedActionButtonClickFile(e, file.path)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Pin"
+												use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 											>
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="15"
-													height="15"
-													style="opacity: 70%;"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-pin-icon lucide-pin"
-												>
-													<path d="M12 17v5" /><path
-														d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-													/>
-												</svg>
+												<Icon name="pin" />
 											</button>
 										</div>
 									{/if}
@@ -1097,7 +1066,8 @@
 							{#each mainViewData.children as child, index}
 								{#if getFolderPinnedStatus(child) == false}
 									<div
-										class="item-blocks folder"
+										class="item-blocks tag-folder-card tag-folder-card-folder"
+										class:tag-folder-selected={isSelected("folder", child.path)}
 										role="button"
 										tabindex="0"
 										aria-label={child.path}
@@ -1129,7 +1099,7 @@
 											)}
 										ondrop={(e) =>
 											handleDrop(e, "folder", child.path, child.parentPath)}
-										class:active={activeDropTargetKey ===
+										class:tag-folder-drop-target={activeDropTargetKey ===
 											getDropTargetKey(
 												"folder",
 												child.path,
@@ -1137,38 +1107,22 @@
 											)}
 									>
 										<div class="icon-blocks">
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="24"
-												height="24"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="#c1acec"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-folder-icon lucide-folder"
-											>
-												<path
-													d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-												/>
-											</svg>
+											<Icon name="folder" size="xl" class="tag-folder-glyph-folder" />
 										</div>
 										<div class="label-blocks">{child.name}</div>
 										{#if currentPath !== ""}
 											<button
-												class="legend-button circle"
+												class="legend-button circle tag-folder-swatch"
 												class:hidden={getFolderButtonColor(child) === ""}
-												style="background-color: {getColorForName(
-													getFolderButtonColor(child),
-												)}"
+												style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 												onclick={(e) =>
 													handleLegendActionButtonClickFolder(
 														e,
 														child.path,
 													)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Legend: {getFolderButtonColor(child)}"
+												aria-label={legendTooltip(getFolderButtonColor(child))}
+												use:tooltip={legendTooltip(getFolderButtonColor(child))}
 											></button>
 										{/if}
 
@@ -1178,25 +1132,9 @@
 											onclick={(e) =>
 												handlePinnedActionButtonClickFolder(e, child.path)}
 											ondblclick={(e) => e.stopPropagation()}
-											aria-label="Pin"
+											use:tooltip={pinTooltip(getFolderPinnedStatus(child) == true)}
 										>
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="15"
-												height="15"
-												style="opacity: 70%;"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-pin-icon lucide-pin"
-											>
-												<path d="M12 17v5" /><path
-													d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-												/>
-											</svg>
+											<Icon name="pin" />
 										</button>
 									</div>
 								{/if}
@@ -1207,7 +1145,8 @@
 								{#each mainViewData.files as file}
 									{#if filePinnedStatuses[file.path] === false}
 										<div
-											class="item-blocks file"
+											class="item-blocks tag-folder-card tag-folder-card-note"
+											class:tag-folder-selected={isSelected("file", file.path)}
 											role="button"
 											tabindex="0"
 											aria-label={file.path}
@@ -1239,43 +1178,23 @@
 												)}
 										>
 											<div class="icon-blocks">
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="24"
-													height="24"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="#ffffffB0"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-file-text-icon lucide-file-text"
-												>
-													<path
-														d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-													/><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path
-														d="M10 9H8"
-													/><path d="M16 13H8" /><path d="M16 17H8" />
-												</svg>
+												<Icon name="file-text" size="xl" class="tag-folder-glyph-note" />
 											</div>
 											<div class="label-blocks">{file.name}</div>
 											{#if currentPath !== ""}
-												<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+												<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 												<button
-													class="legend-button circle"
+													class="legend-button circle tag-folder-swatch"
 													class:hidden={!fileButtonColors[file.path]}
-													style="background-color: {fileButtonColors[
-														file.path
-													] ?? ''}"
+													style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 													onclick={(e) =>
 														handleLegendActionButtonClickFile(
 															e,
 															file.path,
 														)}
 													ondblclick={(e) => e.stopPropagation()}
-													aria-label="Legend: {fileButtonColors[
-														file.path
-													]}"
+													aria-label={legendTooltip(fileButtonColors[file.path])}
+													use:tooltip={legendTooltip(fileButtonColors[file.path])}
 												></button>
 											{/if}
 
@@ -1286,25 +1205,9 @@
 												onclick={(e) =>
 													handlePinnedActionButtonClickFile(e, file.path)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Pin"
+												use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 											>
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="15"
-													height="15"
-													style="opacity: 70%;"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-pin-icon lucide-pin"
-												>
-													<path d="M12 17v5" /><path
-														d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-													/>
-												</svg>
+												<Icon name="pin" />
 											</button>
 										</div>
 									{/if}
@@ -1317,7 +1220,8 @@
 							{#each mainViewData.children as child, index}
 								{#if getFolderPinnedStatus(child) == true}
 									<div
-										class="item-list folder"
+										class="item-list tag-folder-row folder"
+										class:tag-folder-selected={isSelected("folder", child.path)}
 										role="button"
 										tabindex="0"
 										aria-label={child.path}
@@ -1349,7 +1253,7 @@
 											)}
 										ondrop={(e) =>
 											handleDrop(e, "folder", child.path, child.parentPath)}
-										class:active={activeDropTargetKey ===
+										class:tag-folder-drop-target={activeDropTargetKey ===
 											getDropTargetKey(
 												"folder",
 												child.path,
@@ -1357,38 +1261,22 @@
 											)}
 									>
 										<div class="icon-list">
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="24"
-												height="24"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="#c1acec"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-folder-icon lucide-folder"
-											>
-												<path
-													d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-												/>
-											</svg>
+											<Icon name="folder" size="s" class="tag-folder-glyph-folder" />
 										</div>
 										<div class="label-list">{child.name}</div>
 										{#if currentPath !== ""}
 											<button
-												class="legend-button circle"
+												class="legend-button circle tag-folder-swatch"
 												class:hidden={getFolderButtonColor(child) === ""}
-												style="background-color: {getColorForName(
-													getFolderButtonColor(child),
-												)}"
+												style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 												onclick={(e) =>
 													handleLegendActionButtonClickFolder(
 														e,
 														child.path,
 													)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Legend: {getFolderButtonColor(child)}"
+												aria-label={legendTooltip(getFolderButtonColor(child))}
+												use:tooltip={legendTooltip(getFolderButtonColor(child))}
 											></button>
 										{/if}
 
@@ -1398,25 +1286,9 @@
 											onclick={(e) =>
 												handlePinnedActionButtonClickFolder(e, child.path)}
 											ondblclick={(e) => e.stopPropagation()}
-											aria-label="Pin"
+											use:tooltip={pinTooltip(getFolderPinnedStatus(child) == true)}
 										>
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="15"
-												height="15"
-												style="opacity: 70%;"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-pin-icon lucide-pin"
-											>
-												<path d="M12 17v5" /><path
-													d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-												/>
-											</svg>
+											<Icon name="pin" />
 										</button>
 									</div>
 								{/if}
@@ -1427,7 +1299,8 @@
 								{#each mainViewData.files as file}
 									{#if filePinnedStatuses[file.path] === true}
 										<div
-											class="item-list file"
+											class="item-list tag-folder-row file"
+											class:tag-folder-selected={isSelected("file", file.path)}
 											role="button"
 											tabindex="0"
 											aria-label={file.path}
@@ -1459,43 +1332,23 @@
 												)}
 										>
 											<div class="icon-list">
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="24"
-													height="24"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="#ffffffB0"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-file-text-icon lucide-file-text"
-												>
-													<path
-														d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-													/><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path
-														d="M10 9H8"
-													/><path d="M16 13H8" /><path d="M16 17H8" />
-												</svg>
+												<Icon name="file-text" size="s" class="tag-folder-glyph-note" />
 											</div>
 											<div class="label-list">{file.name}</div>
 											{#if currentPath !== ""}
-												<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+												<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 												<button
-													class="legend-button circle"
+													class="legend-button circle tag-folder-swatch"
 													class:hidden={!fileButtonColors[file.path]}
-													style="background-color: {fileButtonColors[
-														file.path
-													] ?? ''}"
+													style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 													onclick={(e) =>
 														handleLegendActionButtonClickFile(
 															e,
 															file.path,
 														)}
 													ondblclick={(e) => e.stopPropagation()}
-													aria-label="Legend: {fileButtonColors[
-														file.path
-													]}"
+													aria-label={legendTooltip(fileButtonColors[file.path])}
+													use:tooltip={legendTooltip(fileButtonColors[file.path])}
 												></button>
 											{/if}
 
@@ -1506,25 +1359,9 @@
 												onclick={(e) =>
 													handlePinnedActionButtonClickFile(e, file.path)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Pin"
+												use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 											>
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="15"
-													height="15"
-													style="opacity: 70%;"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-pin-icon lucide-pin"
-												>
-													<path d="M12 17v5" /><path
-														d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-													/>
-												</svg>
+												<Icon name="pin" />
 											</button>
 										</div>
 									{/if}
@@ -1540,7 +1377,8 @@
 							{#each mainViewData.children as child, index}
 								{#if getFolderPinnedStatus(child) == false}
 									<div
-										class="item-list folder"
+										class="item-list tag-folder-row folder"
+										class:tag-folder-selected={isSelected("folder", child.path)}
 										role="button"
 										tabindex="0"
 										aria-label={child.path}
@@ -1572,7 +1410,7 @@
 											)}
 										ondrop={(e) =>
 											handleDrop(e, "folder", child.path, child.parentPath)}
-										class:active={activeDropTargetKey ===
+										class:tag-folder-drop-target={activeDropTargetKey ===
 											getDropTargetKey(
 												"folder",
 												child.path,
@@ -1580,38 +1418,22 @@
 											)}
 									>
 										<div class="icon-list">
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="24"
-												height="24"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="#c1acec"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-folder-icon lucide-folder"
-											>
-												<path
-													d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-												/>
-											</svg>
+											<Icon name="folder" size="s" class="tag-folder-glyph-folder" />
 										</div>
 										<div class="label-list">{child.name}</div>
 										{#if currentPath !== ""}
 											<button
-												class="legend-button circle"
+												class="legend-button circle tag-folder-swatch"
 												class:hidden={getFolderButtonColor(child) === ""}
-												style="background-color: {getColorForName(
-													getFolderButtonColor(child),
-												)}"
+												style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 												onclick={(e) =>
 													handleLegendActionButtonClickFolder(
 														e,
 														child.path,
 													)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Legend: {getFolderButtonColor(child)}"
+												aria-label={legendTooltip(getFolderButtonColor(child))}
+												use:tooltip={legendTooltip(getFolderButtonColor(child))}
 											></button>
 										{/if}
 
@@ -1621,25 +1443,9 @@
 											onclick={(e) =>
 												handlePinnedActionButtonClickFolder(e, child.path)}
 											ondblclick={(e) => e.stopPropagation()}
-											aria-label="Pin"
+											use:tooltip={pinTooltip(getFolderPinnedStatus(child) == true)}
 										>
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="15"
-												height="15"
-												style="opacity: 70%;"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-pin-icon lucide-pin"
-											>
-												<path d="M12 17v5" /><path
-													d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-												/>
-											</svg>
+											<Icon name="pin" />
 										</button>
 									</div>
 								{/if}
@@ -1650,7 +1456,8 @@
 								{#each mainViewData.files as file}
 									{#if filePinnedStatuses[file.path] === false}
 										<div
-											class="item-list file"
+											class="item-list tag-folder-row file"
+											class:tag-folder-selected={isSelected("file", file.path)}
 											role="button"
 											tabindex="0"
 											aria-label={file.path}
@@ -1682,43 +1489,23 @@
 												)}
 										>
 											<div class="icon-list">
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="24"
-													height="24"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="#ffffffB0"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-file-text-icon lucide-file-text"
-												>
-													<path
-														d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-													/><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path
-														d="M10 9H8"
-													/><path d="M16 13H8" /><path d="M16 17H8" />
-												</svg>
+												<Icon name="file-text" size="s" class="tag-folder-glyph-note" />
 											</div>
 											<div class="label-list">{file.name}</div>
 											{#if currentPath !== ""}
-												<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+												<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 												<button
-													class="legend-button circle"
+													class="legend-button circle tag-folder-swatch"
 													class:hidden={!fileButtonColors[file.path]}
-													style="background-color: {fileButtonColors[
-														file.path
-													] ?? ''}"
+													style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 													onclick={(e) =>
 														handleLegendActionButtonClickFile(
 															e,
 															file.path,
 														)}
 													ondblclick={(e) => e.stopPropagation()}
-													aria-label="Legend: {fileButtonColors[
-														file.path
-													]}"
+													aria-label={legendTooltip(fileButtonColors[file.path])}
+													use:tooltip={legendTooltip(fileButtonColors[file.path])}
 												></button>
 											{/if}
 
@@ -1729,25 +1516,9 @@
 												onclick={(e) =>
 													handlePinnedActionButtonClickFile(e, file.path)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Pin"
+												use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 											>
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="15"
-													height="15"
-													style="opacity: 70%;"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-pin-icon lucide-pin"
-												>
-													<path d="M12 17v5" /><path
-														d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-													/>
-												</svg>
+												<Icon name="pin" />
 											</button>
 										</div>
 									{/if}
@@ -1779,11 +1550,12 @@
 									{#each mainViewData.children as child, index}
 										{#if getFolderPinnedStatus(child) == true}
 											<div
-												class="details-data-row"
+												class="details-data-row tag-folder-row"
+												class:tag-folder-selected={isSelected("folder", child.path)}
 												style={`grid-template-columns: ${detailsGridTemplate};`}
 												role="row"
 												tabindex="0"
-												title={child.path}
+												use:tooltip={child.path}
 												onclick={(e) =>
 													handleItemClick(e, handleFolderClick, child)}
 												oncontextmenu={(e) =>
@@ -1818,7 +1590,7 @@
 														child.path,
 														child.parentPath,
 													)}
-												class:active={activeDropTargetKey ===
+												class:tag-folder-drop-target={activeDropTargetKey ===
 													getDropTargetKey(
 														"folder",
 														child.path,
@@ -1829,22 +1601,7 @@
 													class="details-data-cell details-center-align"
 													role="cell"
 												>
-													<svg
-														xmlns="http://www.w3.org/2000/svg"
-														width="24"
-														height="24"
-														viewBox="0 0 24 24"
-														fill="none"
-														stroke="#c1acec"
-														stroke-width="2"
-														stroke-linecap="round"
-														stroke-linejoin="round"
-														class="lucide lucide-folder-icon lucide-folder"
-													>
-														<path
-															d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-														/>
-													</svg>
+													<Icon name="folder" size="s" class="tag-folder-glyph-folder" />
 												</div>
 												<div
 													class="details-data-cell details-center-align details-title"
@@ -1853,7 +1610,7 @@
 													{child.name}
 												</div>
 
-												{#await model.getDetailedViewData(currentPath, "folder", child.path)}
+												{#await requireModel().getDetailedViewData(currentPath, "folder", child.path)}
 													<!-- promise is pending -->
 													<div
 														class="details-data-cell"
@@ -1918,22 +1675,19 @@
 												>
 													{#if currentPath !== ""}
 														<button
-															class="legend-button circle details-legend"
+															class="legend-button circle tag-folder-swatch details-legend"
 															class:hidden={getFolderButtonColor(
 																child,
 															) === ""}
-															style="background-color: {getColorForName(
-																getFolderButtonColor(child),
-															)}"
+															style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 															onclick={(e) =>
 																handleLegendActionButtonClickFolder(
 																	e,
 																	child.path,
 																)}
 															ondblclick={(e) => e.stopPropagation()}
-															aria-label="Legend: {getFolderButtonColor(
-																child,
-															)}"
+															aria-label={legendTooltip(getFolderButtonColor( child))}
+															use:tooltip={legendTooltip(getFolderButtonColor( child))}
 														></button>
 													{/if}
 												</div>
@@ -1952,25 +1706,9 @@
 																child.path,
 															)}
 														ondblclick={(e) => e.stopPropagation()}
-														aria-label="Pin"
+														use:tooltip={pinTooltip(getFolderPinnedStatus( child) == true)}
 													>
-														<svg
-															xmlns="http://www.w3.org/2000/svg"
-															width="15"
-															height="15"
-															style="opacity: 70%;"
-															viewBox="0 0 24 24"
-															fill="none"
-															stroke="currentColor"
-															stroke-width="2"
-															stroke-linecap="round"
-															stroke-linejoin="round"
-															class="lucide lucide-pin-icon lucide-pin"
-														>
-															<path d="M12 17v5" /><path
-																d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-															/>
-														</svg>
+														<Icon name="pin" />
 													</button>
 												</div>
 											</div>
@@ -1981,11 +1719,12 @@
 										{#each mainViewData.files as file}
 											{#if filePinnedStatuses[file.path] === true}
 												<div
-													class="details-data-row"
+													class="details-data-row tag-folder-row"
+													class:tag-folder-selected={isSelected("file", file.path)}
 													style={`grid-template-columns: ${detailsGridTemplate};`}
 													role="row"
 													tabindex="0"
-													title={file.path}
+													use:tooltip={file.path}
 													onclick={(e) =>
 														handleItemClick(e, handleFileClick, file)}
 													oncontextmenu={(e) =>
@@ -2017,26 +1756,7 @@
 														class="details-data-cell details-center-align"
 														role="cell"
 													>
-														<svg
-															xmlns="http://www.w3.org/2000/svg"
-															width="24"
-															height="24"
-															viewBox="0 0 24 24"
-															fill="none"
-															stroke="#ffffffB0"
-															stroke-width="2"
-															stroke-linecap="round"
-															stroke-linejoin="round"
-															class="lucide lucide-file-text-icon lucide-file-text"
-														>
-															<path
-																d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-															/><path
-																d="M14 2v5a1 1 0 0 0 1 1h5"
-															/><path d="M10 9H8" /><path
-																d="M16 13H8"
-															/><path d="M16 17H8" />
-														</svg>
+														<Icon name="file-text" size="s" class="tag-folder-glyph-note" />
 													</div>
 													<div
 														class="details-data-cell details-center-align details-title"
@@ -2045,7 +1765,7 @@
 														{file.name}
 													</div>
 
-													{#await model.getDetailedViewData(currentPath, "file", file.path)}
+													{#await requireModel().getDetailedViewData(currentPath, "file", file.path)}
 														<!-- promise is pending -->
 														<div
 															class="details-data-cell"
@@ -2117,15 +1837,13 @@
 														role="cell"
 													>
 														{#if currentPath !== ""}
-															<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+															<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 															<button
-																class="legend-button circle details-legend"
+																class="legend-button circle tag-folder-swatch details-legend"
 																class:hidden={!fileButtonColors[
 																	file.path
 																]}
-																style="background-color: {fileButtonColors[
-																	file.path
-																] ?? ''}"
+																style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 																onclick={(e) =>
 																	handleLegendActionButtonClickFile(
 																		e,
@@ -2133,9 +1851,8 @@
 																	)}
 																ondblclick={(e) =>
 																	e.stopPropagation()}
-																aria-label="Legend: {fileButtonColors[
-																	file.path
-																]}"
+																aria-label={legendTooltip(fileButtonColors[file.path])}
+																use:tooltip={legendTooltip(fileButtonColors[file.path])}
 															></button>
 														{/if}
 													</div>
@@ -2154,25 +1871,9 @@
 																	file.path,
 																)}
 															ondblclick={(e) => e.stopPropagation()}
-															aria-label="Pin"
+															use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 														>
-															<svg
-																xmlns="http://www.w3.org/2000/svg"
-																width="15"
-																height="15"
-																style="opacity: 70%;"
-																viewBox="0 0 24 24"
-																fill="none"
-																stroke="currentColor"
-																stroke-width="2"
-																stroke-linecap="round"
-																stroke-linejoin="round"
-																class="lucide lucide-pin-icon lucide-pin"
-															>
-																<path d="M12 17v5" /><path
-																	d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-																/>
-															</svg>
+															<Icon name="pin" />
 														</button>
 													</div>
 												</div>
@@ -2186,11 +1887,12 @@
 									{#each mainViewData.children as child, index}
 										{#if getFolderPinnedStatus(child) == false}
 											<div
-												class="details-data-row"
+												class="details-data-row tag-folder-row"
+												class:tag-folder-selected={isSelected("folder", child.path)}
 												style={`grid-template-columns: ${detailsGridTemplate};`}
 												role="row"
 												tabindex="0"
-												title={child.path}
+												use:tooltip={child.path}
 												onclick={(e) =>
 													handleItemClick(e, handleFolderClick, child)}
 												oncontextmenu={(e) =>
@@ -2225,7 +1927,7 @@
 														child.path,
 														child.parentPath,
 													)}
-												class:active={activeDropTargetKey ===
+												class:tag-folder-drop-target={activeDropTargetKey ===
 													getDropTargetKey(
 														"folder",
 														child.path,
@@ -2236,22 +1938,7 @@
 													class="details-data-cell details-center-align"
 													role="cell"
 												>
-													<svg
-														xmlns="http://www.w3.org/2000/svg"
-														width="24"
-														height="24"
-														viewBox="0 0 24 24"
-														fill="none"
-														stroke="#c1acec"
-														stroke-width="2"
-														stroke-linecap="round"
-														stroke-linejoin="round"
-														class="lucide lucide-folder-icon lucide-folder"
-													>
-														<path
-															d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-														/>
-													</svg>
+													<Icon name="folder" size="s" class="tag-folder-glyph-folder" />
 												</div>
 												<div
 													class="details-data-cell details-center-align details-title"
@@ -2260,7 +1947,7 @@
 													{child.name}
 												</div>
 
-												{#await model.getDetailedViewData(currentPath, "folder", child.path)}
+												{#await requireModel().getDetailedViewData(currentPath, "folder", child.path)}
 													<!-- promise is pending -->
 													<div
 														class="details-data-cell"
@@ -2325,22 +2012,19 @@
 												>
 													{#if currentPath !== ""}
 														<button
-															class="legend-button circle details-legend"
+															class="legend-button circle tag-folder-swatch details-legend"
 															class:hidden={getFolderButtonColor(
 																child,
 															) === ""}
-															style="background-color: {getColorForName(
-																getFolderButtonColor(child),
-															)}"
+															style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 															onclick={(e) =>
 																handleLegendActionButtonClickFolder(
 																	e,
 																	child.path,
 																)}
 															ondblclick={(e) => e.stopPropagation()}
-															aria-label="Legend: {getFolderButtonColor(
-																child,
-															)}"
+															aria-label={legendTooltip(getFolderButtonColor( child))}
+															use:tooltip={legendTooltip(getFolderButtonColor( child))}
 														></button>
 													{/if}
 												</div>
@@ -2359,25 +2043,9 @@
 																child.path,
 															)}
 														ondblclick={(e) => e.stopPropagation()}
-														aria-label="Pin"
+														use:tooltip={pinTooltip(getFolderPinnedStatus( child) == true)}
 													>
-														<svg
-															xmlns="http://www.w3.org/2000/svg"
-															width="15"
-															height="15"
-															style="opacity: 70%;"
-															viewBox="0 0 24 24"
-															fill="none"
-															stroke="currentColor"
-															stroke-width="2"
-															stroke-linecap="round"
-															stroke-linejoin="round"
-															class="lucide lucide-pin-icon lucide-pin"
-														>
-															<path d="M12 17v5" /><path
-																d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-															/>
-														</svg>
+														<Icon name="pin" />
 													</button>
 												</div>
 											</div>
@@ -2388,11 +2056,12 @@
 										{#each mainViewData.files as file}
 											{#if filePinnedStatuses[file.path] === false}
 												<div
-													class="details-data-row"
+													class="details-data-row tag-folder-row"
+													class:tag-folder-selected={isSelected("file", file.path)}
 													style={`grid-template-columns: ${detailsGridTemplate};`}
 													role="row"
 													tabindex="0"
-													title={file.path}
+													use:tooltip={file.path}
 													onclick={(e) =>
 														handleItemClick(e, handleFileClick, file)}
 													oncontextmenu={(e) =>
@@ -2424,26 +2093,7 @@
 														class="details-data-cell details-center-align"
 														role="cell"
 													>
-														<svg
-															xmlns="http://www.w3.org/2000/svg"
-															width="24"
-															height="24"
-															viewBox="0 0 24 24"
-															fill="none"
-															stroke="#ffffffB0"
-															stroke-width="2"
-															stroke-linecap="round"
-															stroke-linejoin="round"
-															class="lucide lucide-file-text-icon lucide-file-text"
-														>
-															<path
-																d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-															/><path
-																d="M14 2v5a1 1 0 0 0 1 1h5"
-															/><path d="M10 9H8" /><path
-																d="M16 13H8"
-															/><path d="M16 17H8" />
-														</svg>
+														<Icon name="file-text" size="s" class="tag-folder-glyph-note" />
 													</div>
 													<div
 														class="details-data-cell details-center-align details-title"
@@ -2452,7 +2102,7 @@
 														{file.name}
 													</div>
 
-													{#await model.getDetailedViewData(currentPath, "file", file.path)}
+													{#await requireModel().getDetailedViewData(currentPath, "file", file.path)}
 														<!-- promise is pending -->
 														<div
 															class="details-data-cell"
@@ -2524,15 +2174,13 @@
 														role="cell"
 													>
 														{#if currentPath !== ""}
-															<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+															<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 															<button
-																class="legend-button circle details-legend"
+																class="legend-button circle tag-folder-swatch details-legend"
 																class:hidden={!fileButtonColors[
 																	file.path
 																]}
-																style="background-color: {fileButtonColors[
-																	file.path
-																] ?? ''}"
+																style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 																onclick={(e) =>
 																	handleLegendActionButtonClickFile(
 																		e,
@@ -2540,9 +2188,8 @@
 																	)}
 																ondblclick={(e) =>
 																	e.stopPropagation()}
-																aria-label="Legend: {fileButtonColors[
-																	file.path
-																]}"
+																aria-label={legendTooltip(fileButtonColors[file.path])}
+																use:tooltip={legendTooltip(fileButtonColors[file.path])}
 															></button>
 														{/if}
 													</div>
@@ -2561,25 +2208,9 @@
 																	file.path,
 																)}
 															ondblclick={(e) => e.stopPropagation()}
-															title="Pin"
+															use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 														>
-															<svg
-																xmlns="http://www.w3.org/2000/svg"
-																width="15"
-																height="15"
-																style="opacity: 70%;"
-																viewBox="0 0 24 24"
-																fill="none"
-																stroke="currentColor"
-																stroke-width="2"
-																stroke-linecap="round"
-																stroke-linejoin="round"
-																class="lucide lucide-pin-icon lucide-pin"
-															>
-																<path d="M12 17v5" /><path
-																	d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-																/>
-															</svg>
+															<Icon name="pin" />
 														</button>
 													</div>
 												</div>
@@ -2592,6 +2223,7 @@
 					{/if}
 				{:else}
 					<div class="empty-state">
+						<Icon name="folder-open" size="xl" />
 						<p>No data available for this path</p>
 					</div>
 				{/if}
@@ -2613,7 +2245,7 @@
 		flex: 1;
 		overflow: auto;
 		min-height: 0;
-		padding: 10px 5px 2px 5px;
+		padding: var(--tf-gap-4);
 	}
 
 	.main-view {
@@ -2622,218 +2254,257 @@
 
 	.file-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-		gap: 12px;
+		grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+		gap: var(--tf-gap-3);
 	}
 
 	.file-list {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: 0;
 	}
 
-	.item-blocks {
-		/* border:10px solid blue; */
-		/* border: 1px solid var(--background-modifier-border); */
+/* Grid card: a glyph and a name. Transparent at rest, a fill on hover, a fill and ring when selected. */
+.tag-folder-card {
+position: relative;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: var(--tf-gap-2);
+padding: var(--tf-gap-3) var(--tf-gap-2);
+border-radius: var(--tf-radius-m);
+cursor: pointer;
+user-select: none;
+}
 
-		position: relative;
-		border-radius: 6px;
-		padding: 12px 8px;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 6px;
-		cursor: pointer;
-		user-select: none;
-	}
+.tag-folder-card:hover {
+background: var(--tf-bg-hover);
+}
 
-	.item-blocks:hover {
-		/* background:var(--bg-item-hover); */
-		background: var(--background-modifier-border);
-	}
+.tag-folder-card.tag-folder-selected {
+background: var(--tf-bg-selected);
+box-shadow: inset 0 0 0 1px var(--tf-accent);
+}
 
-	.item-blocks:focus {
-		outline: 2px solid var(--interactive-accent);
-		outline-offset: 2px;
-		background: var(--background-modifier-border);
-	}
+.tag-folder-card:focus-visible {
+outline: none;
+box-shadow: var(--tf-focus-shadow-inset);
+}
 
-	.item-list {
-		/* border:10px solid blue; */
-		/* border: 1px solid var(--background-modifier-border); */
+.tag-folder-card.tag-folder-selected:focus-visible {
+box-shadow: inset 0 0 0 2px var(--tf-accent);
+}
 
-		position: relative;
-		border-radius: 6px;
-		padding: 12px 14px;
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		gap: 6px;
-		cursor: pointer;
-		user-select: none;
-	}
+/* List row: glyph, name, then a legend slot and a pin slot of fixed width, so names line up. */
+.tag-folder-row.item-list {
+position: relative;
+display: flex;
+flex-direction: row;
+align-items: center;
+gap: var(--tf-gap-2);
+min-height: 32px;
+padding: var(--tf-gap-1) var(--tf-gap-2);
+border-radius: var(--tf-radius-s);
+cursor: pointer;
+user-select: none;
+}
 
-	.item-list:hover {
-		/* background:var(--bg-item-hover); */
-		background: var(--background-modifier-border);
-	}
+.tag-folder-row.item-list:hover {
+background: var(--tf-bg-hover);
+}
 
-	.item-list:focus {
-		outline: 2px solid var(--interactive-accent);
-		outline-offset: 2px;
-		background: var(--background-modifier-border);
-	}
+.tag-folder-row.item-list.tag-folder-selected {
+background: var(--tf-bg-selected);
+box-shadow: inset 0 0 0 1px var(--tf-accent);
+}
 
-	.details-data-row:focus {
-		outline: 1.75px solid var(--interactive-accent);
-		outline-offset: 0px;
-		background: var(--background-modifier-border);
-	}
+.tag-folder-row.item-list:focus-visible {
+outline: none;
+box-shadow: var(--tf-focus-shadow-inset);
+}
+
+.tag-folder-row.item-list.tag-folder-selected:focus-visible {
+box-shadow: inset 0 0 0 2px var(--tf-accent);
+}
+
+/* In a list row the markers take part in the layout instead of floating over the row. */
+.item-list .legend-button,
+.item-list .top-left-list {
+position: static;
+flex-shrink: 0;
+margin: 0;
+}
 
 	.icon-blocks {
-		font-size: 28px;
+		display: flex;
 		line-height: 1;
 	}
 
 	.icon-list {
-		font-size: 20px;
+		display: flex;
+		flex-shrink: 0;
 		line-height: 1;
 	}
 
 	.label-blocks {
-		font-size: 13px;
+		max-width: 100%;
+		font-size: var(--tf-font-small);
+		color: var(--tf-text);
 		text-align: center;
-		word-break: break-word;
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
 	}
 
 	.label-list {
-		font-size: 13px;
-		text-align: center;
-		margin-left: 15px;
+		flex: 1;
+		min-width: 0;
+		font-size: var(--tf-font-small);
+		color: var(--tf-text);
+		text-align: left;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
-	.legend-button {
-		position: absolute;
-		bottom: 4px;
-		right: 4px;
-		width: 20px;
-		height: 20px;
-		padding: 0;
-		border: 1px solid var(--background-secondary-alt);
-		border-radius: 3px;
-		background: var(--background-secondary);
-		cursor: pointer;
-	}
-	.top-left {
-		position: absolute;
-		top: 4px;
-		left: 4px;
+/*
+ * Markers: the pin and the legend dot. Each has a 20px hit area.
+ * A marker that is not shown cannot be clicked or focused. Markers appear while the card or row is
+ * hovered or holds focus, so a keyboard user focuses the row first and then tabs to its markers.
+ * A pinned item keeps a quiet pin: 40% at rest, full on hover or focus. A colored legend dot stays visible.
+ */
+.legend-button,
+.square {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+width: 20px;
+height: 20px;
+padding: 0;
+border: none;
+border-radius: var(--tf-radius-s);
+background: transparent;
+box-shadow: none;
+cursor: pointer;
+transition:
+opacity var(--tf-duration) var(--tf-ease),
+background-color var(--tf-duration) var(--tf-ease);
+}
 
-		padding: 0;
-		/* background: var(--background-secondary); */
-		cursor: pointer;
-		opacity: 0%;
-	}
+.legend-button {
+position: absolute;
+bottom: 4px;
+right: 4px;
+opacity: 0.5;
+}
 
-	.top-left-list {
-		position: absolute;
-		top: 2px;
-		left: 1px;
+.top-left {
+position: absolute;
+top: 4px;
+left: 4px;
+}
 
-		padding: 0;
-		/* background: var(--background-secondary); */
-		cursor: pointer;
-		opacity: 0%;
-	}
+.top-left-list {
+position: absolute;
+top: 2px;
+left: 1px;
+}
 
-	.item-blocks:hover .legend-button {
-		display: block;
-	}
+.square {
+color: var(--tf-text-faint);
+opacity: 0;
+visibility: hidden;
+pointer-events: none;
+}
 
-	.item-list:hover .legend-button {
-		display: block;
-	}
+.pinned {
+color: var(--tf-accent-text);
+opacity: 0.4;
+visibility: visible;
+pointer-events: auto;
+}
 
-	.details-data-row:hover .legend-button {
-		display: block;
-	}
+/* The dot itself: 10px, filled with the legend color, with a faint ring so it shows on any background. */
+.legend-button::before {
+content: "";
+width: 12px;
+height: 12px;
+box-sizing: border-box;
+border-radius: 50%;
+background-color: var(--tf-swatch, transparent);
+box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tf-text) 25%, transparent);
+}
 
-	.legend-button:hover {
-		background: var(--background-secondary-alt);
-	}
+/* No color yet: a dashed ring that shows only while the card or row is hovered or focused. */
+.legend-button.hidden {
+opacity: 0;
+visibility: hidden;
+pointer-events: none;
+}
 
+.legend-button.hidden::before {
+background-color: transparent;
+box-shadow: none;
+border: 1px dashed var(--tf-text-faint);
+}
+
+:is(.item-blocks, .item-list, .details-data-row):is(:hover, :focus-within) .square,
+:is(.item-blocks, .item-list, .details-data-row):is(:hover, :focus-within) .legend-button {
+opacity: 1;
+visibility: visible;
+pointer-events: auto;
+}
+
+.square:hover,
+.legend-button:hover {
+background-color: var(--tf-bg-hover);
+}
+
+.square:focus-visible,
+.legend-button:focus-visible {
+outline: none;
+opacity: 1;
+box-shadow: var(--tf-focus-shadow);
+}
+
+	/* Nothing to show: a quiet icon and one sentence. */
 	.empty-state {
-		padding: 40px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--tf-gap-3);
+		padding: var(--tf-gap-6) var(--tf-gap-4);
+		color: var(--tf-text-faint);
 		text-align: center;
-		color: var(--text-muted);
-		font-size: 14px;
+		--icon-size: var(--icon-xl);
 	}
 
-	.circle {
-		display: inline-block;
-		width: 16px;
-		height: 16px;
-		border-radius: 50%;
-		border: 1px solid #333;
-		opacity: 50%;
-		transition: opacity 0.3s ease; /* smooth fade */
+	.empty-state p {
+		margin: 0;
+		color: var(--tf-text-muted);
+		font-size: var(--tf-font-small);
 	}
 
-	.item-blocks:hover .circle {
-		opacity: 1;
+	/* A card or row a drag would drop onto. An outline, so nothing changes size. */
+	.tag-folder-drop-target {
+		background: var(--tf-bg-selected);
+		outline: 1px solid var(--tf-accent);
+		outline-offset: -1px;
 	}
 
-	.item-list:hover .circle {
-		opacity: 1;
+	/* Dropping on empty space in the folder drops into the folder itself. */
+	.tag-folder-drop-zone {
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tf-accent) 50%, transparent);
 	}
 
-	.details-data-row:hover .circle {
-		opacity: 1;
-	}
-
-	.square {
-		display: inline-block;
-		width: 16px;
-		height: 16px;
-		/* border: 1px solid #333; */
-		transition: opacity 0.3s ease; /* smooth fade */
-		box-shadow: none;
-		background: transparent;
-	}
-
-	.item-blocks:hover .square {
-		opacity: 1;
-	}
-
-	.item-list:hover .square {
-		opacity: 1;
-	}
-
-	.details-data-row:hover .square {
-		opacity: 1;
-	}
-
-	.hidden {
-		opacity: 0;
-	}
-
-	.pinned {
-		opacity: 1;
-	}
-	.pinned svg {
-		stroke: var(--color-accent);
-	}
-
-	.active {
-		background-color: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
-		border: 1px solid color-mix(in srgb, var(--interactive-accent) 60%, transparent);
-	}
-
+	/* Between pinned items and the rest. */
 	.section-divider {
-		height: 5px;
-		background: #ffffff0a;
-		margin: 20px;
-		border-radius: 10px;
+		height: 1px;
+		margin: var(--tf-gap-3) 0;
+		background-color: var(--tf-divider);
 	}
 
 	.details-view-container {
@@ -2844,126 +2515,132 @@
 		overflow-y: hidden;
 	}
 
-	.details-table {
-		display: flex;
-		flex-direction: column;
-		min-width: max-content;
-		height: 100%;
-		min-height: 0;
-		border: 1px solid var(--background-modifier-border);
-		border-radius: 8px;
-		overflow: hidden;
-		background: var(--background-primary);
-	}
+/* Details table: a plain data list. No outer frame and no vertical lines; hairline under the header. */
+.details-table {
+display: flex;
+flex-direction: column;
+min-width: max-content;
+height: 100%;
+min-height: 0;
+overflow: hidden;
+}
 
-	.details-table-header {
-		display: grid;
-		border-bottom: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
-	}
+.details-table-header {
+display: grid;
+border-bottom: 1px solid var(--tf-divider);
+}
 
-	.details-header-cell {
-		position: relative;
-		display: flex;
-		align-items: center;
-		min-height: 34px;
-		padding: 0 10px;
-		border-right: 1px solid var(--background-modifier-border);
-		user-select: none;
-	}
+.details-header-cell {
+position: relative;
+display: flex;
+align-items: center;
+height: 32px;
+padding: 0 var(--tf-gap-2);
+user-select: none;
+}
 
-	.details-header-cell:last-child {
-		border-right: none;
-	}
+.details-header-label {
+font-size: var(--tf-font-smaller);
+color: var(--tf-text-muted);
+}
 
-	.details-header-label {
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--text-muted);
-	}
+/* Column resizer: an 8px grab area on the cell edge. Its line shows on hover and while dragging. */
+.details-column-resizer {
+position: absolute;
+top: 0;
+right: -4px;
+width: 8px;
+height: 100%;
+border: none;
+padding: 0;
+margin: 0;
+background: transparent;
+cursor: col-resize;
+box-shadow: none;
+}
 
-	.details-column-resizer {
-		position: absolute;
-		top: 0;
-		right: -5px;
-		width: 10px;
-		height: 100%;
-		border: none;
-		padding: 0;
-		margin: 0;
-		background: transparent;
-		cursor: col-resize;
-		box-shadow: none;
-	}
+.details-column-resizer::after {
+content: "";
+position: absolute;
+top: 20%;
+bottom: 20%;
+left: 50%;
+width: 2px;
+transform: translateX(-50%);
+border-radius: 1px;
+background-color: var(--divider-color-hover, var(--tf-accent));
+opacity: 0;
+transition: opacity var(--tf-duration) var(--tf-ease);
+}
 
-	.details-column-resizer::after {
-		content: "";
-		position: absolute;
-	}
+.details-column-resizer:hover::after,
+.details-column-resizer:active::after,
+.details-column-resizer:focus-visible::after {
+opacity: 1;
+}
 
-	.details-table-body {
-		display: flex;
-		flex-direction: column;
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		overflow-x: hidden;
-		padding-top: 5px;
-	}
+.details-table-body {
+display: flex;
+flex-direction: column;
+flex: 1;
+min-height: 0;
+overflow-y: auto;
+overflow-x: hidden;
+padding-top: var(--tf-gap-1);
+}
 
-	.details-data-row {
-		display: grid;
-		/* border-bottom: 1px solid var(--background-modifier-border); */
-		border-bottom: 1px solid
-			color-mix(in srgb, var(--background-modifier-border) 30%, transparent);
-		margin-left: 5px;
-		margin-right: 5px;
-		border-radius: 5px;
-		max-height: 45px;
-	}
+.details-data-row {
+display: grid;
+height: 32px;
+margin: 0 var(--tf-gap-1);
+border-radius: var(--tf-radius-s);
+cursor: pointer;
+user-select: none;
+}
 
-	.details-data-cell {
-		min-height: 34px;
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
+.details-data-row:hover {
+background: var(--tf-bg-hover);
+}
 
-		display: box;
-		box-orient: vertical;
-		line-clamp: 2;
+.details-data-row.tag-folder-selected {
+background: var(--tf-bg-selected);
+box-shadow: inset 0 0 0 1px var(--tf-accent);
+}
 
-		overflow: hidden;
-		text-overflow: ellipsis;
-		padding: 0 10px;
-		font-size: 13px;
-		padding: 5px;
-	}
+.details-data-row:focus-visible {
+outline: none;
+box-shadow: var(--tf-focus-shadow-inset);
+}
 
-	.details-center-align {
-		display: flex; /* flex container */
-		flex-direction: column; /* stack items vertically (optional here) */
-		justify-content: center; /* vertically center content */
-	}
+.details-data-row.tag-folder-selected:focus-visible {
+box-shadow: inset 0 0 0 2px var(--tf-accent);
+}
 
-	.details-single-line {
-		white-space: nowrap;
-		overflow: hidden;
-	}
-	.details-long-text {
-		opacity: 60%;
-		font-size: 12px;
-		line-height: 18px;
-	}
+/* One line per cell. A long value is cut with an ellipsis; widen the column to read more. */
+.details-data-cell {
+min-width: 0;
+height: 32px;
+padding: 0 var(--tf-gap-2);
+overflow: hidden;
+color: var(--tf-text);
+font-size: var(--tf-font-small);
+line-height: 32px;
+white-space: nowrap;
+text-overflow: ellipsis;
+}
 
-	.details-title {
-		font-size: 14px;
-	}
+/* Cells that hold an icon or a button are centered vertically instead. */
+.details-data-cell:has(> button, > :global(.tag-folder-icon)) {
+display: flex;
+align-items: center;
+}
 
-	.details-legend {
-		position: unset;
-	}
+.details-long-text {
+color: var(--tf-text-muted);
+font-size: var(--tf-font-smaller);
+}
 
-	.details-data-cell:last-child {
-		border-right: none;
-	}
+.details-legend {
+position: unset;
+}
 </style>

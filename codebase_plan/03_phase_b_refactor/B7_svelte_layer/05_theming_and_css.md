@@ -1,5 +1,7 @@
 # B7-05 Theming and CSS
 
+> **Phase C note (D-56, D-58):** the tokens, legend palette, prefixed classes, and removal of hard-coded colors and static inline styles are done in [C1](../../05_phase_c_ui_ux/C1_tokens_and_foundations/00_overview.md) and C3 to C8. Here the task reduces to: after the component split, `npm run check:ui` still reports zero and the "Acceptance" greps below pass. Findings and line numbers below describe the code before Phase C.
+
 ## Goal
 
 The UI follows the user's theme, in light and dark, and plugin CSS cannot collide with Obsidian or other plugins.
@@ -31,7 +33,7 @@ The UI follows the user's theme, in light and dark, and plugin CSS cannot collid
 
 ## Acceptance
 
-- No hex colors in components or `styles.css`, except values inside Obsidian variable fallbacks.
+- No hex colors in components or `styles.css`, except values inside Obsidian variable fallbacks and the Raindrop button in `MetadataView.svelte` (`#3e95bb`, `#1c82ae29`, and its 12 px label), which the owner keeps as designed (D-70). `check:ui` lists it in `ALLOWED`.
 - No static `style=` attributes.
 - Grep for the old unprefixed class names returns nothing.
 

@@ -4,7 +4,9 @@
 
 Implementation language: TypeScript (Svelte 5 for components), bundled with esbuild, tested with Vitest and `fast-check`. The plan in `codebase_plan/` gives the step-level detail for every task. Each sub-task names its plan file, for example `A0-01` is `codebase_plan/02_phase_a_warnings_and_issues/A0_harness_and_tooling/01_lint_and_format_pipeline.md`.
 
-Phase order: A0, A1, A2, A3, A7, A4, A5, A6, then B1 to B8. Characterization tests (A7) run before the behavior-changing groups A4 and A5.
+Phase order: A0 to A7 (run as A0, A1, A2, A3, A7, A4, A5, A6), then C0 to C9 (Phase C), then B1 to B8 (D-56, owner). Characterization tests (A7) run before the behavior-changing groups A4 and A5.
+
+Execution order by task number: 1 to 10, then 20 and 21 (Phase C and its sign-off checkpoint), then 11 to 19. Task 20 keeps its number so the references in requirements.md, design.md and the dependency graph stay valid, and it sits right after task 10 so the file reads in execution order. Task 11 (B1) starts only after task 21 (owner sign-off of C9).
 
 Rules for every task (Requirement 19.10 to 19.12):
 - After each task, `npm run lint`, `npm run check`, `npm test` and `npm run build` pass, except where a task states a known warning.
@@ -16,6 +18,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Do not delete, rename, annotate or refactor the unused variables and the unenforced lock checks. The lock code is fixed, not deleted: A4-12 and A4-17 change what it does (tasks 7.17 and 7.22). The lock user interface is still not built. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 - D-42 to D-48 are decided (D-35 is superseded by D-42): the folder legend set, clear, lock and unlock really write (A4-12); a note holds one legend color per tag path (A4-13); the locked-legend message names the tag path (A4-14); `modified` is set in one place, the write layer (A4-15); the status readers do not take the flag (A4-16); lock and unlock are checked state transitions (A4-17, D-48). The D-47 quirks stay as current behavior and have no task: a bookmark remove on an unbookmarked folder returns "already false", and empty lists stay in a note's YAML. The A7-03 table changes only through A4-12 to A4-17 (Req 5.12).
+- D-56 and D-57 are decided (owner): Phase C (task 20) runs after Phase A and before Phase B, and it is visual only: colors, surfaces, icons, layout, states, motion and wording, with no change to behavior, stored data, `UiApi` or controller surface, the plugin `id`, command IDs or stored legend color names. A script edit is limited to presentation wiring and is listed under "Script touch". D-58 (three tiers, `--tf-*` tokens on `.tag-folder-explorer`), D-59 (icons through `setIcon`), D-60 (legend colors from `--color-*`), D-62 (tag folders carry the accent, notes are neutral), D-64 (native dialogs, `mod-cta`, `mod-warning`, optional `destructive` flag), D-71 (tooltips through `setTooltip`) and D-72 (`npm run check:ui`) are defaults. D-61 (two-row toolbar), D-70 (keep the existing Raindrop button as it is; C6-04 skipped; `check:ui` allows it through `ALLOWED`), D-63 (compact flat metadata header), D-65 (the word "file" stays, never "note"), D-66 (no screenshots committed; captures stay local and git-ignored under `docs/ui/`), D-67 (theme matrix: Default light and dark, Minimal, Things and Catppuccin), D-68 (status line shows Ready or Working only) and D-69 (path segments are clickable as a trial, in its own commit so it can be reverted alone) are decided (owner). No Phase C item is open.
 - D-55 is the default for folder metadata that the caller cannot wait for (task 8.2): `new TagNode(...)` and `removeChildNode` are synchronous, so the `FolderMetaStore` registers or removes the entry in memory at once and writes the file in the background (`createStaged`, `removeStaged`, `whenIdle`). A failed background write is logged, and a failed create is taken out of memory again. Every awaited write changes memory only after the file write succeeded.
 
 ## Tasks
@@ -192,8 +195,9 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 5.4, 5.5, 5.8_
 
   - [x] 6.5 Write the manual test checklist (A7-05)
-    - Executed: `docs/manual-test-checklist.md` exists with the sections Test vault, Startup and view, Tags and tree, File and folder operations, Naming and dialogs, Attributes, Folder metadata storage, UI and accessibility, Notices (A3-05), Release and Run record
+    - Executed: `docs/manual-test-checklist.md` exists with the sections Test vault, UI test data, Theme matrix, Startup and view, Tags and tree, File and folder operations, Naming and dialogs, Attributes, Folder metadata storage, UI and accessibility, Notices (A3-05), Release and Run record
     - Items for later behavior are marked "(after ...)" or "current behavior"; the "Notices (A3-05)" section is kept
+    - C0-01 step 1 added the sections "UI test data" (seven layout cases: long names, deep path, big folder, pinned set, legend set, tag counts, empty folder) and "Theme matrix" (T1 Default, T2 Minimal, T3 Things, T4 Catppuccin, plus accent, font size, narrow sidebars and popout in T1) with the capture file name pattern ui-<surface>-<theme>-<light|dark>-<state>.png; captures stay local (D-66)
     - Clipboard (copy, cut, paste), hard delete and the lock UI cannot be tested by hand (no UI yet); unit tests cover them; A4-05 added the paste checks to run once the controls exist
     - _Requirements: 5.7, 5.8, 5.9, 5.13, 5.14, 4.36_
 
@@ -538,7 +542,218 @@ Rules for every task (Requirement 19.10 to 19.12):
 - [ ] 10. Checkpoint - Phase A complete
   - Ensure all tests pass, ask the user if questions arise.
 
+- [ ] 20. Phase C: UI and UX polish (C0 to C9, runs after task 10 and before task 11)
+  - Source plan: `codebase_plan/05_phase_c_ui_ux/` (each sub-task names its plan file, for example `C0-01` is `C0_baseline_and_design_language/01_test_vault_and_theme_matrix.md`). Branch `ui/ux`.
+  - Visual only (Req 21.2, 19.13): every task record states "no behavior change" and lists any script edit under "Script touch". Each task passes `npm run lint`, `npm run check`, `npm run test` and `npm run build`, loads in the test vault and attaches before and after captures in Default light and dark (Req 21.5, 21.6). Where markup must reach the 12 item blocks of `MainView.svelte`, use one scripted edit and check the block count before and after.
+  - No new dependency, icon pack or CSS framework (Req 21.31). Existing tests and golden files are not edited; a task that needs a test change has changed behavior and stops.
+  - _Requirements: 21.1, 21.2, 21.3, 21.5, 21.6, 21.31, 19.13_
+
+  - [ ] 20.1 Set up the test vault and theme matrix (C0-01)
+    - Extend the checklist's test vault with a UI set of notes (90-character title, many items, all six legend colors, deep paths) and write the Theme_Matrix (D-67: Default light and dark, Minimal, Things and Catppuccin)
+    - Progress: step 1 is done. The sections "UI test data" and "Theme matrix" are written in docs/manual-test-checklist.md. Still to do by a person: install the four themes and build the vault cases (steps 2 and 3)
+    - No style change before C0 ends
+    - Acceptance: the vault opens with every case present and the matrix is written down
+    - _Requirements: 21.7, 21.29_
+
+  - [ ] 20.2 Capture the baseline and check the Obsidian variables (C0-02)
+    - Capture surfaces S1 to S14 in the first matrix theme, light and dark; check each Obsidian variable the plan assumes in the running app and fill the table in the plan file; confirm or drop audit item UI-23
+    - Progress: the variable check ran in Default dark and is recorded in the plan file (all 28 variables defined; `--icon-m` is 16 px, `--nav-item-padding` is `4px 8px 4px 24px`, view padding is `12px 12px 32px`). The owner skipped the full capture set. The icon-name check moved to 20.8 and 20.9, the UI-23 check to 20.7 and the UI-31 check to 20.13
+    - Store captures under `docs/ui/baseline/` and add `docs/ui/` to `.gitignore`; captures are never committed and none go in the README (D-66)
+    - _Requirements: 21.7, 21.29_
+
+  - [x] 20.3 Publish the design language (C0-03)
+    - Create `docs/ui-design-language.md` from `02_design_language.md` plus a short "how to add UI" guide; link it from `AGENTS.md`
+    - Progress: `docs/ui-design-language.md` exists with 12 sections, built from `02_design_language.md` with the C0-02 corrections (two glyph sizes `s` and `xl` only; tree rows use Obsidian's row size and list rows use `--tf-gap-1` and `--tf-gap-2`; about 30 `--tf-*` tokens). It also has a "How to add a control" section, a "How to add a color" section, a parked-ideas section and a review checklist. `AGENTS.md` links to it in the UX and copy guidelines, and `README.md` lists it in the design notes line. The token table still has to be checked against `styles.css` after 20.5
+    - Its token table must match `styles.css` after 20.5
+    - _Requirements: 21.7, 21.30_
+
+  - [ ] 20.4 Add the root class and scoping (C1-01)
+    - Script touch: `TagExplorerView` in `src/main.ts` adds the class `tag-folder-explorer` to `contentEl`; no logic change
+    - The root rule sets `padding: 0` because the view's `.view-content` has `padding: 12px 12px 32px` (C0-02); the panes then fill the tab edge to edge. This is a visible change: the 12 px inset and the 32 px bottom gap disappear
+    - Acceptance: the class is present in a normal window and a popout; no `--tf-*` variable on `body`
+    - _Requirements: 21.10, 21.14_
+
+  - [ ] 20.5 Add the token layer and `npm run check:ui` (C1-02)
+    - Define the `--tf-*` tokens once on `.tag-folder-explorer`, each mapped to an Obsidian variable (only `--tf-duration` and `--tf-ease` are constants); add `scripts/check-ui.mjs` and the `check:ui` script (dev tool outside the bundle, D-72); the stored baseline was later replaced by an `ALLOWED` list of owner exceptions in the script (D-70)
+    - Include `--tf-font-title` (`calc(var(--font-ui-medium) * 1.2)`), added to `docs/ui-design-language.md` for the metadata header name; it is a `calc()` over an Obsidian variable, not a constant
+    - Include the focus tokens --tf-focus-ring (--background-modifier-border-focus), --tf-focus-shadow (  0 0 2px ring) and --tf-focus-shadow-inset (inset 2 px ring), as listed in docs/ui-design-language.md; only :focus-visible draws them
+    - Acceptance: `npm run check:ui` runs and reports the baseline; tokens resolve in DevTools inside the view
+    - _Requirements: 21.9, 21.10, 21.28_
+
+  - [ ] 20.6 Draw the legend palette from Obsidian colors (C1-03)
+    - Script touch: `TagExplorer.svelte` `colorDictionary` and `getColorForName` return values; the color-passing `style=` expressions in `MainView.svelte` and `MetadataView.svelte`; nothing stored changes and the legend cycling logic stays
+    - Map `red`, `orange`, `yellow`, `green`, `blue` and `purple` to `--tf-legend-*` from `--color-*` (D-60); one swatch style for cards, rows and the metadata panel
+    - Acceptance: no hex value left for legend colors; the six names round-trip through stored metadata with the tests unchanged; one example test maps each name to its token class
+    - _Requirements: 21.9, 21.15_
+
+  - [ ] 20.7 Clean up global classes and collisions (C1-04)
+    - Script touch: class strings in `src/modals.ts` (`addClass`) and `src/settings.ts`; this task only renames and removes, dialog layout changes in 20.27
+    - Acceptance: `check:ui` reports zero for `no-unprefixed-global` and `no-obsidian-class-rule`; core dialogs look the same with the plugin on and off
+    - Re-check UI-23 here (the C0-02 check was not run): capture a core delete dialog with the rule present and again after it is removed, and compare the button row
+    - _Requirements: 21.14, 21.28_
+
+  - [ ] 20.8 Add the `Icon` component (C2-01)
+    - New component on `setIcon` with sizes `s` and `xl` from `--tf-icon-s`, `--tf-icon-xl` and matching stroke tokens (`--icon-m` equals `--icon-s`, so no `m` size), `currentColor`, works in a popout (D-59); a typed `iconNames.ts`
+    - In a development build the component logs an unknown icon name once (the console check with `require("obsidian")` is not available)
+    - Script touch: new files only
+    - _Requirements: 21.11_
+
+  - [ ] 20.9 Add the icon map and replace the pasted SVGs (C2-02)
+    - Script touch: markup only; replace the 71 pasted `<svg>` elements and commented-out copies, the 12 item blocks of `MainView.svelte` by one scripted edit
+    - Acceptance: no `<svg` in components; every icon name resolves (the development log from 20.8 is clean); record template line counts before and after
+    - _Requirements: 21.11, 21.28_
+
+  - [ ] 20.10 Style the state glyphs (C2-03)
+    - Script touch: `MetadataView.svelte` (six `<summary>` icon children), class names in `MainView.svelte` and `BottomStatusBar.svelte`; no logic
+    - Tag folders carry the accent, notes are neutral (D-62)
+    - Acceptance: glyphs, section markers and the divider are visible in a light theme; changing the accent recolors folder glyphs and pins; no `no-color-literal` hits from glyphs
+    - _Requirements: 21.11, 21.16, 21.9_
+
+  - [ ] 20.11 Reduce surfaces and dividers (C3-01)
+    - Two background tiers (`--tf-bg`, `--tf-bg-panel`) and one divider style in `TagExplorer.svelte`; CSS and class changes only, no script touch
+    - Acceptance: no double line anywhere
+    - _Requirements: 21.17, 21.9_
+
+  - [ ] 20.12 Rebuild the header and toolbar (C3-02), owner review gate
+    - Script touch: in `TagExplorer.svelte`, `div role="button"` becomes `button` and Enter-only `onkeydown` forwarders are dropped; click handlers unchanged
+    - Add the `tooltip` action (`use:tooltip`, `setTooltip`, D-71); it must exist before 20.28; two rows (navigation and action) without the "Options:" label (D-61, decided)
+    - Gate: after this task the owner reviews captures S1, S6 and S9 against the native references and before 20.13 (D-61 is decided: two rows; the one-row layout is dropped)
+    - Acceptance: no `div role="button"` remains; every toolbar button has an accessible name and a tooltip; hover, pressed, focus-visible and disabled are visible in the matrix themes, also with Minimal
+    - Acceptance: the navigation row and the action row are each 36 px high, and the fixed chrome in the main column (two 36 px rows plus the 24 px status line) is 96 px or less (D-61)
+    - _Requirements: 21.13, 21.19, 21.24_
+
+  - [ ] 20.13 Draw the path bar (C3-03)
+    - Script touch: `TagExplorer.svelte` splits `currentPath` into display segments (derived value), an `$effect` scrolls the bar to its end, the Home click handler moves to the first segment
+    - Also check UI-31 here (not run in C0-02): open the 7-level folder and confirm the last segment is visible in the path bar
+    - Breadcrumb in which the vault name segment keeps the Home action and every other segment except the last is a `<button>` that opens that level through the existing folder-open handler (history, focus and metadata update as for a folder click), with a hover fill and a tooltip with the full path (D-69, a trial); no inline style
+    - Commit the clickable segments separately from the visual restyle so the trial can be reverted alone; reverting leaves a non-clickable breadcrumb with the same look
+    - This is the one decided exception to "visual only" (D-57)
+    - Acceptance: the current folder is always visible; Home still works; clicking a middle segment opens that level and records it in back and forward history
+    - _Requirements: 21.12, 21.27_
+
+  - [ ] 20.14 Restyle the sidebars (C3-04)
+    - Resize handles, collapsed panels and widths; remove static `style:` props; markup of the handles only, no other script touch
+    - Acceptance: handle line visible on hover in all themes; resizing and collapsing behave as before
+    - _Requirements: 21.12, 21.18_
+
+  - [ ] 20.15 Rework the status line and loading state (C3-05)
+    - Script touch: `BottomStatusBar.svelte` template; the overlay in `TagExplorer.svelte` keeps its condition
+    - Status shows only "Ready" or "Working" and no item counts (D-68, decided)
+    - Acceptance: Ready and Working differ in text and icon; overlay text is legible; spinner is static under reduced motion
+    - Acceptance: the status line is 24 px high and right-aligned (D-61)
+    - _Requirements: 21.20, 21.27_
+
+  - [ ] 20.16 Set tag tree row metrics and root rows (C4-01)
+    - Script touch: markup only in `TagTreeView.svelte`; tree rows take size and colors from Obsidian (`--nav-item-*`; `--nav-item-padding` is `4px 8px 4px 24px` with chevron room, so list rows do not use it)
+    - Acceptance: row height, indent and hover match the file explorer; `check:ui` clean for the file
+    - _Requirements: 21.18, 21.14_
+
+  - [ ] 20.17 Show current, selected and drop states in the tree (C4-02)
+    - Script touch: `TagExplorer.svelte` passes `focusedObjectType` and `focusedObjectPath` to `TagTreeView` as props; `TagTreeView.svelte` adds `class:is-active` and `class:tag-folder-drop-target` from existing state
+    - Acceptance: exactly one current folder is marked; row height does not change while dragging; the drop highlight covers the row only
+    - _Requirements: 21.18, 21.19_
+
+  - [ ] 20.18 Redraw grid cards (C5-01)
+    - Script touch: scripted class edit adding `tag-folder-card` and `tag-folder-card-folder` or `-note` to the 6 + 6 grid blocks and replacing `.icon-blocks` wrappers; check the block count before and after
+    - Acceptance: a 90-character name wraps to two lines and clips with an ellipsis; folder and note cards differ clearly in light and dark
+    - _Requirements: 21.16, 21.18_
+
+  - [ ] 20.19 Redraw list rows (C5-02), owner review gate
+    - CSS and the `tag-folder-row` class from 20.18; row height about 32 px (line height plus `--tf-gap-1` `--tf-gap-2` padding, not `--nav-item-padding`); fixed marker slots, one-line truncated names
+    - Gate: after this task the owner reviews captures S2 to S4 in the matrix themes against the native references before 20.20
+    - Acceptance: about 20 rows fit where the old list showed about 12 (record real numbers)
+    - _Requirements: 21.18, 21.6_
+
+  - [ ] 20.20 Redraw the details table (C5-03)
+    - Script touch: CSS and class names; header label strings follow 20.30; column definitions, widths and ids unchanged
+    - Acceptance: no border or vertical divider; column resizing works and shows its handle; hover, selected and keyboard focus are visible
+    - _Requirements: 21.18, 21.19, 21.22_
+
+  - [ ] 20.21 Redraw pin and legend markers (C5-04)
+    - Script touch: class names on the two buttons in the 12 blocks, part of the scripted edit; no handler changes
+    - Acceptance: a keyboard user can reveal and operate both markers; no click lands on an invisible marker; legend colors match the Obsidian palette in every theme; label the pin action "Pin" or "Unpin" by state
+    - _Requirements: 21.15, 21.19, 21.22_
+
+  - [ ] 20.22 Unify selection, hover, divider and empty state (C5-05)
+    - Script touch: `class:` expressions for selected and drop-target classes from existing props and state; the old `.active` class is renamed
+    - Acceptance: hover, selected, focus and drop target are four distinct looks; the divider is visible in light and dark; `check:ui` clean for `MainView.svelte`
+    - _Requirements: 21.18, 21.19, 21.28_
+
+  - [ ] 20.23 Make the metadata header compact (C6-01), owner review gate
+    - Script touch: markup of the three hero blocks in `MetadataView.svelte`; no logic
+    - Compact flat header with glyph, name and path in place of the gradient tile (D-63, decided); the name uses `--tf-font-title` (1.2 x `--font-ui-medium`), semibold, `--tf-text`, per `docs/ui-design-language.md`
+    - Gate: after this task the owner reviews a before and after capture of the hero (D-63)
+    - Acceptance: header height 56 px or less at all panel widths; works for a 90-character name and the home state
+    - _Requirements: 21.25_
+
+  - [ ] 20.24 Restyle sections and fields (C6-02)
+    - Script touch: label strings lose the trailing colon and section titles change case (listed in 20.30); marker markup from 20.10
+    - Acceptance: markers visible in light themes; a 60-character path wraps without horizontal scroll
+    - _Requirements: 21.22, 21.19_
+
+  - [ ] 20.25 Restyle inputs, tag pills and legend rows (C6-03)
+    - Script touch: class names only; `onchange` bindings and handlers untouched
+    - Acceptance: inputs look like Obsidian inputs and show a focus state; tag pills match the editor's tags; the swatch matches the one on cards
+    - _Requirements: 21.15, 21.19_
+
+  - [x] 20.26 Raindrop link, file content and empty states (C6-04), skipped by the owner (D-70)
+    - Skipped by owner decision (D-70). The Raindrop button stays as it is: fixed Raindrop blue (`#3e95bb` on `#1c82ae29`) and a label revealed on hover. `check:ui` allows its two color literals and two `px` font sizes through `ALLOWED` in `scripts/check-ui.mjs`, and its motion durations use the shared tokens. Closed marker, no code change
+    - The whole plan file C6-04 is skipped, so the file content area and the metadata empty states are not restyled in this task either
+    - Acceptance: none; the button works as before and the Raindrop link, validation and save logic are unchanged
+    - _Requirements: 21.26, 21.9_
+
+  - [ ] 20.27 Restyle the dialogs (C7-01)
+    - Script touch: `src/modals.ts` element construction and class names for the three dialog classes; only title strings change in `orchestrator.ts` (per 20.30); `ModalConfig` gets an optional `destructive` flag that only picks `mod-warning` over `mod-cta` (D-64)
+    - Acceptance: type, Enter to confirm and Escape to cancel work; delete dialogs show a warning confirm button; core dialogs are unchanged with the plugin enabled; `modalConfirm.test.ts` and `modalPrompts.test.ts` unchanged and passing
+    - _Requirements: 21.21, 21.22_
+
+  - [ ] 20.28 Tidy the context menu and tooltips (C7-02)
+    - Needs the `tooltip` action from 20.12
+    - Script touch: `handleContextMenu` in `MainView.svelte`: labels, order, separators, `setWarning` and the label chosen from pinned state; dead commented-out blocks stay
+    - Acceptance: menu matches the wording inventory; `check:ui` reports zero `no-title-tooltip`; tooltips appear in a popout
+    - _Requirements: 21.13, 21.22_
+
+  - [ ] 20.29 Touch up the settings tab (C7-03)
+    - Script touch: `settings.ts` class names and optional `setDesc` strings; the tab stays native and `display()` stays (D-33)
+    - Acceptance: textareas are usable and aligned with Obsidian's other settings in all matrix themes
+    - _Requirements: 21.14, 21.22_
+
+  - [ ] 20.30 Write the wording inventory (C7-04)
+    - List every user-facing string Phase C changes with the owner's decision, keeping the word "file", never "note" (D-65, decided); notices in `utils/messages.ts` change only for typos such as "Dulpicate"; sentence case, no trailing "!", no emoji in dialog titles
+    - Acceptance: every changed string appears in the inventory; no test that asserts a user-facing string fails
+    - _Requirements: 21.22, 21.23_
+
+  - [ ] 20.31 Unify interaction states (C8-01)
+    - One set of hover, focus, active, disabled and error rules for every control; CSS only, no script touch
+    - Focus rings use --tf-focus-shadow (buttons, pills) and --tf-focus-shadow-inset (cards, rows, summaries) from the token layer (20.5); no per-component ring colors
+    - Acceptance: every interactive element shows a visible ring on keyboard focus and none after a mouse click
+    - _Requirements: 21.19, 21.18_
+
+  - [ ] 20.32 Unify motion and feedback states (C8-02)
+    - Script touch: class names only; one `--tf-duration` and `--tf-ease`, nothing animates under `prefers-reduced-motion`; busy, empty and error states share one look
+    - Acceptance: `grep` finds no literal transition duration in components
+    - _Requirements: 21.20_
+
+  - [ ] 20.33 Run the theme matrix pass (C9-01)
+    - Check every surface in each matrix theme, light and dark, with the accent changed once, a larger font size, a narrow window and a popout window
+    - Acceptance: the checklist passes, or each exception has an owner decision in the log
+    - _Requirements: 21.29, 19.14_
+
+  - [x] 20.34 Update the checklist and design docs (C9-02)
+    - Update the UI section of `docs/manual-test-checklist.md` and `docs/ui-design-language.md` to match what shipped; wire `npm run check:ui` into CI and the project scripts (no hit beyond the `ALLOWED` Raindrop entries, D-70)
+    - _Requirements: 21.28, 21.30_
+
+  - [ ] 20.35 Sign off and hand over to Phase B (C9-03)
+    - Record the owner's sign-off on the before and after captures in the decisions log; confirm D-69 (keep clickable path segments or revert that commit to non-clickable segments); update the B7 task files; merge `ui/ux` unless the owner says otherwise; the owner decides (D-32) whether the interface ships as its own release
+    - The C9 captures become the reference for the pixel-identical gate of tasks 17.3 and 17.4
+    - _Requirements: 21.1, 21.30, 17.16, 19.14_
+
+- [ ] 21. Checkpoint - Phase C complete, owner sign-off
+  - Ensure all tests pass and `npm run check:ui` reports no hit beyond the `ALLOWED` Raindrop entries (D-70). The owner has signed off C9. Task 11 (B1) starts only after this checkpoint. Ask the user if questions arise.
+  - _Requirements: 21.1, 21.28, 21.30_
+
 - [ ] 11. B1: Composition root, queue, context and synchronizer
+  - Starts only after task 21 (Phase C sign-off, C9) and the owner's go-ahead (Req 21.1)
   - [ ] 11.1 Create the composition root and `PluginContext` (B1-01)
     - Add `src/services.ts` with `createServices()`; reduce `main.ts` to lifecycle code of about 120 lines
     - No nullable public `treeRoot`, `controller` or `model`; use `register*` helpers
@@ -737,24 +952,31 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Runes `$state` object updated through `ChangeBus`; remove `bind:this` calls and exported-function APIs; never assign a derived value
     - _Requirements: 17.1, 17.2, 17.10_
 
-  - [ ] 17.2 Add the `Icon` component (B7-02)
-    - Replace pasted inline SVG
-    - _Requirements: 17.3_
+  - [ ] 17.2 Confirm the `Icon` component (B7-02)
+    - The component is built and the pasted SVG is replaced in Phase C (tasks 20.8 to 20.10); this task reduces to the acceptance greps
+    - Confirm no `<svg` is left in any component; move `Icon.svelte` and `iconNames.ts` into `ui/svelte/`; `npm run check:ui` still reports no hit beyond `ALLOWED`
+    - _Requirements: 17.3, 17.15, 21.11_
 
   - [ ] 17.3 Split `MainView` (B7-03)
     - Components at most about 400 lines; busy state in the status bar; keep the building and failed messages from A4-03
-    - _Requirements: 17.4, 17.13, 17.14_
+    - Move markup without restyling; the split is accepted when the C9 captures of the same surfaces in T1 to T4, light and dark, are pixel-identical and `npm run check:ui` still passes
+    - The plan findings were refreshed after Phase C (`MainView.svelte` is 2,637 lines); check the line numbers again before starting
+    - _Requirements: 17.4, 17.13, 17.14, 17.15, 17.16_
 
   - [ ] 17.4 Split `TagExplorer`, `TagTreeView` and `MetadataView` (B7-04)
     - Remove debug logging and commented-out blocks
-    - _Requirements: 17.4, 17.12_
+    - Move markup without restyling; accepted when the C9 captures in T1 to T4, light and dark, are pixel-identical and `npm run check:ui` still passes
+    - The plan sizes were refreshed after Phase C (`TagExplorer.svelte` 1,057 lines, `TagTreeView.svelte` 848, `MetadataView.svelte` 780); check the line numbers again before starting
+    - _Requirements: 17.4, 17.12, 17.15, 17.16_
 
-  - [ ] 17.5 Apply theming and CSS (B7-05)
-    - Obsidian CSS variables, prefixed class names, classes instead of inline `style=`; check light and dark themes
-    - _Requirements: 17.5, 17.6, 17.7_
+  - [ ] 17.5 Confirm theming and CSS (B7-05)
+    - The work is done in Phase C (tasks 20.4 to 20.32); after the split this task reduces to the acceptance greps
+    - Confirm no hex, `rgb()` or `hsl()` value, no static `style=`, no `title=` and no unprefixed global class, except the Raindrop button entries in `ALLOWED` (D-70); `npm run check:ui` still reports no other hit; the C9 captures of light and dark themes still match
+    - _Requirements: 17.5, 17.6, 17.7, 17.15, 17.16_
 
   - [ ] 17.6 Improve accessibility (B7-06)
     - Keyboard operation, roles, labels, visible focus
+    - Stays in Phase B: Phase C only draws focus rings, the selected state and contrast
     - _Requirements: 17.8_
 
   - [ ] 17.7 Remove `experimental.async` (B7-07)
@@ -793,6 +1015,8 @@ Rules for every task (Requirement 19.10 to 19.12):
 - Requirement 5.9 asks for one execution of the Manual_Checklist in a test vault after task 6.5, recorded in its Run record before task 7.1 starts. That step needs a person and is not a coding task, so it has no task here; it is stated as a gate in the note under task 7. Behavior-changing tasks in A4, A5, A6 and B7 keep the checklist items current (Req 5.15).
 - Checkpoint 5 must pass before Phase A behavior changes start (Requirement 5.10).
 - A6 progress: task 9.5 is done (D-33 default applied, `normalizeSettings`). Task 9.4 (release workflow) was skipped by the owner and is a closed marker; requirements 8.7, 8.8 and 8.11 apply only if it is picked up later. Tasks 9.1 to 9.3 and 9.6 are not changed here.
+- Phase C (task 20) needs a running Obsidian with the test vault and human review. Capturing the baseline and the matrix captures, running the theme matrix pass, the owner reviews at the gates (after 20.12 for the toolbar, after 20.13 for the D-69 trial, after 20.19, after 20.23 for the metadata header) and the owner sign-off in 20.35 are manual steps that a person performs, like the Requirement 5.9 run. They are not coding tasks, and the coding tasks only prepare and record them. The tasks in task 20 carry no property tests (Phase C changes no behavior); they are checked by `npm run check:ui`, acceptance greps, the unchanged test suite and captures.
+- Execution order: 1 to 10, then 20 and 21, then 11 to 19. In the dependency graph, the Phase C waves come after the last Phase A wave and before the B1 waves.
 - A5 progress: tasks 8.1 to 8.5 are done (D-55 is the default for staged create and remove; D-31 was decided in 8.3). Nothing is left in A5 except the optional property tests 8.6 and 8.7 and the owner's manual storage checks.
 
 ## Task Dependency Graph
@@ -851,43 +1075,74 @@ Rules for every task (Requirement 19.10 to 19.12):
     { "id": 48, "tasks": ["9.1"] },
     { "id": 49, "tasks": ["9.2", "9.4", "9.5", "9.6"] },
     { "id": 50, "tasks": ["9.3"] },
-    { "id": 51, "tasks": ["11.2", "11.3"] },
-    { "id": 52, "tasks": ["11.1", "11.6", "11.7", "11.8"] },
-    { "id": 53, "tasks": ["11.4"] },
-    { "id": 54, "tasks": ["11.5", "11.9", "11.10", "11.11"] },
-    { "id": 55, "tasks": ["12.1", "12.3"] },
-    { "id": 56, "tasks": ["12.2"] },
-    { "id": 57, "tasks": ["12.4", "12.5", "12.6", "12.7"] },
-    { "id": 58, "tasks": ["13.1"] },
-    { "id": 59, "tasks": ["13.2"] },
-    { "id": 60, "tasks": ["13.3", "13.4"] },
-    { "id": 61, "tasks": ["13.5"] },
-    { "id": 62, "tasks": ["13.6"] },
-    { "id": 63, "tasks": ["14.1"] },
-    { "id": 64, "tasks": ["14.2"] },
-    { "id": 65, "tasks": ["14.3"] },
-    { "id": 66, "tasks": ["14.4"] },
-    { "id": 67, "tasks": ["14.5", "14.6"] },
-    { "id": 68, "tasks": ["14.7"] },
-    { "id": 69, "tasks": ["14.8"] },
-    { "id": 70, "tasks": ["15.1"] },
-    { "id": 71, "tasks": ["15.2"] },
-    { "id": 72, "tasks": ["15.3"] },
-    { "id": 73, "tasks": ["16.1", "16.2"] },
-    { "id": 74, "tasks": ["16.3"] },
-    { "id": 75, "tasks": ["16.4"] },
-    { "id": 76, "tasks": ["16.5"] },
-    { "id": 77, "tasks": ["16.6"] },
-    { "id": 78, "tasks": ["17.1", "17.7"] },
-    { "id": 79, "tasks": ["17.2", "17.8"] },
-    { "id": 80, "tasks": ["17.3"] },
-    { "id": 81, "tasks": ["17.4"] },
-    { "id": 82, "tasks": ["17.5"] },
-    { "id": 83, "tasks": ["17.6"] },
-    { "id": 84, "tasks": ["18.1"] },
-    { "id": 85, "tasks": ["18.2"] },
-    { "id": 86, "tasks": ["18.3"] },
-    { "id": 87, "tasks": ["18.4"] }
+    { "id": 51, "tasks": ["20.1"] },
+    { "id": 52, "tasks": ["20.2"] },
+    { "id": 53, "tasks": ["20.3", "20.4"] },
+    { "id": 54, "tasks": ["20.5", "20.30"] },
+    { "id": 55, "tasks": ["20.6", "20.7"] },
+    { "id": 56, "tasks": ["20.8"] },
+    { "id": 57, "tasks": ["20.9"] },
+    { "id": 58, "tasks": ["20.10"] },
+    { "id": 59, "tasks": ["20.11"] },
+    { "id": 60, "tasks": ["20.12"] },
+    { "id": 61, "tasks": ["20.13"] },
+    { "id": 62, "tasks": ["20.14"] },
+    { "id": 63, "tasks": ["20.15"] },
+    { "id": 64, "tasks": ["20.16"] },
+    { "id": 65, "tasks": ["20.17"] },
+    { "id": 66, "tasks": ["20.18"] },
+    { "id": 67, "tasks": ["20.19"] },
+    { "id": 68, "tasks": ["20.20"] },
+    { "id": 69, "tasks": ["20.21"] },
+    { "id": 70, "tasks": ["20.22"] },
+    { "id": 71, "tasks": ["20.23"] },
+    { "id": 72, "tasks": ["20.24"] },
+    { "id": 73, "tasks": ["20.25"] },
+    { "id": 74, "tasks": ["20.26"] },
+    { "id": 75, "tasks": ["20.27", "20.29"] },
+    { "id": 76, "tasks": ["20.28"] },
+    { "id": 77, "tasks": ["20.31"] },
+    { "id": 78, "tasks": ["20.32"] },
+    { "id": 79, "tasks": ["20.33"] },
+    { "id": 80, "tasks": ["20.34"] },
+    { "id": 81, "tasks": ["20.35"] },
+    { "id": 82, "tasks": ["11.2", "11.3"] },
+    { "id": 83, "tasks": ["11.1", "11.6", "11.7", "11.8"] },
+    { "id": 84, "tasks": ["11.4"] },
+    { "id": 85, "tasks": ["11.5", "11.9", "11.10", "11.11"] },
+    { "id": 86, "tasks": ["12.1", "12.3"] },
+    { "id": 87, "tasks": ["12.2"] },
+    { "id": 88, "tasks": ["12.4", "12.5", "12.6", "12.7"] },
+    { "id": 89, "tasks": ["13.1"] },
+    { "id": 90, "tasks": ["13.2"] },
+    { "id": 91, "tasks": ["13.3", "13.4"] },
+    { "id": 92, "tasks": ["13.5"] },
+    { "id": 93, "tasks": ["13.6"] },
+    { "id": 94, "tasks": ["14.1"] },
+    { "id": 95, "tasks": ["14.2"] },
+    { "id": 96, "tasks": ["14.3"] },
+    { "id": 97, "tasks": ["14.4"] },
+    { "id": 98, "tasks": ["14.5", "14.6"] },
+    { "id": 99, "tasks": ["14.7"] },
+    { "id": 100, "tasks": ["14.8"] },
+    { "id": 101, "tasks": ["15.1"] },
+    { "id": 102, "tasks": ["15.2"] },
+    { "id": 103, "tasks": ["15.3"] },
+    { "id": 104, "tasks": ["16.1", "16.2"] },
+    { "id": 105, "tasks": ["16.3"] },
+    { "id": 106, "tasks": ["16.4"] },
+    { "id": 107, "tasks": ["16.5"] },
+    { "id": 108, "tasks": ["16.6"] },
+    { "id": 109, "tasks": ["17.1", "17.7"] },
+    { "id": 110, "tasks": ["17.2", "17.8"] },
+    { "id": 111, "tasks": ["17.3"] },
+    { "id": 112, "tasks": ["17.4"] },
+    { "id": 113, "tasks": ["17.5"] },
+    { "id": 114, "tasks": ["17.6"] },
+    { "id": 115, "tasks": ["18.1"] },
+    { "id": 116, "tasks": ["18.2"] },
+    { "id": 117, "tasks": ["18.3"] },
+    { "id": 118, "tasks": ["18.4"] }
   ]
 }
 ```

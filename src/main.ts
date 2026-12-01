@@ -65,7 +65,7 @@ export class TagExplorerView extends ItemView {
 	}
 
 	getDisplayText() {
-		return "Tag Explorer";
+		return "Tag explorer";
 	}
 
 	/**
@@ -208,6 +208,8 @@ export class TagExplorerView extends ItemView {
 		if (this.closed) return;
 
 		this.contentEl.empty();
+		// Root of the plugin's styles: carries the UI tokens and removes Obsidian's default view padding.
+		this.contentEl.addClass("tag-folder-explorer");
 
 		// A view opened before the tree is built (or restored from a saved layout) has no services yet.
 		// It shows a message and is rendered again when the build ends (see renderIfNotMounted).

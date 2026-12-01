@@ -1,40 +1,217 @@
+/*
+ * View root and design tokens.
+ * Obsidian gives a view's content element padding of 12px 12px 32px; the panes fill the tab instead.
+ * Every --tf-* token maps to an Obsidian variable, so themes and the user's accent color reach the plugin.
+ * Defined on the view root only, so nothing leaks into the rest of Obsidian. See docs/ui-design-language.md.
+ */
+.tag-folder-explorer {
+	padding: 0;
+
+	/* Surfaces */
+	--tf-bg: var(--background-primary);
+	--tf-bg-panel: var(--background-secondary);
+	--tf-bg-toolbar-nav: color-mix(in srgb, var(--tf-bg) 94%, var(--text-normal));
+	--tf-bg-toolbar-action: color-mix(in srgb, var(--tf-bg) 97%, var(--text-normal));
+	--tf-bg-hover: var(--nav-item-background-hover, var(--background-modifier-hover));
+	--tf-bg-active: var(--nav-item-background-active, var(--background-modifier-active-hover));
+	--tf-bg-selected: var(--nav-item-background-selected, var(--background-modifier-hover));
+	--tf-divider: var(--divider-color);
+	--tf-border: var(--background-modifier-border);
+	--tf-bg-field: var(--background-modifier-form-field);
+	--tf-focus-ring: var(--background-modifier-border-focus);
+	--tf-focus-shadow: 0 0 0 2px var(--tf-focus-ring);
+	--tf-focus-shadow-inset: inset 0 0 0 2px var(--tf-focus-ring);
+
+	/* Text and accent */
+	--tf-text: var(--text-normal);
+	--tf-text-muted: var(--text-muted);
+	--tf-text-faint: var(--text-faint);
+	--tf-accent: var(--interactive-accent);
+	--tf-accent-text: var(--text-accent);
+	--tf-danger: var(--text-error);
+	--tf-success: var(--text-success);
+
+	/* Shape and space */
+	--tf-radius-control: var(--clickable-icon-radius, var(--radius-s));
+	--tf-radius-s: var(--radius-s);
+	--tf-nav-row-h: 36px;
+	--tf-action-row-h: 36px;
+	--tf-status-row-h: 24px;
+	--tf-icon-button-size: calc(var(--tf-icon-s) + 2 * var(--size-2-3));
+	--tf-radius-m: var(--radius-m);
+	--tf-gap-1: var(--size-4-1);
+	--tf-gap-2: var(--size-4-2);
+	--tf-gap-3: var(--size-4-3);
+	--tf-gap-4: var(--size-4-4);
+	--tf-gap-5: var(--size-4-5);
+	--tf-gap-6: var(--size-4-6);
+
+	/* Type */
+	--tf-font-smaller: var(--font-ui-smaller);
+	--tf-font-small: var(--font-ui-small);
+	--tf-font-medium: var(--font-ui-medium);
+	--tf-font-title: calc(var(--font-ui-medium) * 1.2);
+	--tf-weight-medium: var(--font-medium);
+	--tf-weight-semibold: var(--font-semibold);
+
+	/* Glyphs (--icon-m equals --icon-s in current Obsidian, so only two sizes are used) */
+	--tf-icon-s: var(--icon-s);
+	--tf-icon-xl: var(--icon-xl);
+	--tf-icon-stroke-s: var(--icon-s-stroke-width);
+	--tf-icon-stroke-xl: var(--icon-xl-stroke-width);
+
+	/* Legend palette: the stored color names map to Obsidian's palette */
+	--tf-legend-red: var(--color-red);
+	--tf-legend-orange: var(--color-orange);
+	--tf-legend-yellow: var(--color-yellow);
+	--tf-legend-green: var(--color-green);
+	--tf-legend-blue: var(--color-blue);
+	--tf-legend-purple: var(--color-purple);
+
+	/* Motion (Obsidian documents no variable for this) */
+	--tf-duration: 120ms;
+	--tf-ease: ease-out;
+}
+/* Reduced motion: every transition that uses --tf-duration becomes instant. */
+@media (prefers-reduced-motion: reduce) {
+	.tag-folder-explorer {
+		--tf-duration: 0ms;
+	}
+}
+
+/* Icons. Obsidian sizes its icons from --icon-size and --icon-stroke; these classes set both from tokens. */
+.tag-folder-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: inherit;
+}
+
+.tag-folder-icon-s {
+	--icon-size: var(--tf-icon-s);
+	--icon-stroke: var(--tf-icon-stroke-s);
+}
+
+.tag-folder-icon-xl {
+	--icon-size: var(--tf-icon-xl);
+	--icon-stroke: var(--tf-icon-stroke-xl);
+}
+
+/*
+ * Icon button: a transparent button with an icon, like Obsidian's own icon buttons.
+ * Used with Obsidian's "clickable-icon" class, which keeps themes from restyling it as a regular button.
+ */
+.tag-folder-icon-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: var(--tf-icon-button-size);
+	height: var(--tf-icon-button-size);
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--tf-radius-control);
+	background: transparent;
+	box-shadow: none;
+	color: var(--tf-text-muted);
+	cursor: pointer;
+	transition:
+		background-color var(--tf-duration) var(--tf-ease),
+		color var(--tf-duration) var(--tf-ease);
+}
+
+.tag-folder-icon-button:hover {
+	background-color: var(--tf-bg-hover);
+	color: var(--tf-text);
+}
+
+.tag-folder-icon-button:active {
+	background-color: var(--tf-bg-active);
+	color: var(--tf-text);
+}
+
+.tag-folder-icon-button:focus-visible {
+	outline: none;
+	box-shadow: var(--tf-focus-shadow);
+}
+
+.tag-folder-icon-button:disabled {
+	opacity: 0.4;
+	cursor: default;
+	background: transparent;
+	color: var(--tf-text-muted);
+}
+
+/* Destructive action: the icon turns red, the button is not filled. */
+.tag-folder-icon-button-danger:hover,
+.tag-folder-icon-button-danger:focus-visible {
+	color: var(--tf-danger);
+}
+
+/* A thin line between groups of toolbar buttons. */
+.tag-folder-toolbar-sep {
+	flex-shrink: 0;
+	width: 1px;
+	height: var(--tf-icon-s);
+	margin: 0 var(--tf-gap-1);
+	background-color: var(--tf-divider);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tag-folder-icon-button {
+		transition: none;
+	}
+}
+
+/* Glyph colors: tag folders carry the accent, notes stay neutral. */
+.tag-folder-glyph-folder {
+	color: var(--tf-accent-text);
+}
+
+.tag-folder-glyph-note {
+	color: var(--tf-text-muted);
+}
+
+/* Disclosure chevron for collapsible sections. The open state rotates it (set where the section lives). */
+.tag-folder-chevron {
+	color: var(--tf-text-muted);
+	transition: transform var(--tf-duration) var(--tf-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tag-folder-chevron {
+		transition: none;
+	}
+}
+
+/* Legend swatch: a colored dot. The color comes from --tf-swatch, set per element from a legend name. */
+.tag-folder-swatch {
+	background-color: var(--tf-swatch, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-normal) 25%, transparent);
+}
+
 body.tag-folder-hide-metadata .metadata-property[data-property-key^="🏷-"] {
 	display: none;
 }
 
-.modal-input {
-	margin-bottom: 6px;
-	padding: 4px;
-	width: 80%;
+/* Dialogs. The button row uses Obsidian's own .modal-button-container; C7-01 restyles the rest. */
+.tag-folder-modal-input {
+	width: 100%;
+	margin-bottom: var(--tf-gap-3);
 }
 
-.modal-button-container {
-	margin-top: 4px;
-	display: flex;
-	gap: 4px;
+.tag-folder-modal-body {
+	color: var(--tf-text-muted);
+	margin-bottom: var(--tf-gap-3);
 }
 
-.modal-left-button {
-	padding: 4px 8px;
-	margin-right: auto;
-	margin-left: 15%;
-}
-
-.modal-right-button {
-	padding: 4px 8px;
-	margin-right: 15%;
-	margin-left: auto;
-}
-
-.setting-item-control-wide {
+/* Settings tab */
+.tag-folder-setting-wide {
 	flex: 0 0 40%;
 }
 
-.setting-item-data-contents {
+.tag-folder-setting-textarea {
 	width: 100%;
-	min-height: 100px;
 	resize: vertical;
-}
-.tag-folder-modal-body {
-	margin-bottom: 15px;
 }
