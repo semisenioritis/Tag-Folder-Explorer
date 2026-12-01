@@ -165,13 +165,17 @@
 
 		try {
 			if (focusedObjectType === "folder") {
-				reportResult(await controller.updateFolderDescription(focusedObjectPath, {
-					description: descriptionValue,
-				}));
+				reportResult(
+					await controller.updateFolderDescription(focusedObjectPath, {
+						description: descriptionValue,
+					}),
+				);
 			} else if (focusedObjectType === "file") {
-				reportResult(await controller.updateFileDescription(focusedObjectParent, focusedObjectPath, {
-					description: descriptionValue,
-				}));
+				reportResult(
+					await controller.updateFileDescription(focusedObjectParent, focusedObjectPath, {
+						description: descriptionValue,
+					}),
+				);
 			}
 
 			await recomputeMetadata();
@@ -195,9 +199,11 @@
 					return;
 				}
 
-				reportResult(await controller.updateFolderRaindropioLink(focusedObjectPath, {
-					raindropLink: raindropUrlValue,
-				}));
+				reportResult(
+					await controller.updateFolderRaindropioLink(focusedObjectPath, {
+						raindropLink: raindropUrlValue,
+					}),
+				);
 			}
 			await recomputeMetadata();
 		} catch (error) {
@@ -210,10 +216,11 @@
 
 		try {
 			if (focusedObjectType === "folder") {
-				reportResult(await controller.updateFolderLegend(focusedObjectPath, {
-					legend: legendValue,
-				}));
-
+				reportResult(
+					await controller.updateFolderLegend(focusedObjectPath, {
+						legend: legendValue,
+					}),
+				);
 			}
 			await recomputeMetadata();
 		} catch (error) {
@@ -242,15 +249,48 @@
 	}
 </script>
 
+{#snippet header(
+	kind: "home" | "folder" | "file",
+	name: string,
+	path: string,
+	showRaindrop: boolean,
+)}
+	<div class="metadata-header">
+		{#if kind === "home"}
+			<Icon name="home" size="xl" class="tag-folder-glyph-folder" />
+		{:else if kind === "folder"}
+			<Icon name="folder" size="xl" class="tag-folder-glyph-folder" />
+		{:else}
+			<Icon name="file-text" size="xl" class="tag-folder-glyph-note" />
+		{/if}
+		<div class="metadata-header-text">
+			<div class="metadata-header-name">{name || "N/A"}</div>
+			<div class="metadata-header-path">{path || "/"}</div>
+		</div>
+		{#if showRaindrop}
+			<div class="raindrop-button">
+				<button
+					class="raindrop-button-internal"
+					type="button"
+					onclick={() => handleRaindropButtonClick(raindropUrlValue)}
+					title="Raindrop.io"
+				>
+					<span class="raindrop-text">Raindrop.io</span>
+					<Icon name="cloud" />
+				</button>
+			</div>
+		{/if}
+	</div>
+{/snippet}
 {#if focusedObjectType == "folder"}
 	{#if metadataViewData.name == ""}
 		<div class="metadata-container">
-			<div class="folder-image-container">
-				<Icon name="folder" size="xl" />
-			</div>
+			{@render header("home", "Home", "/", false)}
 
 			<details class="metadata-section" open>
-				<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />General Info</summary>
+				<summary class="metadata-title">
+					<Icon name="chevron-right" class="tag-folder-chevron" />General Info
+				</summary>
 				<div class="metadata-field">
 					<span class="field-label">Name:</span>
 					<span class="field-value">Home</span>
@@ -265,26 +305,17 @@
 	{:else}
 		{#if metadataViewData}
 			<div class="metadata-container">
-				<div class="folder-image-container">
-					<Icon name="folder" size="xl" />
-
-					{#if raindropUrlValue != ""}
-						<div class="raindrop-button">
-							<button
-								class="raindrop-button-internal"
-								type="button"
-								onclick={() => handleRaindropButtonClick(raindropUrlValue)}
-								title="Raindrop.io"
-							>
-								<span class="raindrop-text">Raindrop.io</span>
-								<Icon name="cloud" />
-							</button>
-						</div>
-					{/if}
-				</div>
+				{@render header(
+					"folder",
+					metadataViewData.name,
+					metadataViewData.path,
+					raindropUrlValue != "",
+				)}
 
 				<details class="metadata-section" open>
-					<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />General Info</summary>
+					<summary class="metadata-title">
+						<Icon name="chevron-right" class="tag-folder-chevron" />General Info
+					</summary>
 
 					<div class="metadata-field">
 						<span class="field-label">Name:</span>
@@ -308,7 +339,9 @@
 				</details>
 
 				<details class="metadata-section" open>
-					<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />Description</summary>
+					<summary class="metadata-title">
+						<Icon name="chevron-right" class="tag-folder-chevron" />Description
+					</summary>
 					<textarea
 						placeholder="Folder Desc..."
 						class="description-text"
@@ -319,7 +352,9 @@
 				{#if currentPath != ""}
 					{#if metadataViewData.legend}
 						<details class="metadata-section">
-							<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />Legend</summary>
+							<summary class="metadata-title">
+								<Icon name="chevron-right" class="tag-folder-chevron" />Legend
+							</summary>
 							<div class="legend-list">
 								{#each Object.entries(metadataViewData.legend) as [color, label]}
 									<div class="legend-item">
@@ -343,7 +378,9 @@
 				{/if}
 
 				<details class="metadata-section" open>
-					<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />Raindrop.io Folder</summary>
+					<summary class="metadata-title">
+						<Icon name="chevron-right" class="tag-folder-chevron" />Raindrop.io Folder
+					</summary>
 					<textarea
 						placeholder="Add your raindrop.io folder url here..."
 						class="description-text"
@@ -362,12 +399,17 @@
 {#if focusedObjectType == "file"}
 	{#if metadataViewData}
 		<div class="metadata-container">
-			<div class="folder-image-container">
-				<Icon name="file" size="xl" />
-			</div>
+			{@render header(
+				"file",
+				metadataViewData.filenamestring,
+				metadataViewData.filepathstring,
+				false,
+			)}
 
 			<details class="metadata-section" open>
-				<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />General Info</summary>
+				<summary class="metadata-title">
+					<Icon name="chevron-right" class="tag-folder-chevron" />General Info
+				</summary>
 
 				<div class="metadata-field">
 					<span class="field-label">Name:</span>
@@ -381,7 +423,9 @@
 			</details>
 
 			<details class="metadata-section" open>
-				<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />File Description</summary>
+				<summary class="metadata-title">
+					<Icon name="chevron-right" class="tag-folder-chevron" />File Description
+				</summary>
 				<textarea
 					placeholder="File Desc..."
 					class="description-text"
@@ -395,7 +439,9 @@
 				)}
 				{#if filteredMetadata.length > 0}
 					<details class="metadata-section" open>
-						<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />File Metadata</summary>
+						<summary class="metadata-title">
+							<Icon name="chevron-right" class="tag-folder-chevron" />File Metadata
+						</summary>
 						{#each filteredMetadata as [key, value]}
 							{#if doesNotStartWithPluginPrefixes(key)}
 								<div class="metadata-field">
@@ -430,7 +476,9 @@
 
 			{#if metadataViewData.fileobsdata && showObsMetaData}
 				<details class="metadata-section">
-					<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />Obsidian Information</summary>
+					<summary class="metadata-title">
+						<Icon name="chevron-right" class="tag-folder-chevron" />Obsidian Information
+					</summary>
 					<div class="metadata-field">
 						<span class="field-label">Created Time:</span>
 						<span class="field-value">
@@ -455,7 +503,9 @@
 
 {#if metadataViewData.fileinitial}
 	<details class="metadata-section">
-		<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />File Content</summary>
+		<summary class="metadata-title">
+			<Icon name="chevron-right" class="tag-folder-chevron" />File Content
+		</summary>
 		<textarea readonly class="description-text">{metadataViewData.fileinitial}</textarea>
 	</details>
 {/if}
@@ -466,43 +516,43 @@
 		color: var(--text-normal);
 	}
 
-	.folder-image-container {
-		/* width: 65%; */
-		/* above one grows when sidebar is resized */
-		width: 150px;
-		aspect-ratio: 1 / 1;
-		margin-bottom: 20px;
-		margin-left: auto;
-		margin-right: auto;
+	/* Header: a glyph, the name, and the path. Replaces the old 150px tile. */
+	.metadata-header {
 		display: flex;
 		align-items: center;
-		justify-content: center;
-		background: linear-gradient(
-			135deg,
-			var(--background-secondary) 0%,
-			var(--background-primary) 100%
-		);
-		border-radius: 8px;
-		padding: 25px;
-		box-sizing: border-box;
+		gap: var(--tf-gap-3);
+		padding: var(--tf-gap-4) 0;
+		margin-bottom: var(--tf-gap-2);
+	}
 
-		position: relative;
+	.metadata-header-text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: var(--size-2-2);
+		min-width: 0;
+	}
+
+	.metadata-header-name {
+		overflow: hidden;
+		color: var(--tf-text);
+		font-size: var(--tf-font-title);
+		font-weight: var(--tf-weight-semibold);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.metadata-header-path {
+		overflow: hidden;
+		color: var(--tf-text-muted);
+		font-family: var(--font-monospace);
+		font-size: var(--tf-font-small);
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.raindrop-button {
-		position: absolute;
-		bottom: -2px;
-		right: -2px;
-
-		font-size: 12px;
-		padding: 4px;
-		border-radius: 6px;
-		cursor: pointer;
-		justify-content: flex-end; /* 👈 keeps icon pinned right */
-
-		transition:
-			width 0.25s ease,
-			background 0.2s ease;
+		flex-shrink: 0;
 	}
 
 	.raindrop-button-internal {
@@ -546,16 +596,6 @@
 		max-width: 100px;
 		margin-left: 6px;
 		margin-right: 6px;
-	}
-
-	/* The hero glyph fills the tile. C6-01 replaces the tile. */
-	.folder-image-container {
-		color: var(--interactive-accent);
-	}
-
-	.folder-image-container :global(.tag-folder-icon) {
-		--icon-size: 100px;
-		--icon-stroke: 1px;
 	}
 
 	.metadata-section {

@@ -54,6 +54,7 @@ Defined once in `styles.css` on the view's root class `.tag-folder-explorer` (no
 | `--tf-radius-s` / `--tf-radius-m` | `--radius-s` / `--radius-m` | Rows and inputs / cards and panels |
 | `--tf-gap-1` ... `--tf-gap-6` | `--size-4-1` ... `--size-4-6` | Spacing |
 | `--tf-font-smaller` / `-small` / `-medium` | `--font-ui-smaller` / `--font-ui-small` / `--font-ui-medium` | Type |
+| `--tf-font-title` | `calc(var(--font-ui-medium) * 1.2)` | Metadata header name |
 | `--tf-weight-medium` / `-semibold` | `--font-medium` / `--font-semibold` | Emphasis |
 | `--tf-icon-s` / `-xl` | `--icon-s` / `--icon-xl` | Glyph sizes (`--icon-m` is also 16 px in current Obsidian, so it is not used) |
 | `--tf-icon-stroke-s` / `-xl` | `--icon-s-stroke-width` / `--icon-xl-stroke-width` | Glyph strokes |
@@ -68,6 +69,7 @@ About 30 tokens. A new token needs a stated reason in the pull request.
 | Role | Size | Weight | Color |
 |---|---|---|---|
 | Panel title | `--tf-font-small` | medium | `--tf-text` |
+| Metadata header name | `--tf-font-title` (1.2 x `--font-ui-medium`) | semibold | `--tf-text` |
 | Item name (tree, list, card) | `--tf-font-small` | normal | `--tf-text` |
 | Section heading (metadata) | `--tf-font-small` | semibold | `--tf-text` |
 | Label, caption, table header | `--tf-font-smaller` | normal | `--tf-text-muted` |
