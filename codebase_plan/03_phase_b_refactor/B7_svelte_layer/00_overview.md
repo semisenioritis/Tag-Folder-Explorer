@@ -10,11 +10,11 @@ Smaller, single-purpose components fed by one reactive state object; no pasted S
 
 ## Findings addressed
 
-- `MainView.svelte` 1,889 lines (duplicated card markup, context menu building, drag and drop, three view modes); `TagExplorer.svelte` 1,153; `TagTreeView.svelte` 789; `MetadataView.svelte` 787.
+- After Phase C: `MainView.svelte` 2,637 lines (duplicated card markup, context menu building, drag and drop, three view modes); `TagExplorer.svelte` 1,057; `TagTreeView.svelte` 848; `MetadataView.svelte` 780; `BottomStatusBar.svelte` 60; `Icon.svelte` 34; `styles.css` 215.
 - Push versus pull state: `bind:this` refs typed `any`, exported `updateTreeData`, `refreshCurrentNode`, `getNavigationState`, `refreshKey` counters.
 - `$derived(await ...)` needing `experimental.async`; assignment to a derived value.
-- Hard-coded colors (`#c1acec`, `#ffffffB0`, `#e84545`, `#3cb44a`, `#1c82ae29`, `#3e95bb`, `#333`, legend colors).
-- About 67 inline `style=` attributes; global CSS class names unprefixed.
+- Hard-coded colors: done in Phase C. Only the Raindrop button's `#1c82ae29` and `#3e95bb` remain, by owner decision (D-70).
+- Inline `style=` attributes and unprefixed global classes: done in Phase C. The 11 `style=` attributes left are dynamic values.
 - Accessibility gaps.
 - Debug logging and commented-out blocks in components.
 - `TagExplorerView` living in `main.ts`.

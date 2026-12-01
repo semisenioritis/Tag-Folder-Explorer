@@ -32,6 +32,8 @@ jobs:
       - name: Install dependencies from the lockfile
         run: npm ci
 
+      - name: Check the interface rules
+        run: npm run check:ui
       - name: Build
         run: npm run build
 

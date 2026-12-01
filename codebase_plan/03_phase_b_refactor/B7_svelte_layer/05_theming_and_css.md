@@ -33,7 +33,7 @@ The UI follows the user's theme, in light and dark, and plugin CSS cannot collid
 
 ## Acceptance
 
-- No hex colors in components or `styles.css`, except values inside Obsidian variable fallbacks.
+- No hex colors in components or `styles.css`, except values inside Obsidian variable fallbacks and the Raindrop button in `MetadataView.svelte` (`#3e95bb`, `#1c82ae29`, and its 12 px label), which the owner keeps as designed (D-70). `check:ui` lists it in `ALLOWED`.
 - No static `style=` attributes.
 - Grep for the old unprefixed class names returns nothing.
 

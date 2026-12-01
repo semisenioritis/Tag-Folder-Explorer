@@ -365,7 +365,7 @@ Phase A fixes warnings and issues in place with minimal structural change. Phase
 | [C6](05_phase_c_ui_ux/C6_metadata_panel/00_overview.md) | Metadata panel | Flat, readable sections |
 | [C7](05_phase_c_ui_ux/C7_dialogs_menus_settings_copy/00_overview.md) | Dialogs, menus, settings, copy | Native-pattern dialogs, tidy menu, tooltips, wording |
 | [C8](05_phase_c_ui_ux/C8_interaction_states_motion/00_overview.md) | Interaction states and motion | One state system, restrained motion |
-| [C9](05_phase_c_ui_ux/C9_verification_and_signoff/00_overview.md) | Verification and sign-off | Theme matrix pass, checklist, owner sign-off |
+| [C9](05_phase_c_ui_ux/C9_verification_and_signoff/00_overview.md) | Verification and sign-off | Theme matrix pass, checklist, owner sign-off. Docs, checklist and guard script done; matrix pass and owner sign-off pending |
 | [B1](03_phase_b_refactor/B1_composition_root_queue_context/00_overview.md) | Composition root, queue, context | No cycles; queue replaces flag; `OperationContext` |
 | [B2](03_phase_b_refactor/B2_queries_and_change_events/00_overview.md) | `TreeQueries` and `ChangeBus` | One read path; scoped refresh |
 | [B3](03_phase_b_refactor/B3_attribute_engine/00_overview.md) | Attribute engine | About 35 duplicate methods become one engine |

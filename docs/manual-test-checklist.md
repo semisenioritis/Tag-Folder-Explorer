@@ -173,7 +173,19 @@ Show hidden folders in your file manager to look inside the vault.
 
 ## UI and accessibility
 
-- [ ] Light and dark themes: icons, selection and legend colors are readable **(after B7)**.
+- [ ] Themes: in T1 to T4, light and dark, icons, selection, hover and legend colors are readable, and the six legend colors differ from each other and from the background.
+- [ ] Accent: change the accent color once (T1). Selection, focus rings, pins and tag folder glyphs follow it.
+- [ ] Font size: set **Settings ? Appearance ? Font size** larger. Nothing is clipped, and rows and cards keep their alignment.
+- [ ] Narrow layout: narrow both sidebars to their minimum, and shrink the window. Nothing overlaps, and only the details table scrolls sideways.
+- [ ] Popout window: open the explorer in a popout window. Tooltips, the context menu and dialogs appear and look the same.
+- [ ] Selection: select a card, a list row and a details row. The selected fill is visible in every theme, and it differs from hover, focus and the drop target.
+- [ ] Markers: Tab reaches the pin and legend markers in a card, a row and a details row. Each shows a focus ring and opens with Enter or Space. Pinned items keep a visible pin.
+- [ ] Focus rings: Tab through the toolbar, path bar, tree, main view and metadata panel. Every control shows a ring on keyboard focus, and none shows one after a mouse click.
+- [ ] Dialogs: rename, create, move, copy, add legend and the two delete dialogs. The input is focused, Enter confirms, Escape cancels, and the confirm button is accented. The delete confirm button is red. Titles are in sentence case with no emoji.
+- [ ] Context menu: groups are separated, Pin or Unpin matches the item's state, and Remove file and Delete folder show in the warning color.
+- [ ] Path bar: with the 7-level tag path open, the bar shows the current folder, and each segment navigates to its folder.
+- [ ] Reduced motion: turn on the OS setting for reduced motion. No hover, chevron, sidebar or overlay animation runs, and the spinners are still.
+- [ ] Nothing leaks: with the plugin on, open a core dialog, the file explorer and Settings. They look the same as with the plugin off.
 - [ ] Keyboard: Tab to the tree, arrow keys move, Enter and Space open, the context menu opens without a mouse **(after B7)**. Before it, record what works.
 - [ ] Resize the window narrow: nothing overlaps or is cut off.
 - [ ] Back, forward, parent, home and refresh buttons work, and the back and forward history survives switching between the two views.

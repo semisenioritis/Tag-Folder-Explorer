@@ -1,17 +1,20 @@
 // UI guard for Phase C. Counts breaches of the design language (docs/ui-design-language.md).
 //
-//   node scripts/check-ui.mjs            fails if any count is higher than scripts/ui-check.baseline.json
-//   node scripts/check-ui.mjs --strict   fails if any count is above zero (the Phase C target)
-//   node scripts/check-ui.mjs --update   rewrites the baseline with today's counts
+//   node scripts/check-ui.mjs            fails if any rule has a hit, except the owner exceptions in ALLOWED
+//
 //   node scripts/check-ui.mjs --verbose  also lists every hit
 //
 // A dev tool only. It is not part of the plugin bundle.
-import { readFileSync, readdirSync, writeFileSync, existsSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const root = process.cwd();
-const baselinePath = join(root, "scripts", "ui-check.baseline.json");
 const args = new Set(process.argv.slice(2));
+// Owner exceptions (decisions log): the Raindrop button keeps its fixed brand blue and 12 px label.
+// Each entry is a file, a rule, and the number of hits that are allowed. Anything above it fails.
+const ALLOWED = {
+	"src/svelte-components/MetadataView.svelte": { "no-color-literal": 2, "no-px-font": 2 },
+};
 
 const RULES = [
 	"no-color-literal",
@@ -119,31 +122,17 @@ for (const [file, rules] of Object.entries(hits)) {
 	for (const [rule, list] of Object.entries(rules)) counts[file][rule] = list.length;
 }
 
-if (args.has("--update")) {
-	writeFileSync(baselinePath, JSON.stringify(counts, null, "\t") + "\n");
-	console.log(`Baseline written to ${relative(root, baselinePath)}`);
-}
-
-const baseline = existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, "utf8")) : {};
-const strict = args.has("--strict");
 const problems = [];
-const improved = [];
-
 const totals = Object.fromEntries(RULES.map((r) => [r, 0]));
 for (const rules of Object.values(counts))
 	for (const [r, n] of Object.entries(rules)) totals[r] += n;
-
-const fileNames = new Set([...Object.keys(counts), ...Object.keys(baseline)]);
-for (const file of fileNames) {
+for (const [file, rules] of Object.entries(counts)) {
 	for (const rule of RULES) {
-		const now = counts[file]?.[rule] ?? 0;
-		const was = baseline[file]?.[rule] ?? 0;
-		if (strict ? now > 0 : now > was)
-			problems.push(`${file}  ${rule}: ${now}${strict ? "" : ` (baseline ${was})`}`);
-		else if (!strict && now < was) improved.push(`${file}  ${rule}: ${now} (baseline ${was})`);
+		const now = rules[rule] ?? 0;
+		const allowed = ALLOWED[file]?.[rule] ?? 0;
+		if (now > allowed) problems.push(`${file}  ${rule}: ${now} (allowed ${allowed})`);
 	}
 }
-
 console.log("UI check totals");
 for (const rule of RULES) console.log(`  ${rule.padEnd(24)} ${totals[rule]}`);
 
@@ -155,12 +144,8 @@ if (args.has("--verbose")) {
 	}
 }
 
-if (improved.length) {
-	console.log("\nBelow baseline (run with --update to lock in the improvement):");
-	for (const line of improved) console.log("  " + line);
-}
 if (problems.length) {
-	console.error(`\nUI check failed${strict ? " (strict)" : ""}:`);
+	console.error("\nUI check failed:");
 	for (const line of problems) console.error("  " + line);
 	process.exit(1);
 }

@@ -17,7 +17,7 @@ Transitions today: `0.2s ease` on tile backgrounds, `0.3s ease` on dot opacity, 
 | Chevron rotation | `transform var(--tf-duration) var(--tf-ease)` |
 | Sidebar collapse | width transition at `--tf-duration` (kept) |
 | Spinner | 1 s linear rotation, replaced by a static icon under reduced motion |
-| Raindrop reveal | removed (C6-04) |
+| Raindrop reveal | kept by owner decision (D-70, C6-04 skipped); durations use the shared tokens |
 | Reduced motion | `@media (prefers-reduced-motion: reduce)` sets `--tf-duration: 0ms` and stops the spinner |
 
 **Feedback states**

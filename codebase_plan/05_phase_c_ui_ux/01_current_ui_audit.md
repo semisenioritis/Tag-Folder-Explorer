@@ -107,18 +107,18 @@ Severity: **S1** broken or unreadable in some themes, or hides state. **S2** inc
 
 ## 4. Measurements to track
 
-| Measure | Before | Target (C9) |
-|---|---|---|
-| Distinct hard-coded colors | 14 | 0 |
-| Pasted `<svg>` in components | 71 | 0 |
-| Static inline `style=` | 67 | 0 |
-| Distinct border radii | 9 | 3 (all from `--radius-*` or `--clickable-icon-radius`) |
-| Background tiers on one screen | 5 plus a gradient | 2 plus hover and selected |
-| Fixed chrome height in the main column | 110 px | 96 px (two 36 px rows and a 24 px status line, D-61; the action row was raised from 32 px after review) |
-| `font-size: Npx` declarations | 24 | 0 |
-| Tooltips via `title=` | 10 | 0 |
-| Global unprefixed CSS classes | 6 | 0 |
-| Surfaces with a visible selected state | 0 | all item lists |
+| Measure | Before | Target (C9) | After |
+|---|---|---|---|
+| Distinct hard-coded colors | 14 | 0 | 2 (Raindrop button only, D-70) |
+| Pasted `<svg>` in components | 71 | 0 | 0 |
+| Static inline `style=` | 67 | 0 | 0 (11 dynamic ones remain) |
+| Distinct border radii | 9 | 3 (all from `--radius-*` or `--clickable-icon-radius`) | 3 token radii (`--tf-radius-control`, `-s`, `-m`), plus shape values (`50%`, `999px`, `1px`, theme `--tag-radius`) |
+| Background tiers on one screen | 5 plus a gradient | 2 plus hover and selected | 2 (`--tf-bg-panel` and the main surface), plus hover, selected, active and field fills |
+| Fixed chrome height in the main column | 110 px | 96 px (two 36 px rows and a 24 px status line, D-61; the action row was raised from 32 px after review) | 96 px (36 + 36 + 24) |
+| `font-size: Npx` declarations | 24 | 0 | 2 (Raindrop button only, D-70) |
+| Tooltips via `title=` | 10 | 0 | 0 |
+| Global unprefixed CSS classes | 6 | 0 | 0 |
+| Surfaces with a visible selected state | 0 | all item lists | grid, list, details, and tree |
 
 ## 5. Scorecard
 
