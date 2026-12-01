@@ -20,6 +20,9 @@
 		refreshKey?: number; // Key to force re-derivation of mainViewData
 		controller: ControllerInterface | null | undefined;
 		model: ModelInterface | null | undefined;
+		/** What the user has selected, for the highlight. Set by the explorer. */
+		focusedObjectType?: "folder" | "file";
+		focusedObjectPath?: string;
 		getColorForName: (name: string) => string;
 		onItemDrop: (
 			sourceType: "folder" | "file",
@@ -42,6 +45,8 @@
 		refreshKey = 0,
 		controller,
 		model,
+		focusedObjectType,
+		focusedObjectPath,
 		getColorForName,
 		onItemDrop,
 		mainViewSortFlag,
@@ -368,6 +373,10 @@
 			},
 			CLICK_DELAY,
 		);
+	}
+
+	function isSelected(type: "folder" | "file", path: string): boolean {
+		return focusedObjectType === type && focusedObjectPath === path;
 	}
 
 	function handleKeyDown(event: KeyboardEvent, handler: Function, item: any) {
@@ -873,7 +882,8 @@
 							{#each mainViewData.children as child, index}
 								{#if getFolderPinnedStatus(child) == true}
 									<div
-										class="item-blocks folder"
+										class="item-blocks tag-folder-card tag-folder-card-folder"
+										class:tag-folder-selected={isSelected("folder", child.path)}
 										role="button"
 										tabindex="0"
 										title={child.path}
@@ -950,7 +960,8 @@
 								{#each mainViewData.files as file}
 									{#if filePinnedStatuses[file.path] === true}
 										<div
-											class="item-blocks file"
+											class="item-blocks tag-folder-card tag-folder-card-note"
+											class:tag-folder-selected={isSelected("file", file.path)}
 											role="button"
 											tabindex="0"
 											aria-label={file.path}
@@ -1028,7 +1039,8 @@
 							{#each mainViewData.children as child, index}
 								{#if getFolderPinnedStatus(child) == false}
 									<div
-										class="item-blocks folder"
+										class="item-blocks tag-folder-card tag-folder-card-folder"
+										class:tag-folder-selected={isSelected("folder", child.path)}
 										role="button"
 										tabindex="0"
 										aria-label={child.path}
@@ -1105,7 +1117,8 @@
 								{#each mainViewData.files as file}
 									{#if filePinnedStatuses[file.path] === false}
 										<div
-											class="item-blocks file"
+											class="item-blocks tag-folder-card tag-folder-card-note"
+											class:tag-folder-selected={isSelected("file", file.path)}
 											role="button"
 											tabindex="0"
 											aria-label={file.path}
@@ -1180,7 +1193,8 @@
 							{#each mainViewData.children as child, index}
 								{#if getFolderPinnedStatus(child) == true}
 									<div
-										class="item-list folder"
+										class="item-list tag-folder-row folder"
+										class:tag-folder-selected={isSelected("folder", child.path)}
 										role="button"
 										tabindex="0"
 										aria-label={child.path}
@@ -1257,7 +1271,8 @@
 								{#each mainViewData.files as file}
 									{#if filePinnedStatuses[file.path] === true}
 										<div
-											class="item-list file"
+											class="item-list tag-folder-row file"
+											class:tag-folder-selected={isSelected("file", file.path)}
 											role="button"
 											tabindex="0"
 											aria-label={file.path}
@@ -1335,7 +1350,8 @@
 							{#each mainViewData.children as child, index}
 								{#if getFolderPinnedStatus(child) == false}
 									<div
-										class="item-list folder"
+										class="item-list tag-folder-row folder"
+										class:tag-folder-selected={isSelected("folder", child.path)}
 										role="button"
 										tabindex="0"
 										aria-label={child.path}
@@ -1412,7 +1428,8 @@
 								{#each mainViewData.files as file}
 									{#if filePinnedStatuses[file.path] === false}
 										<div
-											class="item-list file"
+											class="item-list tag-folder-row file"
+											class:tag-folder-selected={isSelected("file", file.path)}
 											role="button"
 											tabindex="0"
 											aria-label={file.path}
@@ -1506,7 +1523,8 @@
 									{#each mainViewData.children as child, index}
 										{#if getFolderPinnedStatus(child) == true}
 											<div
-												class="details-data-row"
+												class="details-data-row tag-folder-row"
+												class:tag-folder-selected={isSelected("folder", child.path)}
 												style={`grid-template-columns: ${detailsGridTemplate};`}
 												role="row"
 												tabindex="0"
@@ -1675,7 +1693,8 @@
 										{#each mainViewData.files as file}
 											{#if filePinnedStatuses[file.path] === true}
 												<div
-													class="details-data-row"
+													class="details-data-row tag-folder-row"
+													class:tag-folder-selected={isSelected("file", file.path)}
 													style={`grid-template-columns: ${detailsGridTemplate};`}
 													role="row"
 													tabindex="0"
@@ -1843,7 +1862,8 @@
 									{#each mainViewData.children as child, index}
 										{#if getFolderPinnedStatus(child) == false}
 											<div
-												class="details-data-row"
+												class="details-data-row tag-folder-row"
+												class:tag-folder-selected={isSelected("folder", child.path)}
 												style={`grid-template-columns: ${detailsGridTemplate};`}
 												role="row"
 												tabindex="0"
@@ -2012,7 +2032,8 @@
 										{#each mainViewData.files as file}
 											{#if filePinnedStatuses[file.path] === false}
 												<div
-													class="details-data-row"
+													class="details-data-row tag-folder-row"
+													class:tag-folder-selected={isSelected("file", file.path)}
 													style={`grid-template-columns: ${detailsGridTemplate};`}
 													role="row"
 													tabindex="0"
@@ -2200,7 +2221,7 @@
 		flex: 1;
 		overflow: auto;
 		min-height: 0;
-		padding: 10px 5px 2px 5px;
+		padding: var(--tf-gap-4);
 	}
 
 	.main-view {
@@ -2209,8 +2230,8 @@
 
 	.file-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-		gap: 12px;
+		grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+		gap: var(--tf-gap-3);
 	}
 
 	.file-list {
@@ -2219,31 +2240,36 @@
 		gap: 12px;
 	}
 
-	.item-blocks {
-		/* border:10px solid blue; */
-		/* border: 1px solid var(--background-modifier-border); */
+/* Grid card: a glyph and a name. Transparent at rest, a fill on hover, a fill and ring when selected. */
+.tag-folder-card {
+position: relative;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: var(--tf-gap-2);
+padding: var(--tf-gap-3) var(--tf-gap-2);
+border-radius: var(--tf-radius-m);
+cursor: pointer;
+user-select: none;
+}
 
-		position: relative;
-		border-radius: 6px;
-		padding: 12px 8px;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 6px;
-		cursor: pointer;
-		user-select: none;
-	}
+.tag-folder-card:hover {
+background: var(--tf-bg-hover);
+}
 
-	.item-blocks:hover {
-		/* background:var(--bg-item-hover); */
-		background: var(--background-modifier-border);
-	}
+.tag-folder-card.tag-folder-selected {
+background: var(--tf-bg-selected);
+box-shadow: inset 0 0 0 1px var(--tf-accent);
+}
 
-	.item-blocks:focus {
-		outline: 2px solid var(--interactive-accent);
-		outline-offset: 2px;
-		background: var(--background-modifier-border);
-	}
+.tag-folder-card:focus-visible {
+outline: none;
+box-shadow: inset 0 0 0 2px var(--tf-focus-ring);
+}
+
+.tag-folder-card.tag-folder-selected:focus-visible {
+box-shadow: inset 0 0 0 2px var(--tf-accent);
+}
 
 	.item-list {
 		/* border:10px solid blue; */
@@ -2278,7 +2304,7 @@
 	}
 
 	.icon-blocks {
-		font-size: 28px;
+		display: flex;
 		line-height: 1;
 	}
 
@@ -2288,9 +2314,16 @@
 	}
 
 	.label-blocks {
-		font-size: 13px;
+		max-width: 100%;
+		font-size: var(--tf-font-small);
+		color: var(--tf-text);
 		text-align: center;
-		word-break: break-word;
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
 	}
 
 	.label-list {

@@ -682,6 +682,8 @@
 		<MainView
 			bind:this={mainViewRef}
 			{currentPath}
+			{focusedObjectType}
+			{focusedObjectPath}
 			onUpdate={handleUpdate}
 			onFocusChange={handleFocusChange}
 			refreshKey={mainViewRefreshKey}
