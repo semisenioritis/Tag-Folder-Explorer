@@ -29,6 +29,34 @@ Create a vault named `tfe-test` with about 30 notes. Use frontmatter properties,
 
 Add one empty tag folder from the plugin (create it, leave it empty) so a `.TagNodeMeta` file exists for it. Keep a copy of the vault folder so you can start clean again.
 
+## UI test data
+
+Used by the UI and UX work (Phase C) to judge layout. Add these to the same `tfe-test` vault. Pinning and legend colors are set from the plugin itself.
+
+| Case | How to create it | What it stresses |
+|---|---|---|
+| Long names | A note titled with 90 characters, and one with a 60-character name and no spaces | Wrapping and truncation in cards, rows, the table, and the tree |
+| Deep path | Notes tagged `alpha-long-segment/bravo-long-segment/charlie/delta/echo/foxtrot/golf` (7 levels) | Path bar overflow, tree indentation |
+| Big folder | 200 short notes tagged `bulk/many` (a script or a templater run) | Scrolling, table header, hover performance |
+| Pinned set | Pin 6 folders and 6 notes in one folder | The pinned section and its divider |
+| Legend set | In one folder, give one item each of the six legend colors, and leave one without | Legend dots in every state, on folders and on notes |
+| Tag counts | Notes with 0, 1, and 12 tags; one note with a long `description` property | Metadata panel layout |
+| Empty folder | A tag folder with no notes | Empty state |
+
+## Theme matrix
+
+Check each surface in light and dark where the theme supports both.
+
+| ID | Theme | Why |
+|---|---|---|
+| T1 | Default | Baseline |
+| T2 | Minimal | Restyles buttons, inputs, and the file explorer heavily |
+| T3 | Things | Popular, retuned colors and radii |
+| T4 | Catppuccin | Popular pastel palette; tests legend colors and the accent |
+
+Also vary once, in T1: the accent color (**Settings → Appearance**), a larger font size, the narrowest sidebar widths, and a popout window.
+
+Capture file names: `ui-<surface>-<theme>-<light|dark>-<state>.png`, for example `ui-main-grid-t1-dark-pinned.png`. Captures stay local (not committed).
 ## Startup and view
 
 - [ ] Enable the plugin: the ribbon icon **Open tag explorer** and the commands **Launch tag file explorer** and **Pull all tags from body into metadata** appear.
