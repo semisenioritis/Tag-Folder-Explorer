@@ -59,7 +59,7 @@ export class InputModal extends Modal {
 			value: this.config.textboxText ?? "",
 		});
 
-		this.inputEl.addClass("modal-input");
+		this.inputEl.addClass("tag-folder-modal-input");
 
 		this.inputEl.addEventListener("keydown", (event) => {
 			if (event.key === "Enter") {
@@ -76,8 +76,6 @@ export class InputModal extends Modal {
 			text: this.config.confirmText ?? "Confirm",
 		});
 
-		confirmBtn.addClass("modal-left-button");
-
 		confirmBtn.onclick = () => {
 			const value = this.inputEl.value;
 			void confirmThenClose(this, confirmBtn, () => this.config.onConfirm(value));
@@ -87,8 +85,6 @@ export class InputModal extends Modal {
 		const cancelBtn = buttonContainer.createEl("button", {
 			text: this.config.cancelText ?? "Cancel",
 		});
-
-		cancelBtn.addClass("modal-right-button");
 
 		cancelBtn.onclick = () => {
 			this.config.onCancel();
@@ -126,8 +122,6 @@ export class ConfirmationModal extends Modal {
 			text: this.config.confirmButton ?? "Confirm",
 		});
 
-		confirmBtn.addClass("modal-left-button");
-
 		confirmBtn.onclick = () => {
 			void confirmThenClose(this, confirmBtn, () => this.config.onConfirm());
 		};
@@ -136,8 +130,6 @@ export class ConfirmationModal extends Modal {
 		const cancelBtn = buttonContainer.createEl("button", {
 			text: this.config.cancelText ?? "Cancel",
 		});
-
-		cancelBtn.addClass("modal-right-button");
 
 		cancelBtn.onclick = () => {
 			this.config.onCancel();
@@ -190,7 +182,7 @@ export class SingleSelectModal extends Modal {
 		// Select dropdown
 		this.selectEl = contentEl.createEl("select");
 
-		this.selectEl.addClass("modal-input");
+		this.selectEl.addClass("tag-folder-modal-input");
 
 		this.config.options.forEach((optionText) => {
 			const optionEl = this.selectEl.createEl("option", {
@@ -211,8 +203,6 @@ export class SingleSelectModal extends Modal {
 			text: this.config.confirmButtonText ?? "Confirm",
 		});
 
-		confirmBtn.addClass("modal-left-button");
-
 		confirmBtn.onclick = () => {
 			const value = this.selectEl.value;
 			void confirmThenClose(this, confirmBtn, () => this.config.onConfirm(value));
@@ -222,8 +212,6 @@ export class SingleSelectModal extends Modal {
 		const cancelBtn = buttonContainer.createEl("button", {
 			text: this.config.cancelButtonText ?? "Cancel",
 		});
-
-		cancelBtn.addClass("modal-right-button");
 
 		cancelBtn.onclick = () => {
 			this.config.onCancel();
