@@ -58,10 +58,18 @@
 		throw new Error("model is not initialized");
 	}
 
+	// Narrowing from the guard above does not carry into closures or the template.
+	function requireModel(): ModelInterface {
+		if (!model) {
+			throw new Error("model is not initialized");
+		}
+		return model;
+	}
+
 	let mainViewData: ISerializedTagNode | null = $derived.by(() => {
 		// Include refreshKey in the derivation to force recalculation when it changes
 		void refreshKey;
-		return model.getmainViewData(currentPath, mainViewSortFlag);
+		return requireModel().getmainViewData(currentPath, mainViewSortFlag);
 	});
 
 	// Track click timeouts to prevent single-click on double-click
@@ -882,7 +890,8 @@
 		onclick={handleMainViewClick}
 		draggable="false"
 		ondragend={handleDragSessionEnd}
-		ondrop={(e) => handleBgDrop(e, "folder", mainViewData.path, mainViewData.parent ?? "")}
+		ondrop={(e) =>
+			mainViewData && handleBgDrop(e, "folder", mainViewData.path, mainViewData.parent ?? "")}
 		class:tag-folder-drop-zone={isBackgroundActive}
 		ondragover={(e) => handleBackgroundDragOver(e)}
 		ondragleave={handleBackgroundDragLeave}
@@ -1601,7 +1610,7 @@
 													{child.name}
 												</div>
 
-												{#await model.getDetailedViewData(currentPath, "folder", child.path)}
+												{#await requireModel().getDetailedViewData(currentPath, "folder", child.path)}
 													<!-- promise is pending -->
 													<div
 														class="details-data-cell"
@@ -1756,7 +1765,7 @@
 														{file.name}
 													</div>
 
-													{#await model.getDetailedViewData(currentPath, "file", file.path)}
+													{#await requireModel().getDetailedViewData(currentPath, "file", file.path)}
 														<!-- promise is pending -->
 														<div
 															class="details-data-cell"
@@ -1938,7 +1947,7 @@
 													{child.name}
 												</div>
 
-												{#await model.getDetailedViewData(currentPath, "folder", child.path)}
+												{#await requireModel().getDetailedViewData(currentPath, "folder", child.path)}
 													<!-- promise is pending -->
 													<div
 														class="details-data-cell"
@@ -2093,7 +2102,7 @@
 														{file.name}
 													</div>
 
-													{#await model.getDetailedViewData(currentPath, "file", file.path)}
+													{#await requireModel().getDetailedViewData(currentPath, "file", file.path)}
 														<!-- promise is pending -->
 														<div
 															class="details-data-cell"
