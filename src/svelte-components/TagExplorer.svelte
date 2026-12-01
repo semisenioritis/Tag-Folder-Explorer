@@ -192,6 +192,20 @@
 		onNavigationChange?.();
 	}
 
+	/** Opens one level of the current path. Recorded in history like any other folder change. */
+	function goToPathSegment(path: string) {
+		if (path === currentPath) return;
+		const previousPath = currentPath;
+
+		backPaths = [...backPaths, currentPath];
+		forwardPaths = [];
+
+		currentPath = getNearestExistingPath(path);
+
+		handleFocusChange("folder", currentPath, previousPath);
+		onNavigationChange?.();
+	}
+
 	function goToHomeFolder() {
 		let tempCurrPath = currentPath;
 
@@ -567,13 +581,20 @@
 				</button>
 				{#each pathSegments as segment, index (segment.path)}
 					<span class="crumb-sep" aria-hidden="true"><Icon name="chevron-right" size="inherit" /></span>
-					<span
-						class="tag-folder-crumb"
-						class:is-current={index === pathSegments.length - 1}
-						use:tooltip={segment.path}
-					>
-						<span class="crumb-label">{segment.name}</span>
-					</span>
+					{#if index === pathSegments.length - 1}
+						<span class="tag-folder-crumb is-current" use:tooltip={segment.path}>
+							<span class="crumb-label">{segment.name}</span>
+						</span>
+					{:else}
+						<button
+							type="button"
+							class="clickable-icon tag-folder-crumb"
+							onclick={() => goToPathSegment(segment.path)}
+							use:tooltip={segment.path}
+						>
+							<span class="crumb-label">{segment.name}</span>
+						</button>
+					{/if}
 				{/each}
 			</nav>
 			<div class="button-holder">
