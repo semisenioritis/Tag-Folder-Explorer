@@ -403,6 +403,31 @@
 			treeView = "tree";
 		}
 	}
+	// The path bar: one entry per tag level, built from the current path.
+	const pathSegments = $derived(
+		currentPath
+			.split("/")
+			.filter((name) => name !== "")
+			.map((name, index, all) => ({ name, path: all.slice(0, index + 1).join("/") })),
+	);
+
+	let pathBarEl: HTMLElement | undefined = $state();
+	let pathOverflowing = $state(false);
+
+	// Keep the end of the path in view (the current folder), and fade the start when it is cut off.
+	$effect(() => {
+		void currentPath;
+		const el = pathBarEl;
+		if (!el) return;
+		const sync = () => {
+			pathOverflowing = el.scrollWidth > el.clientWidth;
+			el.scrollLeft = el.scrollWidth;
+		};
+		sync();
+		const observer = new ResizeObserver(sync);
+		observer.observe(el);
+		return () => observer.disconnect();
+	});
 </script>
 
 {#if $inconsistencyFlag}
@@ -522,24 +547,35 @@
 				>
 					<Icon name="arrow-up" />
 				</button>
+			</div>
+
+			<nav
+				class="path-bar"
+				class:is-overflowing={pathOverflowing}
+				aria-label="Current location"
+				bind:this={pathBarEl}
+			>
 				<button
 					type="button"
-					class="clickable-icon tag-folder-icon-button"
+					class="clickable-icon tag-folder-crumb tag-folder-crumb-home"
+					class:is-current={pathSegments.length === 0}
 					onclick={() => goToHomeFolder()}
 					use:tooltip={"Home"}
 				>
 					<Icon name="home" />
+					<span class="crumb-label">{currVaultName}</span>
 				</button>
-			</div>
-
-			<div class="path-holder">
-				<span class="main-title">
-					<strong style="color: var(--color-base-60);">
-						{currVaultName}:/
-					</strong>{currentPath}
-				</span>
-			</div>
-
+				{#each pathSegments as segment, index (segment.path)}
+					<span class="crumb-sep" aria-hidden="true"><Icon name="chevron-right" size="inherit" /></span>
+					<span
+						class="tag-folder-crumb"
+						class:is-current={index === pathSegments.length - 1}
+						use:tooltip={segment.path}
+					>
+						<span class="crumb-label">{segment.name}</span>
+					</span>
+				{/each}
+			</nav>
 			<div class="button-holder">
 				<button
 					type="button"
@@ -814,13 +850,6 @@
 		margin-right: auto;
 	}
 
-	.main-title {
-		font-weight: 500;
-		font-size: 14px;
-		color: var(--text-normal);
-		white-space: nowrap;
-		padding-right: 20px;
-	}
 
 
 	.main-header {
@@ -875,28 +904,85 @@
 
 
 
-	.path-holder {
+	.path-bar {
 		flex: 1;
-		background-color: var(--background-primary-alt);
-		border-radius: 16px;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: var(--tf-gap-1);
 		height: var(--tf-icon-button-size);
-		display: grid;
-		align-items: center; /* vertical centering */
-		padding-left: 10px;
-
 		overflow-x: auto;
+		overflow-y: hidden;
 		white-space: nowrap;
-
-		/* Hide scrollbar - Firefox */
 		scrollbar-width: none;
-
-		/* Hide scrollbar - IE/Edge */
-		-ms-overflow-style: none;
 	}
 
-	.path-holder::-webkit-scrollbar {
-		display: none; /* Chrome, Safari */
+	.path-bar::-webkit-scrollbar {
+		display: none;
 	}
+
+	/* The start fades out when the path is wider than the bar. */
+	.path-bar.is-overflowing {
+		mask-image: linear-gradient(to right, transparent, black var(--size-4-6));
+	}
+
+	.tag-folder-crumb {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+		gap: var(--tf-gap-1);
+		height: var(--tf-icon-button-size);
+		padding: 0 var(--tf-gap-2);
+		border: none;
+		border-radius: var(--tf-radius-control);
+		background: transparent;
+		box-shadow: none;
+		color: var(--tf-text-muted);
+		font-size: var(--tf-font-small);
+	}
+
+	button.tag-folder-crumb {
+		cursor: pointer;
+		transition:
+			background-color var(--tf-duration) var(--tf-ease),
+			color var(--tf-duration) var(--tf-ease);
+	}
+
+	button.tag-folder-crumb:hover {
+		background-color: var(--tf-bg-hover);
+		color: var(--tf-text);
+	}
+
+	button.tag-folder-crumb:focus-visible {
+		outline: none;
+		box-shadow: 0 0 0 2px var(--tf-focus-ring);
+	}
+
+	.tag-folder-crumb.is-current {
+		color: var(--tf-text);
+		font-weight: var(--tf-weight-medium);
+	}
+
+	.crumb-label {
+		max-width: 28ch;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.crumb-sep {
+		display: inline-flex;
+		flex-shrink: 0;
+		color: var(--tf-text-faint);
+		--icon-size: var(--icon-xs);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		button.tag-folder-crumb {
+			transition: none;
+		}
+	}
+
+
 
 	.hidden {
 		display: none;
