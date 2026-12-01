@@ -65,7 +65,7 @@ export class TagExplorerView extends ItemView {
 	}
 
 	getDisplayText() {
-		return "Tag Explorer";
+		return "Tag explorer";
 	}
 
 	/**

@@ -184,7 +184,7 @@
 			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Remove`)
+					.setTitle(`Remove file`)
 					.setIcon("trash-2")
 					.setWarning(true)
 					.onClick(async () => {
@@ -287,7 +287,7 @@
 			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Delete`)
+					.setTitle(`Delete folder`)
 					.setIcon("trash-2")
 					.setWarning(true)
 					.onClick(async () => {
@@ -794,8 +794,8 @@
 		{ id: "name", label: "Name", width: 260, minWidth: 160 },
 		{ id: "desc", label: "Description", width: 380, minWidth: 80 },
 		{ id: "path", label: "Path", width: 320, minWidth: 180 },
-		{ id: "created", label: "Created Time", width: 175, minWidth: 67 },
-		{ id: "modified", label: "Last Mod Time", width: 175, minWidth: 67 },
+		{ id: "created", label: "Created time", width: 175, minWidth: 67 },
+		{ id: "modified", label: "Modified time", width: 175, minWidth: 67 },
 		{ id: "contents", label: "Contents", width: 380, minWidth: 80 },
 		{ id: "parent", label: "Parent", width: 100, minWidth: 80 },
 		{ id: "legend", label: "Legend", width: 110, minWidth: 50 },
