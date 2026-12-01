@@ -6274,9 +6274,9 @@ export class Orchestrator {
                 if(type == "file"){
                     const modal = new InputModal(this.app, {
 
-                    confirmText: "Rename File",
+                    confirmText: "Rename file",
                     cancelText: "Cancel",
-                    placeholder: "New File Name...",
+                    placeholder: "New file name...",
                     textboxText: currentname,
 
     
@@ -6297,9 +6297,9 @@ export class Orchestrator {
                 }else if(type == "folder"){
 
                     const modal = new InputModal(this.app, {
-                    confirmText: "Rename Folder",
+                    confirmText: "Rename folder",
                     cancelText: "Cancel",
-                    placeholder: "New Folder Name...",
+                    placeholder: "New folder name...",
                     textboxText: currentname,
 
     
@@ -6346,9 +6346,9 @@ export class Orchestrator {
                 if(type == "file"){
                     const modal = new InputModal(this.app, {
 
-                    confirmText: "Create File",
+                    confirmText: "Create file",
                     cancelText: "Cancel",
-                    placeholder: "New File Name...",
+                    placeholder: "New file name...",
                     
 
                     onOpen: () => {},
@@ -6374,9 +6374,9 @@ export class Orchestrator {
                 }else if(type == "folder"){
 
                     const modal = new InputModal(this.app, {
-                    confirmText: "Create Folder",
+                    confirmText: "Create folder",
                     cancelText: "Cancel",
-                    placeholder: "New Folder Name...",
+                    placeholder: "New folder name...",
 
 
                     onOpen: () => {},
@@ -6428,7 +6428,7 @@ export class Orchestrator {
                 if(type == "file"){
                     const modal = new ConfirmationModal(this.app, {
 
-                    confirmText: "Remove file from current folder?",
+                    confirmText: "Remove file from this folder?",
                     cancelText: "Cancel",
                     confirmButton: "Remove",
                     destructive: true,
@@ -6511,10 +6511,10 @@ export class Orchestrator {
 
                     const modal = new SingleSelectModal(this.app, {
 
-                    title: "Move File",
-                    body: "Move the file '"+ currentname +"' to :",
+                    title: "Move file",
+                    body: "Move the file '"+ currentname +"' to:",
                     options: paths,
-                    confirmButtonText: "Move File",
+                    confirmButtonText: "Move file",
                     cancelButtonText: "Cancel",
 
     
@@ -6534,10 +6534,10 @@ export class Orchestrator {
 
                     const modal = new SingleSelectModal(this.app, {
 
-                    title: "Move Folder",
-                    body: "Move the folder '"+ currentname +"' to :",
+                    title: "Move folder",
+                    body: "Move the folder '"+ currentname +"' to:",
                     options: paths,
-                    confirmButtonText: "Move Folder",
+                    confirmButtonText: "Move folder",
                     cancelButtonText: "Cancel",
 
     
@@ -6595,10 +6595,10 @@ export class Orchestrator {
 
                     const modal = new SingleSelectModal(this.app, {
 
-                    title: "Copy File",
-                    body: "Copy the file '"+ currentname +"' to :",
+                    title: "Copy file",
+                    body: "Copy the file '"+ currentname +"' to:",
                     options: paths,
-                    confirmButtonText: "Copy File",
+                    confirmButtonText: "Copy file",
                     cancelButtonText: "Cancel",
 
     
@@ -6618,10 +6618,10 @@ export class Orchestrator {
 
                     const modal = new SingleSelectModal(this.app, {
 
-                    title: "Copy Folder",
-                    body: "Copy the folder '"+ currentname +"' to :",
+                    title: "Copy folder",
+                    body: "Copy the folder '"+ currentname +"' to:",
                     options: paths,
-                    confirmButtonText: "Copy Folder",
+                    confirmButtonText: "Copy folder",
                     cancelButtonText: "Cancel",
 
     
@@ -6677,10 +6677,10 @@ export class Orchestrator {
 
                     const modal = new SingleSelectModal(this.app, {
 
-                    title: "Add Legend",
-                    body: "Add a legnd to the file '"+ currentname +"':",
+                    title: "Add legend",
+                    body: "Add a legend to the file '"+ currentname +"':",
                     options: colorList,
-                    confirmButtonText: "Add Legend",
+                    confirmButtonText: "Add legend",
                     cancelButtonText: "Cancel",
 
     
@@ -6701,10 +6701,10 @@ export class Orchestrator {
 
                     const modal = new SingleSelectModal(this.app, {
 
-                    title: "Add Legend",
-                    body: "Add a legnd to the folder '"+ currentname +"':",
+                    title: "Add legend",
+                    body: "Add a legend to the folder '"+ currentname +"':",
                     options: colorList,
-                    confirmButtonText: "Add Legend",
+                    confirmButtonText: "Add legend",
                     cancelButtonText: "Cancel",
 
     
