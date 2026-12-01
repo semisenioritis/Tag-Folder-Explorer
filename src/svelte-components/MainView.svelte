@@ -2237,7 +2237,7 @@
 	.file-list {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: 0;
 	}
 
 /* Grid card: a glyph and a name. Transparent at rest, a fill on hover, a fill and ring when selected. */
@@ -2271,31 +2271,45 @@ box-shadow: inset 0 0 0 2px var(--tf-focus-ring);
 box-shadow: inset 0 0 0 2px var(--tf-accent);
 }
 
-	.item-list {
-		/* border:10px solid blue; */
-		/* border: 1px solid var(--background-modifier-border); */
+/* List row: glyph, name, then a legend slot and a pin slot of fixed width, so names line up. */
+.tag-folder-row.item-list {
+position: relative;
+display: flex;
+flex-direction: row;
+align-items: center;
+gap: var(--tf-gap-2);
+min-height: 32px;
+padding: var(--tf-gap-1) var(--tf-gap-2);
+border-radius: var(--tf-radius-s);
+cursor: pointer;
+user-select: none;
+}
 
-		position: relative;
-		border-radius: 6px;
-		padding: 12px 14px;
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		gap: 6px;
-		cursor: pointer;
-		user-select: none;
-	}
+.tag-folder-row.item-list:hover {
+background: var(--tf-bg-hover);
+}
 
-	.item-list:hover {
-		/* background:var(--bg-item-hover); */
-		background: var(--background-modifier-border);
-	}
+.tag-folder-row.item-list.tag-folder-selected {
+background: var(--tf-bg-selected);
+box-shadow: inset 0 0 0 1px var(--tf-accent);
+}
 
-	.item-list:focus {
-		outline: 2px solid var(--interactive-accent);
-		outline-offset: 2px;
-		background: var(--background-modifier-border);
-	}
+.tag-folder-row.item-list:focus-visible {
+outline: none;
+box-shadow: inset 0 0 0 2px var(--tf-focus-ring);
+}
+
+.tag-folder-row.item-list.tag-folder-selected:focus-visible {
+box-shadow: inset 0 0 0 2px var(--tf-accent);
+}
+
+/* In a list row the markers take part in the layout instead of floating over the row. */
+.item-list .legend-button,
+.item-list .top-left-list {
+position: static;
+flex-shrink: 0;
+margin: 0;
+}
 
 	.details-data-row:focus {
 		outline: 1.75px solid var(--interactive-accent);
@@ -2309,7 +2323,8 @@ box-shadow: inset 0 0 0 2px var(--tf-accent);
 	}
 
 	.icon-list {
-		font-size: 20px;
+		display: flex;
+		flex-shrink: 0;
 		line-height: 1;
 	}
 
@@ -2327,9 +2342,14 @@ box-shadow: inset 0 0 0 2px var(--tf-accent);
 	}
 
 	.label-list {
-		font-size: 13px;
-		text-align: center;
-		margin-left: 15px;
+		flex: 1;
+		min-width: 0;
+		font-size: var(--tf-font-small);
+		color: var(--tf-text);
+		text-align: left;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.legend-button {
@@ -2437,9 +2457,18 @@ box-shadow: inset 0 0 0 2px var(--tf-accent);
 		opacity: 0;
 	}
 
+	/* A pinned item keeps a quiet pin: 40% at rest, full on hover or keyboard focus. */
 	.pinned {
-		opacity: 1;
+		opacity: 0.4;
 		color: var(--tf-accent-text);
+	}
+
+	.item-blocks:hover .pinned,
+	.item-list:hover .pinned,
+	.details-data-row:hover .pinned,
+	.pinned:hover,
+	.pinned:focus-visible {
+		opacity: 1;
 	}
 
 	.active {
