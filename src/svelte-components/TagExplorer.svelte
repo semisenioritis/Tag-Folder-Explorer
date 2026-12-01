@@ -889,9 +889,14 @@
 		padding: var(--tf-gap-3);
 	}
 
-	/* The tree has its own spacing from Obsidian, so it needs less room around it. C6 sets the metadata panel. */
+	/* The tree has its own spacing from Obsidian, so it needs less room around it. */
 	.left-sidebar .sidebar-content {
 		padding: var(--tf-gap-2);
+	}
+
+	/* The metadata panel is read like a form: more room at the sides. */
+	.right-sidebar .sidebar-content {
+		padding: var(--tf-gap-2) var(--tf-gap-4);
 	}
 
 	.main-content {

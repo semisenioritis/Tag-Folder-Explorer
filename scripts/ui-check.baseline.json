@@ -5,6 +5,6 @@
 	"src/svelte-components/MetadataView.svelte": {
 		"no-color-literal": 2,
 		"no-title-tooltip": 2,
-		"no-px-font": 10
+		"no-px-font": 6
 	}
 }
