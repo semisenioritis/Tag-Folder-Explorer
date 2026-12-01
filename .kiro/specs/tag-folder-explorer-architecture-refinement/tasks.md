@@ -576,6 +576,7 @@ Rules for every task (Requirement 19.10 to 19.12):
   - [ ] 20.5 Add the token layer and `npm run check:ui` (C1-02)
     - Define the `--tf-*` tokens once on `.tag-folder-explorer`, each mapped to an Obsidian variable (only `--tf-duration` and `--tf-ease` are constants); add `scripts/check-ui.mjs` and the `check:ui` script with a stored baseline (dev tool outside the bundle, D-72)
     - Include `--tf-font-title` (`calc(var(--font-ui-medium) * 1.2)`), added to `docs/ui-design-language.md` for the metadata header name; it is a `calc()` over an Obsidian variable, not a constant
+    - Include the focus tokens --tf-focus-ring (--background-modifier-border-focus), --tf-focus-shadow (  0 0 2px ring) and --tf-focus-shadow-inset (inset 2 px ring), as listed in docs/ui-design-language.md; only :focus-visible draws them
     - Acceptance: `npm run check:ui` runs and reports the baseline; tokens resolve in DevTools inside the view
     - _Requirements: 21.9, 21.10, 21.28_
 
@@ -724,6 +725,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 20.31 Unify interaction states (C8-01)
     - One set of hover, focus, active, disabled and error rules for every control; CSS only, no script touch
+    - Focus rings use --tf-focus-shadow (buttons, pills) and --tf-focus-shadow-inset (cards, rows, summaries) from the token layer (20.5); no per-component ring colors
     - Acceptance: every interactive element shows a visible ring on keyboard focus and none after a mouse click
     - _Requirements: 21.19, 21.18_
 

@@ -181,6 +181,7 @@ flowchart TB
 | Field: `--tf-bg-field` | `--background-modifier-form-field` (text area and input background) |
 | Text: `--tf-text`, `-muted`, `-faint`, `--tf-accent-text` | `--text-normal`, `--text-muted`, `--text-faint`, `--text-accent` |
 | Accent and state: `--tf-accent`, `--tf-danger`, `--tf-success` | `--interactive-accent`, `--text-error`, `--text-success` |
+| Focus: `--tf-focus-ring`, `--tf-focus-shadow`, `--tf-focus-shadow-inset` | `--background-modifier-border-focus`; a 2 px ring from it (outer for buttons and pills, inset for cards, rows and summaries). Only `:focus-visible` draws it |
 | Radii: `--tf-radius-control`, `-s`, `-m` | `--clickable-icon-radius`, `--radius-s`, `--radius-m` |
 | Space: `--tf-gap-1` to `--tf-gap-6` | `--size-4-1` to `--size-4-6` |
 | Type: `--tf-font-smaller`, `-small`, `-medium`, `--tf-weight-*` | `--font-ui-*`, `--font-medium`, `--font-semibold` |
