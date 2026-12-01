@@ -29,7 +29,9 @@
 	/* Shape and space */
 	--tf-radius-control: var(--clickable-icon-radius, var(--radius-s));
 	--tf-radius-s: var(--radius-s);
-	--tf-toolbar-row-h: 40px;
+	--tf-nav-row-h: 36px;
+	--tf-action-row-h: 32px;
+	--tf-icon-button-size: calc(var(--tf-icon-s) + 2 * var(--size-2-3));
 	--tf-radius-m: var(--radius-m);
 	--tf-gap-1: var(--size-4-1);
 	--tf-gap-2: var(--size-4-2);
@@ -80,6 +82,73 @@
 .tag-folder-icon-xl {
 	--icon-size: var(--tf-icon-xl);
 	--icon-stroke: var(--tf-icon-stroke-xl);
+}
+
+/*
+ * Icon button: a transparent button with an icon, like Obsidian's own icon buttons.
+ * Used with Obsidian's "clickable-icon" class, which keeps themes from restyling it as a regular button.
+ */
+.tag-folder-icon-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: var(--tf-icon-button-size);
+	height: var(--tf-icon-button-size);
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--tf-radius-control);
+	background: transparent;
+	box-shadow: none;
+	color: var(--tf-text-muted);
+	cursor: pointer;
+	transition:
+		background-color var(--tf-duration) var(--tf-ease),
+		color var(--tf-duration) var(--tf-ease);
+}
+
+.tag-folder-icon-button:hover {
+	background-color: var(--tf-bg-hover);
+	color: var(--tf-text);
+}
+
+.tag-folder-icon-button:active {
+	background-color: var(--tf-bg-active);
+	color: var(--tf-text);
+}
+
+.tag-folder-icon-button:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 2px var(--tf-focus-ring);
+}
+
+.tag-folder-icon-button:disabled {
+	opacity: 0.4;
+	cursor: default;
+	background: transparent;
+	color: var(--tf-text-muted);
+}
+
+/* Destructive action: the icon turns red, the button is not filled. */
+.tag-folder-icon-button-danger:hover,
+.tag-folder-icon-button-danger:focus-visible {
+	color: var(--tf-danger);
+}
+
+/* A thin line between groups of toolbar buttons. */
+.tag-folder-toolbar-sep {
+	flex-shrink: 0;
+	width: 1px;
+	height: var(--tf-icon-s);
+	margin: 0 var(--tf-gap-1);
+	background-color: var(--tf-divider);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tag-folder-icon-button {
+		transition: none;
+	}
 }
 
 /* Glyph colors: tag folders carry the accent, notes stay neutral. */

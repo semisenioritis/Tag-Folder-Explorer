@@ -5,6 +5,7 @@
 	import { reportResult } from "../utils/notify";
 	import { onDestroy } from "svelte";
 	import Icon from "./Icon.svelte";
+	import { tooltip } from "./tooltip";
 	import { fade } from "svelte/transition";
 	import { startPointerDrag } from "../utils/pointerDrag";
 	import TagTreeView from "./TagTreeView.svelte";
@@ -421,7 +422,12 @@
 		style:max-width="450px"
 	>
 		<div class="sidebar-header">
-			<button class="collapse-btn" onclick={toggleLeft} aria-label="Toggle left sidebar">
+			<button
+				type="button"
+				class="clickable-icon tag-folder-icon-button collapse-btn"
+				onclick={toggleLeft}
+				use:tooltip={leftCollapsed ? "Expand tag tree" : "Collapse tag tree"}
+			>
 				{#if leftCollapsed}
 					<Icon name="chevron-right" />
 				{:else}
@@ -429,16 +435,14 @@
 				{/if}
 			</button>
 
-			<span class="sidebar-title left-title" class:hidden={leftCollapsed}>Tag Tree</span>
+			<span class="sidebar-title left-title" class:hidden={leftCollapsed}>Tag tree</span>
 
 			<div class="sidebar-button-holder" class:hidden={leftCollapsed}>
-				<div
-					class="header-button"
-					role="button"
-					tabindex="0"
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
 					onclick={() => toggleTreeView()}
-					onkeydown={(e) => e.key === "Enter" && toggleTreeView()}
-					title="Change Tree"
+					use:tooltip={"Change tree view"}
 				>
 					{#if treeView == "tree"}
 						<Icon name="folder-tree" />
@@ -451,22 +455,20 @@
 					{:else if treeView == "allfolders"}
 						<Icon name="folders" />
 					{/if}
-				</div>
+				</button>
 
-				<div
-					class="header-button"
-					role="button"
-					tabindex="0"
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
 					onclick={() => flipLeftSidebarViewSortFlag()}
-					onkeydown={(e) => e.key === "Enter" && flipLeftSidebarViewSortFlag()}
-					title="Sort Order: Tree View"
+					use:tooltip={"Change sort order"}
 				>
 					{#if !treeViewSortFlag}
 						<Icon name="arrow-down-wide-narrow" />
 					{:else}
 						<Icon name="arrow-down-narrow-wide" />
 					{/if}
-				</div>
+				</button>
 			</div>
 		</div>
 		<div class="sidebar-content" class:hidden={leftCollapsed}>
@@ -494,38 +496,40 @@
 	<div class="main-content">
 		<div class="main-header">
 			<div class="button-holder">
-				<div
-					class="header-button"
-					class:disabled={backPaths.length === 0}
-					role="button"
-					tabindex="0"
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
+					disabled={backPaths.length === 0}
 					onclick={() => goBack()}
-					onkeydown={(e) => e.key === "Enter" && goBack()}
-					aria-label="Go back"
+					use:tooltip={"Back"}
 				>
 					<Icon name="arrow-left" />
-				</div>
-				<div
-					class="header-button"
-					class:disabled={forwardPaths.length === 0}
-					role="button"
-					tabindex="0"
+				</button>
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
+					disabled={forwardPaths.length === 0}
 					onclick={() => goForward()}
-					onkeydown={(e) => e.key === "Enter" && goForward()}
-					aria-label="Go forward"
+					use:tooltip={"Forward"}
 				>
 					<Icon name="arrow-right" />
-				</div>
-			</div>
-
-			<div
-				class="header-button"
-				role="button"
-				tabindex="0"
-				onclick={() => goToHomeFolder()}
-				onkeydown={(e) => e.key === "Enter" && goToHomeFolder()}
-			>
-				<Icon name="home" />
+				</button>
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
+					onclick={() => goToParentFolder()}
+					use:tooltip={"Go to parent folder"}
+				>
+					<Icon name="arrow-up" />
+				</button>
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
+					onclick={() => goToHomeFolder()}
+					use:tooltip={"Home"}
+				>
+					<Icon name="home" />
+				</button>
 			</div>
 
 			<div class="path-holder">
@@ -536,111 +540,84 @@
 				</span>
 			</div>
 
-			<div
-				class="header-button"
-				role="button"
-				tabindex="0"
-				onclick={() => refreshCurerntFolder()}
-				onkeydown={(e) => e.key === "Enter" && refreshCurerntFolder()}
-			>
-				<Icon name="refresh-cw" />
-			</div>
-
-			<div
-				class="header-button"
-				role="button"
-				tabindex="0"
-				onclick={() => goToParentFolder()}
-				onkeydown={(e) => e.key === "Enter" && goToParentFolder()}
-			>
-				<Icon name="arrow-up" />
+			<div class="button-holder">
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
+					onclick={() => refreshCurerntFolder()}
+					use:tooltip={"Refresh"}
+				>
+					<Icon name="refresh-cw" />
+				</button>
 			</div>
 		</div>
 
 		<div class="main-subheader">
-			<span class="main-subtitle">Options: </span>
-
-			<div
-				class="subheader-button"
-				role="button"
-				tabindex="0"
-				onclick={() => flipMainViewSortFlag()}
-				onkeydown={(e) => e.key === "Enter" && flipMainViewSortFlag()}
-				title="Sort Order: Main View"
-			>
-				{#if !mainViewSortFlag}
-					<Icon name="arrow-down-wide-narrow" />
-				{:else}
-					<Icon name="arrow-down-narrow-wide" />
-				{/if}
+			<div class="button-holder">
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
+					onclick={() => createNewFileInFolder("file", currentPath)}
+					use:tooltip={"New file"}
+				>
+					<Icon name="file-plus" />
+				</button>
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
+					onclick={() => createNewFolderInFolder("folder", currentPath)}
+					use:tooltip={"New folder"}
+				>
+					<Icon name="folder-plus" />
+				</button>
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
+					onclick={() =>
+						renameSelectedItem(focusedObjectType, focusedObjectPath, focusedObjectParent)}
+					use:tooltip={"Rename"}
+				>
+					<Icon name="text-cursor-input" />
+				</button>
 			</div>
 
-			<div
-				class="subheader-button"
-				role="button"
-				tabindex="0"
-				onclick={() =>
-					renameSelectedItem(focusedObjectType, focusedObjectPath, focusedObjectParent)}
-				onkeydown={(e) =>
-					e.key === "Enter" &&
-					renameSelectedItem(focusedObjectType, focusedObjectPath, focusedObjectParent)}
-				title="Rename File/Folder!"
-			>
-				<Icon name="text-cursor-input" />
-			</div>
-
-			<div
-				class="subheader-button"
-				role="button"
-				tabindex="0"
-				onclick={() => createNewFileInFolder("file", currentPath)}
-				onkeydown={(e) => e.key === "Enter" && createNewFileInFolder("file", currentPath)}
-				title="New File"
-			>
-				<Icon name="file-plus" />
-			</div>
-
-			<div
-				class="subheader-button"
-				role="button"
-				tabindex="0"
-				onclick={() => createNewFolderInFolder("folder", currentPath)}
-				onkeydown={(e) =>
-					e.key === "Enter" && createNewFolderInFolder("folder", currentPath)}
-				title="New Folder"
-			>
-				<Icon name="folder-plus" />
-			</div>
-
-			<div
-				class="subheader-button"
-				role="button"
-				tabindex="0"
-				onclick={() => toggleViewForm()}
-				onkeydown={(e) => e.key === "Enter" && toggleViewForm()}
-				title="Change View"
-			>
-				{#if viewForm == "blocks"}
-					<Icon name="layout-grid" />
-				{:else if viewForm == "list"}
-					<Icon name="stretch-horizontal" />
-				{:else if viewForm == "details"}
-					<Icon name="logs" />
-				{/if}
-			</div>
-
-			<div
-				class="subheader-button subheader-button-left"
-				role="button"
-				tabindex="0"
-				onclick={() =>
-					deleteSelectedItem(focusedObjectType, focusedObjectPath, focusedObjectParent)}
-				onkeydown={(e) =>
-					e.key === "Enter" &&
-					deleteSelectedItem(focusedObjectType, focusedObjectPath, focusedObjectParent)}
-				title="Delete Selected"
-			>
-				<Icon name="trash-2" />
+			<div class="button-holder button-holder-end">
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
+					onclick={() => flipMainViewSortFlag()}
+					use:tooltip={"Change sort order"}
+				>
+					{#if !mainViewSortFlag}
+						<Icon name="arrow-down-wide-narrow" />
+					{:else}
+						<Icon name="arrow-down-narrow-wide" />
+					{/if}
+				</button>
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button"
+					onclick={() => toggleViewForm()}
+					use:tooltip={"Change view"}
+				>
+					{#if viewForm == "blocks"}
+						<Icon name="layout-grid" />
+					{:else if viewForm == "list"}
+						<Icon name="stretch-horizontal" />
+					{:else if viewForm == "details"}
+						<Icon name="logs" />
+					{/if}
+				</button>
+				<span class="tag-folder-toolbar-sep" aria-hidden="true"></span>
+				<button
+					type="button"
+					class="clickable-icon tag-folder-icon-button tag-folder-icon-button-danger"
+					onclick={() =>
+						deleteSelectedItem(focusedObjectType, focusedObjectPath, focusedObjectParent)}
+					use:tooltip={"Delete"}
+				>
+					<Icon name="trash-2" />
+				</button>
 			</div>
 		</div>
 
@@ -673,9 +650,10 @@
 	>
 		<div class="sidebar-header">
 			<button
-				class="collapse-btn right-btn"
+				type="button"
+				class="clickable-icon tag-folder-icon-button collapse-btn right-btn"
 				onclick={toggleRight}
-				aria-label="Toggle right sidebar"
+				use:tooltip={rightCollapsed ? "Expand metadata" : "Collapse metadata"}
 			>
 				{#if rightCollapsed}
 					<Icon name="chevron-left" />
@@ -774,15 +752,16 @@
 	}
 
 	.sidebar.collapsed {
-		width: 40px;
+		width: calc(var(--tf-icon-button-size) + 2 * var(--tf-gap-2));
 	}
 
 	.sidebar-header {
 		display: flex;
 		align-items: center;
-
-		padding: 8px;
-		min-height: var(--tf-toolbar-row-h);
+		gap: var(--tf-gap-1);
+		padding: 0 var(--tf-gap-2);
+		height: var(--tf-nav-row-h);
+		flex-shrink: 0;
 	}
 
 	.left-sidebar .sidebar-header {
@@ -810,22 +789,7 @@
 		display: none;
 	}
 
-	.collapse-btn {
-		background: none;
-		border: none;
-		cursor: pointer;
-		padding: 4px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		color: var(--text-muted);
-		border-radius: 4px;
-	}
 
-	.collapse-btn:hover {
-		background-color: var(--background-modifier-hover);
-		color: var(--text-normal);
-	}
 
 	.sidebar-content {
 		flex: 1;
@@ -858,25 +822,15 @@
 		padding-right: 20px;
 	}
 
-	.main-subtitle {
-		font-weight: 500;
-		font-size: 14px;
-		color: var(--text-normal);
-		white-space: nowrap;
-		overflow: hidden;
-		height: 20px;
-	}
 
 	.main-header {
 		display: flex;
-		flex-direction: row;
 		align-items: center;
-
-		padding: 5px;
-		padding-left: 0px;
-		padding-right: 0px;
+		gap: var(--tf-gap-1);
+		padding: 0 var(--tf-gap-2);
 		background-color: var(--tf-bg);
-		min-height: var(--tf-toolbar-row-h);
+		height: var(--tf-nav-row-h);
+		flex-shrink: 0;
 		position: sticky;
 		top: 0;
 		z-index: 10;
@@ -885,42 +839,27 @@
 	.main-subheader {
 		display: flex;
 		align-items: center;
-
-		padding: 4px;
+		gap: var(--tf-gap-1);
+		padding: 0 var(--tf-gap-2);
 		border-bottom: 1px solid var(--tf-divider);
 		background-color: var(--tf-bg);
-		min-height: var(--tf-toolbar-row-h);
+		height: var(--tf-action-row-h);
+		flex-shrink: 0;
 		position: sticky;
-		top: var(--tf-toolbar-row-h);
+		top: var(--tf-nav-row-h);
 		z-index: 9;
 	}
 
 	.button-holder {
 		display: flex;
-		flex-direction: row;
-		align-items: center; /* vertical centering */
-
-		height: 100%;
-		margin-right: 5px;
+		align-items: center;
+		gap: var(--tf-gap-1);
 	}
 
-	.header-button {
-		color: var(--tf-text-muted);
-		height: 100%;
-		aspect-ratio: 1 / 1;
-		background-color: var(--background-primary-alt); /* your hex color */
-		border-radius: 10px;
-		padding: 5px;
-		margin-left: 3px;
-		margin-right: 3px;
-
-		display: grid;
-		align-items: center; /* vertical centering */
-		place-items: center;
-
-		cursor: pointer;
-		transition: background-color 0.2s ease; /* smooth hover */
+	.button-holder-end {
+		margin-left: auto;
 	}
+
 
 	.sidebar-button-holder {
 		display: flex;
@@ -928,66 +867,19 @@
 		align-items: center;
 	}
 
-	.header-button:hover {
-		color: var(--tf-text);
-		background-color: var(--background-primary);
-		/* or a hex value like #e2e2e2 */
-	}
 
-	.header-button:active {
-		transform: scale(0.96);
-	}
 
-	.header-button.disabled {
-		opacity: 0.3;
-		cursor: not-allowed;
-		pointer-events: none;
-	}
 
-	.subheader-button {
-		color: var(--tf-text-muted);
-		height: 100%;
-		aspect-ratio: 1 / 1;
-		background-color: var(--background-secondary-alt); /* your hex color */
-		border-radius: 10px;
-		padding: 4px;
-		margin-left: 3px;
-		margin-right: 3px;
 
-		display: grid;
-		align-items: center; /* vertical centering */
-		place-items: center;
 
-		cursor: pointer;
-		transition: background-color 0.2s ease; /* smooth hover */
-		/* border: 2px solid var(--background-modifier-border); */
-		box-sizing: border-box;
-	}
 
-	.subheader-button:hover {
-		color: var(--tf-text);
-		background-color: var(--background-primary);
-		/* or a hex value like #e2e2e2 */
-	}
 
-	.subheader-button:active {
-		transform: scale(0.96);
-	}
-
-	.subheader-button-left {
-		margin-left: auto;
-	}
-
-	.subheader-button-left:hover {
-		background-color: #e84545;
-		/* or a hex value like #e2e2e2 */
-	}
 
 	.path-holder {
 		flex: 1;
-		background-color: var(--background-primary-alt); /* your hex color */
+		background-color: var(--background-primary-alt);
 		border-radius: 16px;
-		height: 100%;
+		height: var(--tf-icon-button-size);
 		display: grid;
 		align-items: center; /* vertical centering */
 		padding-left: 10px;
