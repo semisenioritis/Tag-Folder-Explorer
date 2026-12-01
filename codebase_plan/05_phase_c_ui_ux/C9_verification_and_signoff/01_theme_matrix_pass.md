@@ -8,7 +8,7 @@ Check every surface in every matrix theme, light and dark, with the accent chang
 
 For each of T1 to T4 (C0-01), in light and dark:
 
-1. Capture S1 to S14 using the same file naming as the baseline, in a folder `docs/ui/after/`.
+1. Capture S1 to S14 using the same file naming as the baseline, in the local, git-ignored folder `docs/ui/after/` (D-66).
 2. Run the review checklist below.
 3. Note any defect with the theme, mode, and surface. Fix it in the owning task's file, not in a catch-all patch.
 

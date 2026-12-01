@@ -127,7 +127,7 @@ Native components: `Menu` (context menu), `Modal` and `Setting` (dialogs), `Noti
 - Sentence case: "Tag tree", "New folder", "Copy folder to...".
 - Actions are verbs: "Pin", "Unpin", "Reveal in file explorer".
 - No trailing "!" and no "Options:" style labels.
-- Use "note" for markdown files in user-facing text where the current text says "file" only if the owner agrees (open item, D-65).
+- Say "file", not "note" (D-65, decided).
 - Error and success text stays in `utils/messages.ts`; Phase C only fixes obvious typos there.
 
 ## 8. Do and do not
@@ -147,7 +147,7 @@ Native components: `Menu` (context menu), `Modal` and `Setting` (dialogs), `Noti
 
 Not decided, not scheduled. The owner may promote one through the decisions log.
 
-- Item counts or a "12 folders, 34 notes" line in the status bar (D-68).
+- Item counts in the status bar (D-68, declined).
 - A compact density setting and a user choice of card size.
 - Per-folder custom icons or colors beyond the legend.
 - A "recent folders" strip in the path bar.

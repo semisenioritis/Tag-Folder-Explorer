@@ -2,7 +2,7 @@
 
 ## Goal
 
-Calm the frame around the content: two surface tiers, one divider style, native-style icon buttons, a readable path bar, visible resize handles, and a quiet status line. This sub-phase changes the most visible part of the plugin and carries the main layout decision (D-61).
+Calm the frame around the content: two surface tiers, one divider style, native-style icon buttons, a readable path bar, visible resize handles, and a quiet status line. This sub-phase changes the most visible part of the plugin and carries the main layout (D-61, decided: two rows).
 
 ## Findings addressed
 
@@ -25,7 +25,7 @@ Left panel          Main column                                              Rig
 - **Navigation row** (about 36 px): back, forward, parent, the path bar, refresh. The home button becomes the first segment of the path bar (the vault name) and keeps its action.
 - **Action row** (about 32 px): create and rename on the left; sort and view mode, then delete, on the right. The "Options:" label is gone.
 - **Status line** (about 24 px).
-- Fixed chrome: 92 px, down from 110 px. The alternative is a single row (60 px) with the actions in the same row; it is rejected as the default because the path bar needs the width, but it can be reviewed with captures (D-61).
+- Fixed chrome: 92 px, down from 110 px. The single-row alternative was dropped by the owner (D-61).
 
 ## Tasks
 
@@ -39,14 +39,14 @@ Left panel          Main column                                              Rig
 
 ## Review gate
 
-After C3-02, the owner reviews captures S1, S6, and S9 against the native references and confirms or changes D-61 before C3-03 onward.
+After C3-02, the owner reviews captures S1, S6, and S9 against the native references before C3-03 onward.
 
 ## Exit criteria
 
 - At most two background tiers in the shell. No gradients.
 - One divider style between regions; no double borders.
 - All toolbar controls are `<button>` elements with a tooltip.
-- Fixed chrome height in the main column is 92 px or less (or 60 px if the owner picks the one-row layout).
+- Fixed chrome height in the main column is 92 px or less .
 - Resize handles show a line on hover.
 - `check:ui` reports zero hits in `TagExplorer.svelte` and `BottomStatusBar.svelte`.
 

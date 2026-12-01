@@ -6,7 +6,7 @@ One list of every user-facing string Phase C changes, so wording is reviewed onc
 
 ## Rules
 
-Sentence case. Actions are verbs. No trailing "!". Keep meaning: where "file" and "note" differ in the code, this plan does not decide for the owner (D-65, open: whether to say "note" for markdown files).
+Sentence case. Actions are verbs. No trailing "!". Keep meaning: where "file" and "note" differ in the code, this plan does not decide for the owner (D-65, decided: keep "file"; "note" is not used).
 
 ## Inventory (from the code today; the proposed text is a default)
 
@@ -45,7 +45,7 @@ Sentence case. Actions are verbs. No trailing "!". Keep meaning: where "file" an
 
 ## Steps
 
-1. Walk the inventory with the owner. Mark each row accepted, changed, or kept.
+1. Walk the inventory with the owner if any row is unclear. Every row uses "file", never "note".
 2. Apply in the task that owns the surface (the rows above are applied by C3, C5, C6, and C7-02; this file is the single source).
 3. Search the code for any string not in the list.
 

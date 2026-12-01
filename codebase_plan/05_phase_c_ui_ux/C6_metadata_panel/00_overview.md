@@ -19,7 +19,7 @@ UI-03, UI-10, UI-25, UI-46, and the extras noted below.
 
 ## Review gate
 
-After C6-01, the owner reviews a before and after capture of the hero (D-63).
+After C6-01, the owner reviews a before and after capture of the header (D-63, decided: compact flat header).
 
 ## Exit criteria
 

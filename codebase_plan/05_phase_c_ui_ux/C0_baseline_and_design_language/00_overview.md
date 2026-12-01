@@ -18,7 +18,7 @@ Supports every finding in the [audit](../01_current_ui_audit.md). Confirms UI-23
 
 ## Exit criteria
 
-- The test vault and theme matrix are written down and the owner has confirmed the theme list (D-67).
+- The test vault and theme matrix are written down (D-67, decided).
 - A "before" capture exists for every surface in C0-02, in Default light and dark at least.
 - Every **verify** variable has been checked and the design language corrected where needed.
 - `docs/ui-design-language.md` exists.
