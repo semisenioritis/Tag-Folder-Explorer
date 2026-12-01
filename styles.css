@@ -203,6 +203,5 @@ body.tag-folder-hide-metadata .metadata-property[data-property-key^="🏷-"] {
 
 .tag-folder-setting-textarea {
 	width: 100%;
-	min-height: 100px;
 	resize: vertical;
 }
