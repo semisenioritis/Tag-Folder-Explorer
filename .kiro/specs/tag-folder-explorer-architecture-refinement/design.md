@@ -176,7 +176,7 @@ flowchart TB
 
 | Token group | Maps to |
 |---|---|
-| Surfaces: `--tf-bg`, `--tf-bg-panel` | `--background-primary`, `--background-secondary` |
+| Surfaces: `--tf-bg`, `--tf-bg-panel`, `--tf-bg-toolbar-nav`, `--tf-bg-toolbar-action` | `--background-primary`, `--background-secondary`; the two toolbar tokens are a `color-mix()` of `--tf-bg` at 94% and 97% with `--text-normal` |
 | Fills: `--tf-bg-hover`, `--tf-bg-active`, `--tf-bg-selected` | `--nav-item-background-*`, with `--background-modifier-*` fallbacks |
 | Lines: `--tf-divider`, `--tf-border` | `--divider-color`, `--background-modifier-border` |
 | Field: `--tf-bg-field` | `--background-modifier-form-field` (text area and input background) |
@@ -192,7 +192,7 @@ flowchart TB
 
 **Rules.**
 
-- Two surface tiers: content on `--tf-bg`, side panels on `--tf-bg-panel`. Hover and selection use the fills. No `-alt` tiers, no gradients.
+- Two surface tiers: content on `--tf-bg`, side panels on `--tf-bg-panel`. The two toolbar rows are the one exception: the navigation row uses `--tf-bg-toolbar-nav` and the action row uses `--tf-bg-toolbar-action`, a lighter tint. Both are a `color-mix()` over Obsidian variables, tinted toward the text color so they separate from the content in light, dark and community themes, and neither is a color literal. Hover and selection use the fills. No `-alt` tiers, no gradients.
 - One divider style: a hairline in `--tf-divider` between panes.
 - A 4 px grid from `--tf-gap-*`. No raw pixel margins.
 - One radius per role: icon buttons `--tf-radius-control`, rows and inputs `--tf-radius-s`, cards and panels `--tf-radius-m`, pills `--tag-radius`.

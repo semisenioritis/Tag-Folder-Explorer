@@ -10,6 +10,8 @@
 	/* Surfaces */
 	--tf-bg: var(--background-primary);
 	--tf-bg-panel: var(--background-secondary);
+	--tf-bg-toolbar-nav: color-mix(in srgb, var(--tf-bg) 94%, var(--text-normal));
+	--tf-bg-toolbar-action: color-mix(in srgb, var(--tf-bg) 97%, var(--text-normal));
 	--tf-bg-hover: var(--nav-item-background-hover, var(--background-modifier-hover));
 	--tf-bg-active: var(--nav-item-background-active, var(--background-modifier-active-hover));
 	--tf-bg-selected: var(--nav-item-background-selected, var(--background-modifier-hover));
