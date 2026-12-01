@@ -795,7 +795,7 @@
 	 */
 	.handle {
 		position: relative;
-		z-index: 5;
+		z-index: 15;
 		flex-shrink: 0;
 		width: 8px;
 		margin: 0 -4px;
@@ -810,7 +810,6 @@
 		left: 50%;
 		width: var(--divider-width, 1px);
 		transform: translateX(-50%);
-		background-color: var(--tf-divider);
 	}
 
 	.handle:hover::after,
@@ -835,6 +834,7 @@
 		max-width: 450px;
 		transition: width var(--tf-duration) var(--tf-ease);
 		flex-shrink: 0;
+		border-radius: 5px;
 	}
 
 	/* Collapsed: a slim strip that holds only the expand button. */
@@ -910,21 +910,16 @@
 		min-height: 0;
 	}
 
-	.right-btn {
-		margin-left: auto;
-	}
-	.right-title {
-		margin-right: auto;
-	}
-
-
 
 	.main-header {
 		display: flex;
 		align-items: center;
 		gap: var(--tf-gap-1);
 		padding: 0 var(--tf-gap-2);
-		background-color: var(--tf-bg);
+		margin-left: var(--size-2-1);
+		margin-right: var(--size-2-1);
+		border-radius: 5px;
+		background-color: var(--tf-bg-toolbar-nav);
 		height: var(--tf-nav-row-h);
 		flex-shrink: 0;
 		position: sticky;
@@ -937,8 +932,12 @@
 		align-items: center;
 		gap: var(--tf-gap-1);
 		padding: 0 var(--tf-gap-2);
+		margin-left: var(--size-2-1);
+		margin-right: var(--size-2-1);
+		margin-top: var(--size-2-1);
 		border-bottom: 1px solid var(--tf-divider);
-		background-color: var(--tf-bg);
+		border-radius: 5px;
+		background-color: var(--tf-bg-toolbar-action);
 		height: var(--tf-action-row-h);
 		flex-shrink: 0;
 		position: sticky;

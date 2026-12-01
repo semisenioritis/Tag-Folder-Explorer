@@ -38,6 +38,8 @@ Defined once in `styles.css` on the view's root class `.tag-folder-explorer` (no
 |---|---|---|
 | `--tf-bg` | `--background-primary` | Main column, content |
 | `--tf-bg-panel` | `--background-secondary` | Sidebars |
+| `--tf-bg-toolbar-nav` | `color-mix` of `--tf-bg` 94% with `--text-normal` | Top toolbar (navigation row). Tinted toward the text color, so it separates from the content in light, dark, and community themes |
+| `--tf-bg-toolbar-action` | `color-mix` of `--tf-bg` 97% with `--text-normal` | Second toolbar (action row). A lighter tint than the navigation row |
 | `--tf-bg-hover` | `--nav-item-background-hover`, fallback `--background-modifier-hover` | Hover fill |
 | `--tf-bg-active` | `--nav-item-background-active`, fallback `--background-modifier-active-hover` | Pressed fill |
 | `--tf-bg-selected` | `--nav-item-background-selected`, fallback `--background-modifier-hover` | Selected row or card |
