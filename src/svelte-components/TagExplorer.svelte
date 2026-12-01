@@ -259,24 +259,15 @@
 		}
 	}
 
-	// Color dictionary mapping color names to CSS color values
-	const colorDictionary: Record<string, string> = {
-		red: "#ff0000",
-		green: "#00ff00",
-		blue: "#0000ff",
-		yellow: "#ffff00",
-		orange: "#ff8800",
-		purple: "#800080",
-	};
+	// The stored legend color names. Each maps to a token in styles.css, which maps to Obsidian's palette.
+	const LEGEND_COLOR_NAMES = ["red", "orange", "yellow", "green", "blue", "purple"];
 
+	/** The CSS value for a legend color name, or "" for no color or an unknown name. */
 	function getColorForName(colorName: string): string {
 		const normalizedName = colorName.toLowerCase().trim();
-		// Check if it's a known color name
-		if (colorDictionary[normalizedName]) {
-			return colorDictionary[normalizedName];
-		}
-		// Default fallback color
-		return "none";
+		return LEGEND_COLOR_NAMES.includes(normalizedName)
+			? `var(--tf-legend-${normalizedName})`
+			: "";
 	}
 
 	async function onItemDrop(
@@ -1057,7 +1048,6 @@
 			refreshKey={mainViewRefreshKey}
 			{controller}
 			{model}
-			{colorDictionary}
 			{getColorForName}
 			{onItemDrop}
 			{mainViewSortFlag}
@@ -1127,7 +1117,6 @@
 					fieldsToSkip={settings?.fieldsToSkip}
 					{controller}
 					{model}
-					{colorDictionary}
 					{getColorForName}
 				/>
 			</div>
