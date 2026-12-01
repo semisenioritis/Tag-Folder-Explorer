@@ -12,6 +12,7 @@
 - Define an interface in `types/` only when there are two implementations or a test double.
 - Use Obsidian CSS variables, prefix global CSS classes, and make interactive elements keyboard accessible.
 - Keep `src/orchestrator.ts` unformatted until it is deleted (D-29).
+- Read `docs/ui-design-language.md` before adding or changing any interface element. It is the published form of the Phase C design language: use its tokens, patterns and wording rules, and do not add a color or a token without a stated reason.
 - UI styling (Phase C, D-58 to D-72): no hex, rgb or hsl values in plugin CSS or markup. Use --tf-* tokens defined on .tag-folder-explorer (not ody or :root) that map to Obsidian variables; color-mix() over variables is allowed. Component styles stay scoped; global classes use the 	ag-folder- prefix.
 - Icons come from the one Icon component on setIcon (no pasted <svg>, no icon packs). Tooltips use setTooltip, never 	itle=. No static style= attributes; dynamic values go through CSS variables. Hover, selection and drag states must not change an element's size. Motion uses one duration and easing and respects prefers-reduced-motion.
 - Legend colors come from --color-red, --color-orange, --color-yellow, --color-green, --color-blue, --color-purple. The stored color names do not change.

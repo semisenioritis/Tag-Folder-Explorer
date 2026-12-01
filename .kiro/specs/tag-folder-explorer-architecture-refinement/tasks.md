@@ -557,16 +557,19 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 20.2 Capture the baseline and check the Obsidian variables (C0-02)
     - Capture surfaces S1 to S14 in the first matrix theme, light and dark; check each Obsidian variable the plan assumes in the running app and fill the table in the plan file; confirm or drop audit item UI-23
+    - Progress: the variable check ran in Default dark and is recorded in the plan file (all 28 variables defined; `--icon-m` is 16 px, `--nav-item-padding` is `4px 8px 4px 24px`, view padding is `12px 12px 32px`). The owner skipped the full capture set. The icon-name check moved to 20.8 and 20.9, the UI-23 check to 20.7 and the UI-31 check to 20.13
     - Store captures under `docs/ui/baseline/` and add `docs/ui/` to `.gitignore`; captures are never committed and none go in the README (D-66)
     - _Requirements: 21.7, 21.29_
 
-  - [ ] 20.3 Publish the design language (C0-03)
+  - [x] 20.3 Publish the design language (C0-03)
     - Create `docs/ui-design-language.md` from `02_design_language.md` plus a short "how to add UI" guide; link it from `AGENTS.md`
+    - Progress: `docs/ui-design-language.md` exists with 12 sections, built from `02_design_language.md` with the C0-02 corrections (two glyph sizes `s` and `xl` only; tree rows use Obsidian's row size and list rows use `--tf-gap-1` and `--tf-gap-2`; about 30 `--tf-*` tokens). It also has a "How to add a control" section, a "How to add a color" section, a parked-ideas section and a review checklist. `AGENTS.md` links to it in the UX and copy guidelines, and `README.md` lists it in the design notes line. The token table still has to be checked against `styles.css` after 20.5
     - Its token table must match `styles.css` after 20.5
     - _Requirements: 21.7, 21.30_
 
   - [ ] 20.4 Add the root class and scoping (C1-01)
     - Script touch: `TagExplorerView` in `src/main.ts` adds the class `tag-folder-explorer` to `contentEl`; no logic change
+    - The root rule sets `padding: 0` because the view's `.view-content` has `padding: 12px 12px 32px` (C0-02); the panes then fill the tab edge to edge. This is a visible change: the 12 px inset and the 32 px bottom gap disappear
     - Acceptance: the class is present in a normal window and a popout; no `--tf-*` variable on `body`
     - _Requirements: 21.10, 21.14_
 
@@ -584,16 +587,18 @@ Rules for every task (Requirement 19.10 to 19.12):
   - [ ] 20.7 Clean up global classes and collisions (C1-04)
     - Script touch: class strings in `src/modals.ts` (`addClass`) and `src/settings.ts`; this task only renames and removes, dialog layout changes in 20.27
     - Acceptance: `check:ui` reports zero for `no-unprefixed-global` and `no-obsidian-class-rule`; core dialogs look the same with the plugin on and off
+    - Re-check UI-23 here (the C0-02 check was not run): capture a core delete dialog with the rule present and again after it is removed, and compare the button row
     - _Requirements: 21.14, 21.28_
 
   - [ ] 20.8 Add the `Icon` component (C2-01)
-    - New component on `setIcon` with sizes `s`, `m` and `xl` from `--tf-icon-*` and matching stroke tokens, `currentColor`, works in a popout (D-59); a typed `iconNames.ts`
+    - New component on `setIcon` with sizes `s` and `xl` from `--tf-icon-s`, `--tf-icon-xl` and matching stroke tokens (`--icon-m` equals `--icon-s`, so no `m` size), `currentColor`, works in a popout (D-59); a typed `iconNames.ts`
+    - In a development build the component logs an unknown icon name once (the console check with `require("obsidian")` is not available)
     - Script touch: new files only
     - _Requirements: 21.11_
 
   - [ ] 20.9 Add the icon map and replace the pasted SVGs (C2-02)
     - Script touch: markup only; replace the 71 pasted `<svg>` elements and commented-out copies, the 12 item blocks of `MainView.svelte` by one scripted edit
-    - Acceptance: no `<svg` in components; every icon name resolves; record template line counts before and after
+    - Acceptance: no `<svg` in components; every icon name resolves (the development log from 20.8 is clean); record template line counts before and after
     - _Requirements: 21.11, 21.28_
 
   - [ ] 20.10 Style the state glyphs (C2-03)
@@ -616,6 +621,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 20.13 Draw the path bar (C3-03)
     - Script touch: `TagExplorer.svelte` splits `currentPath` into display segments (derived value), an `$effect` scrolls the bar to its end, the Home click handler moves to the first segment
+    - Also check UI-31 here (not run in C0-02): open the 7-level folder and confirm the last segment is visible in the path bar
     - Breadcrumb in which the vault name segment keeps the Home action and every other segment except the last is a `<button>` that opens that level through the existing folder-open handler (history, focus and metadata update as for a folder click), with a hover fill and a tooltip with the full path (D-69, a trial); no inline style
     - Commit the clickable segments separately from the visual restyle so the trial can be reverted alone; reverting leaves a non-clickable breadcrumb with the same look
     - This is the one decided exception to "visual only" (D-57)
@@ -634,7 +640,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 21.20, 21.27_
 
   - [ ] 20.16 Set tag tree row metrics and root rows (C4-01)
-    - Script touch: markup only in `TagTreeView.svelte`; rows take size and colors from `--nav-item-*`
+    - Script touch: markup only in `TagTreeView.svelte`; tree rows take size and colors from Obsidian (`--nav-item-*`; `--nav-item-padding` is `4px 8px 4px 24px` with chevron room, so list rows do not use it)
     - Acceptance: row height, indent and hover match the file explorer; `check:ui` clean for the file
     - _Requirements: 21.18, 21.14_
 
@@ -649,7 +655,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 21.16, 21.18_
 
   - [ ] 20.19 Redraw list rows (C5-02), owner review gate
-    - CSS and the `tag-folder-row` class from 20.18; fixed marker slots, one-line truncated names
+    - CSS and the `tag-folder-row` class from 20.18; row height about 32 px (line height plus `--tf-gap-1` `--tf-gap-2` padding, not `--nav-item-padding`); fixed marker slots, one-line truncated names
     - Gate: after this task the owner reviews captures S2 to S4 in the matrix themes against the native references before 20.20
     - Acceptance: about 20 rows fit where the old list showed about 12 (record real numbers)
     - _Requirements: 21.18, 21.6_

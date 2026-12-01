@@ -44,7 +44,7 @@ Today a 7305-line `Orchestrator`, a 966-line `ControllerInterface`, a 1706-line 
 | Phase C runs after A and before B | B7 splits `MainView.svelte` (2,969 lines) and swaps the controller for `UiApi`. If the look is settled first, each B7 split is judged by identical captures, not by taste. The cost is editing large Svelte files twice, kept small by CSS-first work and scripted edits | D-56 |
 | Phase C is visual only | No behavior, stored data, `UiApi` or controller surface, plugin `id`, command ID or stored legend color name changes. A task that needs a script change limits it to presentation wiring and lists it under "Script touch". New UI content needs a decision first | D-57 |
 | Three tiers: inherit, borrow, own; `--tf-*` tokens defined once on `.tag-folder-explorer` and mapped to Obsidian variables | Theme and accent changes retune the plugin with no plugin edit. Scoping to the view root keeps tokens off `body` and `:root`. Identity comes from structure, not from added colors | D-58 |
-| Icons through Obsidian's `setIcon`, in one `Icon` component with three sizes | Glyphs follow the user's icon size and stroke settings and the theme. No pasted `<svg>`, no icon pack, no new dependency | D-59 |
+| Icons through Obsidian's `setIcon`, in one `Icon` component with two sizes (`s` and `xl`) | Glyphs follow the user's icon size and stroke settings and the theme. No pasted `<svg>`, no icon pack, no new dependency | D-59 |
 | Legend colors from `--color-red` to `--color-purple`; stored names unchanged | Themes can retune the palette. Existing notes and folder JSON keep working, so no migration | D-60 |
 | Tag folders carry the accent, notes are neutral | One simple rule gives the plugin its own look without a brand color | D-62 |
 | Native dialog pattern: full-width input, right-aligned buttons, `mod-cta`, `mod-warning` through an optional `destructive` flag on `ModalConfig` | Dialogs look like Obsidian's own. The flag is presentation only | D-64 |
@@ -69,7 +69,7 @@ The owner answered the former open Phase C items. None is open, and D-69 is a tr
 - Obsidian API: `Vault.adapter` (`read`, `write`, `exists`, `list`, `rename`, `remove`, `mkdir`), `normalizePath`, `FileManager.processFrontMatter`, `FileManager.trashFile`, `Vault.process`, `parseYaml`, `MetadataCache` events `changed` and `resolved` (the plugin uses `changed` only as a trigger to re-read the note, never as a data source, D-50; it does not gate startup on `resolved`, because `resolved` fires again after every edit, D-49), `app.vault.configDir`, `activeDocument` and `activeWindow` for popout support. See [docs.obsidian.md](https://docs.obsidian.md). Obsidian's plugin guidelines forbid `console` noise, require `register*` helpers for cleanup, and ask for sentence case. These shape Requirements 3, 9 and 19.
 - Web Crypto: `crypto.subtle.digest('SHA-256', bytes)` in Electron returns the same bytes as Node `createHash('sha256')` for the same UTF-8 input, so the hashed file names stay identical.
 - Test tooling: Vitest with a hand-written `obsidian` module mock (alias in `vitest.config.ts`) and `fast-check` for property tests. Cycle check: `madge --circular` or ESLint `import/no-cycle`. Dead export check: `knip`. Layer rule: ESLint `no-restricted-imports` per directory.
-- Obsidian styling: the [CSS variables reference](https://github.com/obsidianmd/obsidian-developer-docs/tree/main/en/Reference/CSS%20variables) documents the variables Phase C maps to (`--background-*`, `--text-*`, `--interactive-accent`, `--divider-color`, `--size-4-*`, `--radius-*`, `--icon-*`, `--font-ui-*`, `--color-*`, `--nav-item-*`, `--tag-*`). `setIcon` and `setTooltip` are in the `obsidian` typings (1.14.4). Variable names not found in those docs are checked in the running app in C0-02. Obsidian class names are not a public API, so the plugin borrows only a short list and gives each a token fallback.
+- Obsidian styling: the [CSS variables reference](https://github.com/obsidianmd/obsidian-developer-docs/tree/main/en/Reference/CSS%20variables) documents the variables Phase C maps to (`--background-*`, `--text-*`, `--interactive-accent`, `--divider-color`, `--size-4-*`, `--radius-*`, `--icon-*`, `--font-ui-*`, `--color-*`, `--nav-item-*`, `--tag-*`). `setIcon` and `setTooltip` are in the `obsidian` typings (1.14.4). The variables were checked in the running app in C0-02 (Default dark): all 28 are defined; `--icon-m` is 16 px like `--icon-s`, `--nav-item-padding` is `4px 8px 4px 24px` (chevron room), `--divider-width-hover` is 3 px and `--tag-radius` is `2em`. Obsidian class names are not a public API, so the plugin borrows only a short list and gives each a token fallback.
 - Svelte 5 runes: a `$state` object in a `.svelte.ts` module is shared reactive state. `$derived` values must not be assigned. `bind:this` plus exported functions are replaced by props and state.
 
 ## Architecture
@@ -183,7 +183,7 @@ flowchart TB
 | Radii: `--tf-radius-control`, `-s`, `-m` | `--clickable-icon-radius`, `--radius-s`, `--radius-m` |
 | Space: `--tf-gap-1` to `--tf-gap-6` | `--size-4-1` to `--size-4-6` |
 | Type: `--tf-font-smaller`, `-small`, `-medium`, `--tf-weight-*` | `--font-ui-*`, `--font-medium`, `--font-semibold` |
-| Glyphs: `--tf-icon-s`, `-m`, `-xl` and `--tf-icon-stroke-*` | `--icon-*`, `--icon-*-stroke-width` |
+| Glyphs: `--tf-icon-s`, `-xl` and `--tf-icon-stroke-s`, `-xl` | `--icon-s`, `--icon-xl`, `--icon-s-stroke-width`, `--icon-xl-stroke-width` (`--icon-m` is not used) |
 | Legend: `--tf-legend-red` to `-purple` | `--color-red` to `--color-purple` (D-60) |
 
 **Rules.**
@@ -192,7 +192,7 @@ flowchart TB
 - One divider style: a hairline in `--tf-divider` between panes.
 - A 4 px grid from `--tf-gap-*`. No raw pixel margins.
 - One radius per role: icon buttons `--tf-radius-control`, rows and inputs `--tf-radius-s`, cards and panels `--tf-radius-m`, pills `--tag-radius`.
-- Glyph sizes: toolbar and row 16 px (`--icon-s`), panel and header 18 px (`--icon-m`), card and metadata hero 32 px (`--icon-xl`).
+- Glyph sizes: toolbar, row, panel and header 16 px (`--icon-s`), card and metadata hero 32 px (`--icon-xl`). Two sizes only.
 - Hover, selection and drag states change background, `outline` or `box-shadow`, never size (Req 21.18).
 - One duration and one easing, no animation under `prefers-reduced-motion` (Req 21.20).
 
@@ -516,7 +516,7 @@ whenIdle(): Promise<void>;
 - `TreeState` (`ui/treeState.svelte.ts`): a `$state` object with tree, current path and navigation state. It subscribes to `ChangeBus` and applies scoped refresh.
 - `ui/lockStatus.ts`: Svelte `readable` created from `OperationLock.subscribe`. It feeds the status bar.
 - Components: `MainView`, `TagExplorer`, `TagTreeView`, `MetadataView` each split to at most about 400 lines; roles, labels and focus states (B7-06); "Building tag tree..." or failure message while the tree build status is `building` or `failed` (D-49). The look (Obsidian CSS variables, prefixed class names, classes instead of inline `style=`, one `Icon` component) is Phase C work and exists before B7. B7-02 and B7-05 only confirm it with the acceptance greps and `npm run check:ui` at zero, and move `Icon.svelte` and `iconNames.ts` into `ui/svelte/`. Each B7-03 and B7-04 split moves markup without restyling and is accepted when the C9 captures of the Theme_Matrix are pixel-identical (Req 17.16).
-- `Icon` component (C2, D-59): props `name` (typed by `iconNames.ts`) and `size` (`s`, `m` or `xl`). It calls `setIcon` on a wrapper element in `$effect`, sizes it with `--tf-icon-s`, `--tf-icon-m` or `--tf-icon-xl` and the matching stroke token, and uses `currentColor`. It is the only way to draw a glyph. No `<svg` is pasted in any component.
+- `Icon` component (C2, D-59): props `name` (typed by `iconNames.ts`) and `size` (`s` or `xl`). It calls `setIcon` on a wrapper element in `$effect`, sizes it with `--tf-icon-s` or `--tf-icon-xl` and the matching stroke token, and uses `currentColor`. In a development build it logs an unknown icon name once, and C2-02 is not accepted until that log is clean. It is the only way to draw a glyph. No `<svg` is pasted in any component.
 - `tooltip` action (C3-02, D-71): a Svelte action `use:tooltip={text}` that calls `setTooltip(node, text)` and updates when the text changes. No component uses `title=`. It must exist before C7.
 - `ModalConfig` gets an optional `destructive?: boolean` (D-64). When true the confirm button gets `mod-warning`, otherwise `mod-cta`. The flag changes presentation only. `confirmThenClose` and the handlers do not change.
 - Legend colors (D-60): the stored names `red`, `orange`, `yellow`, `green`, `blue` and `purple` stay as they are in notes and folder JSON. One lookup in the UI maps each name to a CSS class that sets `--tf-legend-<name>`, which maps to `--color-<name>`. Folders and notes use the same lookup. The mapping is presentation wiring and writes nothing.

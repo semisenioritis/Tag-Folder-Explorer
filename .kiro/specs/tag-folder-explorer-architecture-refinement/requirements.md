@@ -41,7 +41,7 @@ D-56 and D-57 are decided (owner): Phase C runs before Phase B and is visual onl
 - **Lint_Pipeline**: The npm scripts `lint`, `check`, `test` and `build`, and from Phase C (C1-02) the UI_Guard script `check:ui`.
 - **Phase_C**: The UI and UX polish phase C0 to C9, which runs after Phase A and before Phase B (D-56) and changes only how the Plugin looks and reads.
 - **Design_Tokens**: The `--tf-*` CSS custom properties defined once on the view root class `.tag-folder-explorer`, each mapped to an Obsidian CSS variable (D-58).
-- **Icon_Component**: The one Svelte component `Icon` that renders every glyph through Obsidian's `setIcon`, with three sizes (D-59).
+- **Icon_Component**: The one Svelte component `Icon` that renders every glyph through Obsidian's `setIcon`, with two sizes, `s` and `xl` (D-59).
 - **UI_Guard**: The dev script `scripts/check-ui.mjs`, run as `npm run check:ui`, that counts color literals, pasted SVG, static inline styles, `title=` attributes, pixel font sizes and unprefixed global classes (D-72). It is not part of the bundle.
 - **Theme_Matrix**: The fixed list of themes and settings on which Phase C is verified in light and dark (D-67), defined in C0-01.
 - **Design_Language**: The rules every Phase C task follows, published in C0-03 as `docs/ui-design-language.md`.
@@ -332,7 +332,7 @@ Execution order: this requirement runs after Requirement 8 (Phase A) and before 
 8. THE Plugin SHALL complete C1 and C2 before C3 to C7, and SHALL complete the `tooltip` action of C3-02 before C7.
 9. THE Plugin SHALL contain no hex, `rgb()` or `hsl()` color value in `styles.css` or in any `.svelte` file, and `color-mix()` over variables SHALL be allowed.
 10. THE Plugin SHALL define the Design_Tokens once on `.tag-folder-explorer`, not on `body` or `:root`, and each token SHALL map to an Obsidian CSS variable, with a constant only for `--tf-duration` and `--tf-ease` (D-58).
-11. THE Plugin SHALL render every glyph through the Icon_Component on Obsidian's `setIcon` in three sizes, SHALL contain no pasted `<svg` in any component, and SHALL add no icon pack (D-59).
+11. THE Plugin SHALL render every glyph through the Icon_Component on Obsidian's `setIcon` in two sizes (`--icon-s` and `--icon-xl`; `--icon-m` equals `--icon-s` in current Obsidian, so it is not used), SHALL contain no pasted `<svg` in any component, and SHALL add no icon pack (D-59).
 12. THE Plugin SHALL contain no static `style=` attribute in any component, and SHALL pass dynamic values through CSS variables.
 13. THE Plugin SHALL attach every tooltip through `setTooltip` and SHALL contain no `title=` attribute in any component (D-71).
 14. THE Plugin SHALL prefix every global CSS class with `tag-folder-` and SHALL keep component styles scoped.
