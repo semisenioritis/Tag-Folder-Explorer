@@ -257,30 +257,34 @@
 	showRaindrop: boolean,
 )}
 	<div class="metadata-header">
-		{#if kind === "home"}
-			<Icon name="home" size="xl" class="tag-folder-glyph-folder" />
-		{:else if kind === "folder"}
-			<Icon name="folder" size="xl" class="tag-folder-glyph-folder" />
-		{:else}
-			<Icon name="file-text" size="xl" class="tag-folder-glyph-note" />
-		{/if}
+		<div class="metadata-header-top">
+			<div class="metadata-header-glyph">
+				{#if kind === "home"}
+					<Icon name="home" size="xl" class="tag-folder-glyph-folder" />
+				{:else if kind === "folder"}
+					<Icon name="folder" size="xl" class="tag-folder-glyph-folder" />
+				{:else}
+					<Icon name="file-text" size="xl" class="tag-folder-glyph-note" />
+				{/if}
+			</div>
+			{#if showRaindrop}
+				<div class="raindrop-button">
+					<button
+						class="raindrop-button-internal"
+						type="button"
+						onclick={() => handleRaindropButtonClick(raindropUrlValue)}
+						use:tooltip={"Raindrop.io"}
+					>
+						<span class="raindrop-text">Raindrop.io</span>
+						<Icon name="cloud" />
+					</button>
+				</div>
+			{/if}
+		</div>
 		<div class="metadata-header-text">
 			<div class="metadata-header-name">{name || "N/A"}</div>
 			<div class="metadata-header-path">{path || "/"}</div>
 		</div>
-		{#if showRaindrop}
-			<div class="raindrop-button">
-				<button
-					class="raindrop-button-internal"
-					type="button"
-					onclick={() => handleRaindropButtonClick(raindropUrlValue)}
-					use:tooltip={"Raindrop.io"}
-				>
-					<span class="raindrop-text">Raindrop.io</span>
-					<Icon name="cloud" />
-				</button>
-			</div>
-		{/if}
 	</div>
 {/snippet}
 {#if focusedObjectType == "folder"}
@@ -517,21 +521,43 @@
 		color: var(--tf-text);
 	}
 
-	/* Header: a glyph, the name, and the path. Replaces the old 150px tile. */
+	/*
+	 * Header: a large glyph with the Raindrop button beside it, then the name and the path below.
+	 */
 	.metadata-header {
 		display: flex;
-		align-items: center;
+		flex-direction: column;
 		gap: var(--tf-gap-3);
 		padding: var(--tf-gap-4) 0;
 		margin-bottom: var(--tf-gap-2);
 	}
 
+	.metadata-header-top {
+		display: flex;
+		align-items: center;
+		gap: var(--tf-gap-3);
+	}
+
+	/* The glyph is a third of the panel's width. Obsidian's SVG fills the box. */
+	.metadata-header-glyph {
+		display: flex;
+		flex: 0 0 calc(100% / 3);
+		aspect-ratio: 1;
+		margin-left: 10px;
+	}
+
+	.metadata-header-glyph :global(.tag-folder-icon),
+	.metadata-header-glyph :global(svg) {
+		width: 100%;
+		height: 100%;
+	}
+
 	.metadata-header-text {
 		display: flex;
-		flex: 1;
 		flex-direction: column;
 		gap: var(--size-2-2);
 		min-width: 0;
+		margin-left: 10px;
 	}
 
 	.metadata-header-name {
@@ -552,8 +578,13 @@
 		white-space: nowrap;
 	}
 
+	/* Pushed to the bottom-right corner of the icon row. */
 	.raindrop-button {
 		flex-shrink: 0;
+		align-self: flex-end;
+		margin-left: auto;
+		margin-right: 20px;
+		margin-bottom: 10px;
 	}
 
 	.raindrop-button-internal {
