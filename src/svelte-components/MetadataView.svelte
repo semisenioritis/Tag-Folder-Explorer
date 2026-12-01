@@ -250,7 +250,7 @@
 			</div>
 
 			<details class="metadata-section" open>
-				<summary class="metadata-title">General Info</summary>
+				<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />General Info</summary>
 				<div class="metadata-field">
 					<span class="field-label">Name:</span>
 					<span class="field-value">Home</span>
@@ -284,7 +284,7 @@
 				</div>
 
 				<details class="metadata-section" open>
-					<summary class="metadata-title">General Info</summary>
+					<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />General Info</summary>
 
 					<div class="metadata-field">
 						<span class="field-label">Name:</span>
@@ -308,7 +308,7 @@
 				</details>
 
 				<details class="metadata-section" open>
-					<summary class="metadata-title">Description</summary>
+					<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />Description</summary>
 					<textarea
 						placeholder="Folder Desc..."
 						class="description-text"
@@ -319,7 +319,7 @@
 				{#if currentPath != ""}
 					{#if metadataViewData.legend}
 						<details class="metadata-section">
-							<summary class="metadata-title">Legend</summary>
+							<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />Legend</summary>
 							<div class="legend-list">
 								{#each Object.entries(metadataViewData.legend) as [color, label]}
 									<div class="legend-item">
@@ -343,7 +343,7 @@
 				{/if}
 
 				<details class="metadata-section" open>
-					<summary class="metadata-title">Raindrop.io Folder</summary>
+					<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />Raindrop.io Folder</summary>
 					<textarea
 						placeholder="Add your raindrop.io folder url here..."
 						class="description-text"
@@ -367,7 +367,7 @@
 			</div>
 
 			<details class="metadata-section" open>
-				<summary class="metadata-title">General Info</summary>
+				<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />General Info</summary>
 
 				<div class="metadata-field">
 					<span class="field-label">Name:</span>
@@ -381,7 +381,7 @@
 			</details>
 
 			<details class="metadata-section" open>
-				<summary class="metadata-title">File Description</summary>
+				<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />File Description</summary>
 				<textarea
 					placeholder="File Desc..."
 					class="description-text"
@@ -395,7 +395,7 @@
 				)}
 				{#if filteredMetadata.length > 0}
 					<details class="metadata-section" open>
-						<summary class="metadata-title">File Metadata</summary>
+						<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />File Metadata</summary>
 						{#each filteredMetadata as [key, value]}
 							{#if doesNotStartWithPluginPrefixes(key)}
 								<div class="metadata-field">
@@ -430,7 +430,7 @@
 
 			{#if metadataViewData.fileobsdata && showObsMetaData}
 				<details class="metadata-section">
-					<summary class="metadata-title">Obsidian Information</summary>
+					<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />Obsidian Information</summary>
 					<div class="metadata-field">
 						<span class="field-label">Created Time:</span>
 						<span class="field-value">
@@ -455,7 +455,7 @@
 
 {#if metadataViewData.fileinitial}
 	<details class="metadata-section">
-		<summary class="metadata-title">File Content</summary>
+		<summary class="metadata-title"><Icon name="chevron-right" class="tag-folder-chevron" />File Content</summary>
 		<textarea readonly class="description-text">{metadataViewData.fileinitial}</textarea>
 	</details>
 {/if}
@@ -703,21 +703,14 @@
 		display: none;
 	}
 
-	details > summary::before {
-		content: "";
-		display: inline-block;
-		width: 20px;
-		height: 20px;
-		background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgY2xhc3M9Imx1Y2lkZSBsdWNpZGUtY2hldnJvbi1yaWdodC1pY29uIGx1Y2lkZS1jaGV2cm9uLXJpZ2h0Ij48cGF0aCBkPSJtOSAxOCA2LTYtNi02Ii8+PC9zdmc+");
-		background-size: contain;
-		background-repeat: no-repeat;
-		vertical-align: middle;
-		margin-right: 8px;
-		transition: transform 0.2s ease;
-		stroke: white;
+	/* The section marker is an Icon (chevron-right) that turns when the section is open. */
+	details > summary {
+		display: flex;
+		align-items: center;
+		gap: var(--size-4-2);
 	}
 
-	details[open] > summary::before {
+	details[open] > summary :global(.tag-folder-chevron) {
 		transform: rotate(90deg);
 	}
 </style>
