@@ -810,7 +810,7 @@
 	}
 
 	.collapse-icon {
-		transition: transform 100ms ease-in-out;
+		transition: transform var(--tf-duration) var(--tf-ease);
 	}
 
 	/* Keyboard focus on a row's label or chevron. Only :focus-visible, so mouse clicks leave no ring. */

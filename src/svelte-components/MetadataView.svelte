@@ -585,9 +585,9 @@
 
 		transform: translateX(6px);
 		transition:
-			opacity 0.4s ease,
-			transform 0.4s ease,
-			max-width 0.4s ease;
+			opacity var(--tf-duration) var(--tf-ease),
+			transform var(--tf-duration) var(--tf-ease),
+			max-width var(--tf-duration) var(--tf-ease);
 	}
 
 	/* reveal text */
