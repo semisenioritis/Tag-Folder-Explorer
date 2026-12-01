@@ -43,6 +43,7 @@ Defined once in `styles.css` on the view's root class `.tag-folder-explorer` (no
 | `--tf-bg-selected` | `--nav-item-background-selected`, fallback `--background-modifier-hover` | Selected row or card |
 | `--tf-divider` | `--divider-color` | Pane and section lines |
 | `--tf-border` | `--background-modifier-border` | Input and card outlines |
+| `--tf-bg-field` | `--background-modifier-form-field` | Text area and input background |
 | `--tf-text` | `--text-normal` | Primary text |
 | `--tf-text-muted` | `--text-muted` | Labels, secondary text |
 | `--tf-text-faint` | `--text-faint` | Placeholders, hints |

@@ -178,6 +178,7 @@ flowchart TB
 | Surfaces: `--tf-bg`, `--tf-bg-panel` | `--background-primary`, `--background-secondary` |
 | Fills: `--tf-bg-hover`, `--tf-bg-active`, `--tf-bg-selected` | `--nav-item-background-*`, with `--background-modifier-*` fallbacks |
 | Lines: `--tf-divider`, `--tf-border` | `--divider-color`, `--background-modifier-border` |
+| Field: `--tf-bg-field` | `--background-modifier-form-field` (text area and input background) |
 | Text: `--tf-text`, `-muted`, `-faint`, `--tf-accent-text` | `--text-normal`, `--text-muted`, `--text-faint`, `--text-accent` |
 | Accent and state: `--tf-accent`, `--tf-danger`, `--tf-success` | `--interactive-accent`, `--text-error`, `--text-success` |
 | Radii: `--tf-radius-control`, `-s`, `-m` | `--clickable-icon-radius`, `--radius-s`, `--radius-m` |

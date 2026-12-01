@@ -343,7 +343,7 @@
 						<Icon name="chevron-right" class="tag-folder-chevron" />Description
 					</summary>
 					<textarea
-						placeholder="Folder Desc..."
+						placeholder="Add a description"
 						class="description-text"
 						bind:value={descriptionValue}
 						onchange={handleDescriptionUpdate}></textarea>
@@ -366,7 +366,7 @@
 										</span>
 										<!-- <span class="legend-label">{label}</span> -->
 										<textarea
-											placeholder="Legend Label"
+											placeholder="Label"
 											class="legend-label"
 											bind:value={metadataViewData.legend[color]}
 											onchange={handleLegendUpdate}></textarea>
@@ -427,7 +427,7 @@
 					<Icon name="chevron-right" class="tag-folder-chevron" />Description
 				</summary>
 				<textarea
-					placeholder="File Desc..."
+					placeholder="Add a description"
 					class="description-text"
 					bind:value={descriptionValue}
 					onchange={handleDescriptionUpdate}></textarea>
@@ -648,26 +648,29 @@
 	}
 
 	.tag-pill {
-		border: 1px solid var(--background-modifier-border);
-		background: var(--tag-background);
-		color: var(--text-accent);
-		border-radius: 999px;
-		padding: 2px 8px;
-		font-size: 12px;
-		cursor: pointer;
-		height: 20px;
-		margin-top: 5px;
-		box-shadow: none;
-		text-align: left;
+		display: inline-block;
 		max-width: 100%;
+		padding: var(--tag-padding-y, 2px) var(--tag-padding-x, var(--size-4-2));
+		border: var(--tag-border-width, 0) solid var(--tag-border-color, transparent);
+		border-radius: var(--tag-radius, 2em);
+		background: var(--tag-background);
+		box-shadow: none;
+		color: var(--tag-color, var(--tf-accent-text));
+		font-size: var(--tag-size, var(--tf-font-smaller));
+		font-weight: var(--tag-weight, inherit);
+		text-decoration: var(--tag-decoration, none);
+		text-overflow: ellipsis;
+		text-align: left;
 		white-space: nowrap;
 		overflow: hidden;
-		text-overflow: ellipsis;
-		display: inline;
+		cursor: pointer;
 	}
 
 	.tag-pill:hover {
+		border-color: var(--tag-border-color-hover, var(--tag-border-color, transparent));
 		background: var(--tag-background-hover);
+		color: var(--tag-color-hover, var(--tf-accent-text));
+		text-decoration: var(--tag-decoration-hover, none);
 	}
 
 	.field-value.path {
@@ -676,14 +679,19 @@
 	}
 
 	.description-text {
-		background-color: var(--background-secondary);
-		border-radius: 4px;
-		font-size: 13px;
-		line-height: 1.6;
-		white-space: pre-wrap;
-		word-wrap: break-word;
-		color: var(--text-normal);
+		box-sizing: border-box;
 		width: 100%;
+		min-height: calc(2lh + 2 * var(--tf-gap-2) + 2px);
+		padding: var(--tf-gap-2);
+		border: 1px solid var(--tf-border);
+		border-radius: var(--tf-radius-s);
+		background-color: var(--tf-bg-field);
+		box-shadow: none;
+		color: var(--tf-text);
+		font-size: var(--tf-font-small);
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
 		resize: none;
 		field-sizing: content;
 	}
@@ -691,33 +699,45 @@
 	.legend-list {
 		display: flex;
 		flex-direction: column;
+		gap: var(--tf-gap-1);
 	}
 
 	.legend-item {
-		display: flex;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
 		align-items: center;
-		gap: 10px;
-		padding: 2px 10px;
-		background-color: var(--background-secondary);
-		border-radius: 4px;
-		font-size: 13px;
+		gap: var(--tf-gap-2);
 	}
 
 	.legend-icon {
-		height: 100%;
-		font-size: 18px;
+		display: flex;
 		flex-shrink: 0;
 	}
 
 	.circle {
 		display: inline-block;
-		width: 16px;
-		height: 16px;
+		width: 14px;
+		height: 14px;
 		border-radius: 50%;
 	}
+	.description-text:focus,
+	.legend-label:focus {
+		border-color: var(--tf-focus-ring);
+		box-shadow: 0 0 0 1px var(--tf-focus-ring);
+		outline: none;
+	}
+
 	.legend-label {
-		color: var(--text-normal);
+		box-sizing: border-box;
 		width: 100%;
+		padding: var(--tf-gap-1) var(--tf-gap-2);
+		border: 1px solid var(--tf-border);
+		border-radius: var(--tf-radius-s);
+		background-color: var(--tf-bg-field);
+		box-shadow: none;
+		color: var(--tf-text);
+		font-size: var(--tf-font-small);
+		line-height: 1.5;
 		resize: none;
 		field-sizing: content;
 	}
