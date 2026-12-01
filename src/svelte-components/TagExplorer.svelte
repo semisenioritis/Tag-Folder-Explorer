@@ -456,9 +456,7 @@
 	<div
 		class="sidebar left-sidebar"
 		class:collapsed={leftCollapsed}
-		style:min-width={leftCollapsed ? "0px" : "250px"}
-		style:width={leftCollapsed ? "auto" : `${leftWidth}px`}
-		style:max-width="450px"
+		style:width={leftCollapsed ? null : `${leftWidth}px`}
 	>
 		<div class="sidebar-header">
 			<button
@@ -701,9 +699,7 @@
 	<div
 		class="sidebar right-sidebar"
 		class:collapsed={rightCollapsed}
-		style:min-width={rightCollapsed ? "0px" : "250px"}
-		style:width={rightCollapsed ? "auto" : `${rightWidth}px`}
-		style:max-width="450px"
+		style:width={rightCollapsed ? null : `${rightWidth}px`}
 	>
 		<div class="sidebar-header">
 			<button
@@ -779,9 +775,35 @@
 		}
 	}
 
+	/*
+	 * Resize handle between panels. It is the divider: a thin line that thickens and takes the accent
+	 * on hover and while dragging, as Obsidian's own dividers do. The 8px hit area overlaps the
+	 * neighbours (negative margins), so it takes no layout space.
+	 */
 	.handle {
-		width: 5px;
+		position: relative;
+		z-index: 5;
+		flex-shrink: 0;
+		width: 8px;
+		margin: 0 -4px;
 		cursor: ew-resize;
+	}
+
+	.handle::after {
+		content: "";
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 50%;
+		width: var(--divider-width, 1px);
+		transform: translateX(-50%);
+		background-color: var(--tf-divider);
+	}
+
+	.handle:hover::after,
+	.handle:active::after {
+		width: var(--divider-width-hover, 3px);
+		background-color: var(--divider-color-hover, var(--tf-accent));
 	}
 
 	.dual-sidebar-container {
@@ -791,25 +813,26 @@
 		overflow: hidden;
 	}
 
-	/* Panels sit on the secondary background. One hairline on the side that faces the content. */
+	/* Panels sit on the secondary background. The resize handle is the divider. */
 	.sidebar {
 		display: flex;
 		flex-direction: column;
 		background-color: var(--tf-bg-panel);
+		min-width: 250px;
+		max-width: 450px;
 		transition: width 0.2s ease;
 		flex-shrink: 0;
 	}
 
-	.left-sidebar {
-		border-right: 1px solid var(--tf-divider);
-	}
-
-	.right-sidebar {
-		border-left: 1px solid var(--tf-divider);
-	}
-
+	/* Collapsed: a slim strip that holds only the expand button. */
 	.sidebar.collapsed {
-		width: calc(var(--tf-icon-button-size) + 2 * var(--tf-gap-2));
+		width: calc(var(--tf-icon-button-size) + 2 * var(--tf-gap-1));
+		min-width: 0;
+	}
+
+	.sidebar.collapsed .sidebar-header {
+		justify-content: center;
+		padding: 0;
 	}
 
 	.sidebar-header {
@@ -830,15 +853,15 @@
 	}
 
 	.sidebar-title {
-		font-weight: 500;
-		font-size: 14px;
-		color: var(--text-normal);
+		font-weight: var(--tf-weight-medium);
+		font-size: var(--tf-font-small);
+		color: var(--tf-text);
 		white-space: nowrap;
 		overflow: hidden;
 	}
 
 	.left-title {
-		margin-left: 10px;
+		margin-left: var(--tf-gap-1);
 		margin-right: auto;
 	}
 
@@ -852,7 +875,12 @@
 		flex: 1;
 		overflow-y: auto;
 		scrollbar-gutter: stable;
-		padding: 12px;
+		padding: var(--tf-gap-3);
+	}
+
+	/* The tree has its own spacing from Obsidian, so it needs less room around it. C6 sets the metadata panel. */
+	.left-sidebar .sidebar-content {
+		padding: var(--tf-gap-2);
 	}
 
 	.main-content {
