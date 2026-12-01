@@ -15,6 +15,7 @@
 	--tf-bg-selected: var(--nav-item-background-selected, var(--background-modifier-hover));
 	--tf-divider: var(--divider-color);
 	--tf-border: var(--background-modifier-border);
+	--tf-bg-field: var(--background-modifier-form-field);
 	--tf-focus-ring: var(--background-modifier-border-focus);
 
 	/* Text and accent */
