@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from "./Icon.svelte";
+	import { tooltip } from "./tooltip";
 	import { onDestroy } from "svelte";
 	import { logger } from "../utils/logger";
 	import { reportResult } from "../utils/notify";
@@ -373,6 +374,15 @@
 			},
 			CLICK_DELAY,
 		);
+	}
+
+	/** Tooltip texts for the pin and legend markers. */
+	function pinTooltip(pinned: boolean): string {
+		return pinned ? "Unpin" : "Pin";
+	}
+
+	function legendTooltip(color: string | undefined): string {
+		return color ? `Legend: ${color}. Select to change.` : "Add legend color";
 	}
 
 	function isSelected(type: "folder" | "file", path: string): boolean {
@@ -937,7 +947,8 @@
 														child.path,
 													)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Legend: {getFolderButtonColor(child)}"
+												aria-label={legendTooltip(getFolderButtonColor(child))}
+												use:tooltip={legendTooltip(getFolderButtonColor(child))}
 											></button>
 										{/if}
 
@@ -947,7 +958,7 @@
 											onclick={(e) =>
 												handlePinnedActionButtonClickFolder(e, child.path)}
 											ondblclick={(e) => e.stopPropagation()}
-											aria-label="Pin"
+											use:tooltip={pinTooltip(getFolderPinnedStatus(child) == true)}
 										>
 											<Icon name="pin" />
 										</button>
@@ -1008,9 +1019,8 @@
 															file.path,
 														)}
 													ondblclick={(e) => e.stopPropagation()}
-													aria-label="Legend: {fileButtonColors[
-														file.path
-													]}"
+													aria-label={legendTooltip(fileButtonColors[file.path])}
+													use:tooltip={legendTooltip(fileButtonColors[file.path])}
 												></button>
 											{/if}
 
@@ -1021,7 +1031,7 @@
 												onclick={(e) =>
 													handlePinnedActionButtonClickFile(e, file.path)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Pin"
+												use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 											>
 												<Icon name="pin" />
 											</button>
@@ -1094,7 +1104,8 @@
 														child.path,
 													)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Legend: {getFolderButtonColor(child)}"
+												aria-label={legendTooltip(getFolderButtonColor(child))}
+												use:tooltip={legendTooltip(getFolderButtonColor(child))}
 											></button>
 										{/if}
 
@@ -1104,7 +1115,7 @@
 											onclick={(e) =>
 												handlePinnedActionButtonClickFolder(e, child.path)}
 											ondblclick={(e) => e.stopPropagation()}
-											aria-label="Pin"
+											use:tooltip={pinTooltip(getFolderPinnedStatus(child) == true)}
 										>
 											<Icon name="pin" />
 										</button>
@@ -1165,9 +1176,8 @@
 															file.path,
 														)}
 													ondblclick={(e) => e.stopPropagation()}
-													aria-label="Legend: {fileButtonColors[
-														file.path
-													]}"
+													aria-label={legendTooltip(fileButtonColors[file.path])}
+													use:tooltip={legendTooltip(fileButtonColors[file.path])}
 												></button>
 											{/if}
 
@@ -1178,7 +1188,7 @@
 												onclick={(e) =>
 													handlePinnedActionButtonClickFile(e, file.path)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Pin"
+												use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 											>
 												<Icon name="pin" />
 											</button>
@@ -1248,7 +1258,8 @@
 														child.path,
 													)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Legend: {getFolderButtonColor(child)}"
+												aria-label={legendTooltip(getFolderButtonColor(child))}
+												use:tooltip={legendTooltip(getFolderButtonColor(child))}
 											></button>
 										{/if}
 
@@ -1258,7 +1269,7 @@
 											onclick={(e) =>
 												handlePinnedActionButtonClickFolder(e, child.path)}
 											ondblclick={(e) => e.stopPropagation()}
-											aria-label="Pin"
+											use:tooltip={pinTooltip(getFolderPinnedStatus(child) == true)}
 										>
 											<Icon name="pin" />
 										</button>
@@ -1319,9 +1330,8 @@
 															file.path,
 														)}
 													ondblclick={(e) => e.stopPropagation()}
-													aria-label="Legend: {fileButtonColors[
-														file.path
-													]}"
+													aria-label={legendTooltip(fileButtonColors[file.path])}
+													use:tooltip={legendTooltip(fileButtonColors[file.path])}
 												></button>
 											{/if}
 
@@ -1332,7 +1342,7 @@
 												onclick={(e) =>
 													handlePinnedActionButtonClickFile(e, file.path)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Pin"
+												use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 											>
 												<Icon name="pin" />
 											</button>
@@ -1405,7 +1415,8 @@
 														child.path,
 													)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Legend: {getFolderButtonColor(child)}"
+												aria-label={legendTooltip(getFolderButtonColor(child))}
+												use:tooltip={legendTooltip(getFolderButtonColor(child))}
 											></button>
 										{/if}
 
@@ -1415,7 +1426,7 @@
 											onclick={(e) =>
 												handlePinnedActionButtonClickFolder(e, child.path)}
 											ondblclick={(e) => e.stopPropagation()}
-											aria-label="Pin"
+											use:tooltip={pinTooltip(getFolderPinnedStatus(child) == true)}
 										>
 											<Icon name="pin" />
 										</button>
@@ -1476,9 +1487,8 @@
 															file.path,
 														)}
 													ondblclick={(e) => e.stopPropagation()}
-													aria-label="Legend: {fileButtonColors[
-														file.path
-													]}"
+													aria-label={legendTooltip(fileButtonColors[file.path])}
+													use:tooltip={legendTooltip(fileButtonColors[file.path])}
 												></button>
 											{/if}
 
@@ -1489,7 +1499,7 @@
 												onclick={(e) =>
 													handlePinnedActionButtonClickFile(e, file.path)}
 												ondblclick={(e) => e.stopPropagation()}
-												aria-label="Pin"
+												use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 											>
 												<Icon name="pin" />
 											</button>
@@ -1659,9 +1669,8 @@
 																	child.path,
 																)}
 															ondblclick={(e) => e.stopPropagation()}
-															aria-label="Legend: {getFolderButtonColor(
-																child,
-															)}"
+															aria-label={legendTooltip(getFolderButtonColor( child))}
+															use:tooltip={legendTooltip(getFolderButtonColor( child))}
 														></button>
 													{/if}
 												</div>
@@ -1680,7 +1689,7 @@
 																child.path,
 															)}
 														ondblclick={(e) => e.stopPropagation()}
-														aria-label="Pin"
+														use:tooltip={pinTooltip(getFolderPinnedStatus( child) == true)}
 													>
 														<Icon name="pin" />
 													</button>
@@ -1825,9 +1834,8 @@
 																	)}
 																ondblclick={(e) =>
 																	e.stopPropagation()}
-																aria-label="Legend: {fileButtonColors[
-																	file.path
-																]}"
+																aria-label={legendTooltip(fileButtonColors[file.path])}
+																use:tooltip={legendTooltip(fileButtonColors[file.path])}
 															></button>
 														{/if}
 													</div>
@@ -1846,7 +1854,7 @@
 																	file.path,
 																)}
 															ondblclick={(e) => e.stopPropagation()}
-															aria-label="Pin"
+															use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 														>
 															<Icon name="pin" />
 														</button>
@@ -1998,9 +2006,8 @@
 																	child.path,
 																)}
 															ondblclick={(e) => e.stopPropagation()}
-															aria-label="Legend: {getFolderButtonColor(
-																child,
-															)}"
+															aria-label={legendTooltip(getFolderButtonColor( child))}
+															use:tooltip={legendTooltip(getFolderButtonColor( child))}
 														></button>
 													{/if}
 												</div>
@@ -2019,7 +2026,7 @@
 																child.path,
 															)}
 														ondblclick={(e) => e.stopPropagation()}
-														aria-label="Pin"
+														use:tooltip={pinTooltip(getFolderPinnedStatus( child) == true)}
 													>
 														<Icon name="pin" />
 													</button>
@@ -2164,9 +2171,8 @@
 																	)}
 																ondblclick={(e) =>
 																	e.stopPropagation()}
-																aria-label="Legend: {fileButtonColors[
-																	file.path
-																]}"
+																aria-label={legendTooltip(fileButtonColors[file.path])}
+																use:tooltip={legendTooltip(fileButtonColors[file.path])}
 															></button>
 														{/if}
 													</div>
@@ -2185,7 +2191,7 @@
 																	file.path,
 																)}
 															ondblclick={(e) => e.stopPropagation()}
-															title="Pin"
+															use:tooltip={pinTooltip(filePinnedStatuses[file.path] === true)}
 														>
 															<Icon name="pin" />
 														</button>
@@ -2346,55 +2352,110 @@ margin: 0;
 		text-overflow: ellipsis;
 	}
 
-	.legend-button {
-		position: absolute;
-		bottom: 4px;
-		right: 4px;
-		width: 20px;
-		height: 20px;
-		padding: 0;
-		border: 1px solid var(--background-secondary-alt);
-		border-radius: 3px;
-		background: var(--tf-swatch, var(--background-secondary));
-		cursor: pointer;
-	}
-	.top-left {
-		position: absolute;
-		top: 4px;
-		left: 4px;
+/*
+ * Markers: the pin and the legend dot. Each has a 20px hit area.
+ * A marker that is not shown cannot be clicked or focused. Markers appear while the card or row is
+ * hovered or holds focus, so a keyboard user focuses the row first and then tabs to its markers.
+ * A pinned item keeps a quiet pin: 40% at rest, full on hover or focus. A colored legend dot stays visible.
+ */
+.legend-button,
+.square {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+width: 20px;
+height: 20px;
+padding: 0;
+border: none;
+border-radius: var(--tf-radius-s);
+background: transparent;
+box-shadow: none;
+cursor: pointer;
+transition:
+opacity var(--tf-duration) var(--tf-ease),
+background-color var(--tf-duration) var(--tf-ease);
+}
 
-		padding: 0;
-		/* background: var(--background-secondary); */
-		cursor: pointer;
-		opacity: 0%;
-	}
+.legend-button {
+position: absolute;
+bottom: 4px;
+right: 4px;
+opacity: 0.5;
+}
 
-	.top-left-list {
-		position: absolute;
-		top: 2px;
-		left: 1px;
+.top-left {
+position: absolute;
+top: 4px;
+left: 4px;
+}
 
-		padding: 0;
-		/* background: var(--background-secondary); */
-		cursor: pointer;
-		opacity: 0%;
-	}
+.top-left-list {
+position: absolute;
+top: 2px;
+left: 1px;
+}
 
-	.item-blocks:hover .legend-button {
-		display: block;
-	}
+.square {
+color: var(--tf-text-faint);
+opacity: 0;
+visibility: hidden;
+pointer-events: none;
+}
 
-	.item-list:hover .legend-button {
-		display: block;
-	}
+.pinned {
+color: var(--tf-accent-text);
+opacity: 0.4;
+visibility: visible;
+pointer-events: auto;
+}
 
-	.details-data-row:hover .legend-button {
-		display: block;
-	}
+/* The dot itself: 10px, filled with the legend color, with a faint ring so it shows on any background. */
+.legend-button::before {
+content: "";
+width: 12px;
+height: 12px;
+box-sizing: border-box;
+border-radius: 50%;
+background-color: var(--tf-swatch, transparent);
+box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tf-text) 25%, transparent);
+}
 
-	.legend-button:hover {
-		background: var(--tf-swatch, var(--background-secondary-alt));
-	}
+/* No color yet: a dashed ring that shows only while the card or row is hovered or focused. */
+.legend-button.hidden {
+opacity: 0;
+visibility: hidden;
+pointer-events: none;
+}
+
+.legend-button.hidden::before {
+background-color: transparent;
+box-shadow: none;
+border: 1px dashed var(--tf-text-faint);
+}
+
+:is(.item-blocks, .item-list, .details-data-row):is(:hover, :focus-within) .square,
+:is(.item-blocks, .item-list, .details-data-row):is(:hover, :focus-within) .legend-button {
+opacity: 1;
+visibility: visible;
+pointer-events: auto;
+}
+
+.square:hover,
+.legend-button:hover {
+background-color: var(--tf-bg-hover);
+}
+
+.square:focus-visible,
+.legend-button:focus-visible {
+outline: none;
+opacity: 1;
+box-shadow: 0 0 0 2px var(--tf-focus-ring);
+}
+
+
+
+
+
 
 	.empty-state {
 		padding: 40px;
@@ -2403,67 +2464,15 @@ margin: 0;
 		font-size: 14px;
 	}
 
-	.circle {
-		display: inline-block;
-		width: 16px;
-		height: 16px;
-		border-radius: 50%;
-		opacity: 50%;
-		transition: opacity 0.3s ease; /* smooth fade */
-	}
 
-	.item-blocks:hover .circle {
-		opacity: 1;
-	}
 
-	.item-list:hover .circle {
-		opacity: 1;
-	}
 
-	.details-data-row:hover .circle {
-		opacity: 1;
-	}
 
-	.square {
-		display: inline-block;
-		width: 16px;
-		height: 16px;
-		/* border: 1px solid #333; */
-		transition: opacity 0.3s ease; /* smooth fade */
-		box-shadow: none;
-		background: transparent;
-		color: var(--tf-text-faint);
-	}
 
-	.item-blocks:hover .square {
-		opacity: 1;
-	}
 
-	.item-list:hover .square {
-		opacity: 1;
-	}
 
-	.details-data-row:hover .square {
-		opacity: 1;
-	}
 
-	.hidden {
-		opacity: 0;
-	}
 
-	/* A pinned item keeps a quiet pin: 40% at rest, full on hover or keyboard focus. */
-	.pinned {
-		opacity: 0.4;
-		color: var(--tf-accent-text);
-	}
-
-	.item-blocks:hover .pinned,
-	.item-list:hover .pinned,
-	.details-data-row:hover .pinned,
-	.pinned:hover,
-	.pinned:focus-visible {
-		opacity: 1;
-	}
 
 	.active {
 		background-color: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
