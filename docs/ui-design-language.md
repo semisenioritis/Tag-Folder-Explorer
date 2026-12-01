@@ -48,6 +48,8 @@ Defined once in `styles.css` on the view's root class `.tag-folder-explorer` (no
 | `--tf-text-muted` | `--text-muted` | Labels, secondary text |
 | `--tf-text-faint` | `--text-faint` | Placeholders, hints |
 | `--tf-accent` | `--interactive-accent` | Tag-folder glyphs, selection ring, focus |
+| `--tf-focus-ring` | `--background-modifier-border-focus` | Keyboard focus ring color |
+| `--tf-focus-shadow`, `--tf-focus-shadow-inset` | 2 px ring from `--tf-focus-ring` | Focus-visible on buttons and pills; on cards, rows, and summaries. Only `:focus-visible` draws it |
 | `--tf-accent-text` | `--text-accent` | Accent text and links |
 | `--tf-danger` | `--text-error` | Delete and error cues |
 | `--tf-success` | `--text-success` | Ready state |

@@ -1020,7 +1020,7 @@
 
 	button.tag-folder-crumb:focus-visible {
 		outline: none;
-		box-shadow: 0 0 0 2px var(--tf-focus-ring);
+		box-shadow: var(--tf-focus-shadow);
 	}
 
 	.tag-folder-crumb.is-current {

@@ -759,6 +759,15 @@
 		display: none;
 	}
 
+	.tag-pill:focus-visible,
+	.raindrop-button-internal:focus-visible {
+		outline: none;
+		box-shadow: var(--tf-focus-shadow);
+	}
+	.metadata-title:focus-visible {
+		outline: none;
+		box-shadow: var(--tf-focus-shadow-inset);
+	}
 	.metadata-title:hover {
 		background-color: var(--tf-bg-hover);
 	}

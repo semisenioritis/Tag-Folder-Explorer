@@ -17,6 +17,8 @@
 	--tf-border: var(--background-modifier-border);
 	--tf-bg-field: var(--background-modifier-form-field);
 	--tf-focus-ring: var(--background-modifier-border-focus);
+	--tf-focus-shadow: 0 0 0 2px var(--tf-focus-ring);
+	--tf-focus-shadow-inset: inset 0 0 0 2px var(--tf-focus-ring);
 
 	/* Text and accent */
 	--tf-text: var(--text-normal);
@@ -123,7 +125,7 @@
 
 .tag-folder-icon-button:focus-visible {
 	outline: none;
-	box-shadow: 0 0 0 2px var(--tf-focus-ring);
+	box-shadow: var(--tf-focus-shadow);
 }
 
 .tag-folder-icon-button:disabled {

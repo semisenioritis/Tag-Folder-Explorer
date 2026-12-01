@@ -2279,7 +2279,7 @@ box-shadow: inset 0 0 0 1px var(--tf-accent);
 
 .tag-folder-card:focus-visible {
 outline: none;
-box-shadow: inset 0 0 0 2px var(--tf-focus-ring);
+box-shadow: var(--tf-focus-shadow-inset);
 }
 
 .tag-folder-card.tag-folder-selected:focus-visible {
@@ -2311,7 +2311,7 @@ box-shadow: inset 0 0 0 1px var(--tf-accent);
 
 .tag-folder-row.item-list:focus-visible {
 outline: none;
-box-shadow: inset 0 0 0 2px var(--tf-focus-ring);
+box-shadow: var(--tf-focus-shadow-inset);
 }
 
 .tag-folder-row.item-list.tag-folder-selected:focus-visible {
@@ -2458,7 +2458,7 @@ background-color: var(--tf-bg-hover);
 .legend-button:focus-visible {
 outline: none;
 opacity: 1;
-box-shadow: 0 0 0 2px var(--tf-focus-ring);
+box-shadow: var(--tf-focus-shadow);
 }
 
 	/* Nothing to show: a quiet icon and one sentence. */
@@ -2600,7 +2600,7 @@ box-shadow: inset 0 0 0 1px var(--tf-accent);
 
 .details-data-row:focus-visible {
 outline: none;
-box-shadow: inset 0 0 0 2px var(--tf-focus-ring);
+box-shadow: var(--tf-focus-shadow-inset);
 }
 
 .details-data-row.tag-folder-selected:focus-visible {

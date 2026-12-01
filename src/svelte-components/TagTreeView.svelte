@@ -813,6 +813,12 @@
 		transition: transform 100ms ease-in-out;
 	}
 
+	/* Keyboard focus on a row's label or chevron. Only :focus-visible, so mouse clicks leave no ring. */
+	.tree-item-inner:focus-visible,
+	.collapse-icon:focus-visible {
+		outline: none;
+		box-shadow: var(--tf-focus-shadow-inset);
+	}
 	.placeholder-text {
 		color: var(--tf-text-muted);
 		font-size: var(--tf-font-small);
