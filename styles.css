@@ -63,6 +63,24 @@
 	--tf-ease: ease-out;
 }
 
+/* Icons. Obsidian sizes its icons from --icon-size and --icon-stroke; these classes set both from tokens. */
+.tag-folder-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: inherit;
+}
+
+.tag-folder-icon-s {
+	--icon-size: var(--tf-icon-s);
+	--icon-stroke: var(--tf-icon-stroke-s);
+}
+
+.tag-folder-icon-xl {
+	--icon-size: var(--tf-icon-xl);
+	--icon-stroke: var(--tf-icon-stroke-xl);
+}
+
 /* Legend swatch: a colored dot. The color comes from --tf-swatch, set per element from a legend name. */
 .tag-folder-swatch {
 	background-color: var(--tf-swatch, transparent);
