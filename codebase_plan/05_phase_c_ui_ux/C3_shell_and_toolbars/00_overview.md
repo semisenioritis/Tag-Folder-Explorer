@@ -23,9 +23,9 @@ Left panel          Main column                                              Rig
 ```
 
 - **Navigation row** (about 36 px): back, forward, parent, the path bar, refresh. The home button becomes the first segment of the path bar (the vault name) and keeps its action.
-- **Action row** (about 32 px): create and rename on the left; sort and view mode, then delete, on the right. The "Options:" label is gone.
+- **Action row** (36 px, raised from 32 px after review): create and rename on the left; sort and view mode, then delete, on the right. The "Options:" label is gone.
 - **Status line** (about 24 px).
-- Fixed chrome: 92 px, down from 110 px. The single-row alternative was dropped by the owner (D-61).
+- Fixed chrome: 96 px, down from 110 px. The status line is right-aligned. The single-row alternative was dropped by the owner (D-61).
 
 ## Tasks
 
@@ -46,7 +46,7 @@ After C3-02, the owner reviews captures S1, S6, and S9 against the native refere
 - At most two background tiers in the shell. No gradients.
 - One divider style between regions; no double borders.
 - All toolbar controls are `<button>` elements with a tooltip.
-- Fixed chrome height in the main column is 92 px or less .
+- Fixed chrome height in the main column is 96 px or less.
 - Resize handles show a line on hover.
 - `check:ui` reports zero hits in `TagExplorer.svelte` and `BottomStatusBar.svelte`.
 

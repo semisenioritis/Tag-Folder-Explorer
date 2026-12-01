@@ -742,8 +742,8 @@
 		left: 0;
 		width: 100%;
 		height: 100%;
-		background-color: var(--background-primary);
-		opacity: 0.3;
+		/* Only the scrim is see-through. The spinner and the text stay fully visible. */
+		background-color: color-mix(in srgb, var(--tf-bg) 70%, transparent);
 		z-index: 1000;
 		display: flex;
 		flex-direction: column;
@@ -752,18 +752,24 @@
 	}
 
 	.spinner {
-		border: 4px solid var(--background-modifier-border);
-		border-top: 4px solid var(--interactive-accent);
+		border: 2px solid var(--tf-border);
+		border-top-color: var(--tf-accent);
 		border-radius: 50%;
-		width: 40px;
-		height: 40px;
+		width: 20px;
+		height: 20px;
 		animation: spin 1s linear infinite;
 	}
 
 	.loading-text {
-		margin-top: 10px;
-		color: var(--text-normal);
-		font-weight: bold;
+		margin-top: var(--tf-gap-2);
+		color: var(--tf-text-muted);
+		font-size: var(--tf-font-small);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.spinner {
+			animation: none;
+		}
 	}
 
 	@keyframes spin {
