@@ -101,7 +101,7 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Toggle Pin`)
+					.setTitle(filePinnedStatuses[item.path] ? `Unpin` : `Pin`)
 					.setIcon("pin")
 					.onClick(async () => {
 						reportResult(await controller?.cyclePinnedOfFile(item.path, currentPath));
@@ -143,9 +143,10 @@
 			//     })
 			// );
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Copy File To...`)
+					.setTitle(`Copy to...`)
 					.setIcon("clipboard-plus")
 					.onClick(async () => {
 						await controller!.triggerCopyModal(type, item.path, currentPath);
@@ -154,7 +155,7 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Move File To...`)
+					.setTitle(`Move to...`)
 					.setIcon("file-symlink")
 					.onClick(async () => {
 						await controller!.triggerMoveModal(type, item.path, currentPath);
@@ -163,26 +164,29 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Reveal File`)
+					.setTitle(`Reveal in file explorer`)
 					.setIcon("file-search-corner")
 					.onClick(async () => {
 						await controller!.revealFileInNavigation(item.path);
 					}),
 			);
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Rename File`)
+					.setTitle(`Rename`)
 					.setIcon("text-cursor-input")
 					.onClick(async () => {
 						await controller!.triggerRenameModal(type, item.path, currentPath);
 					}),
 			);
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Remove File`)
+					.setTitle(`Remove`)
 					.setIcon("trash-2")
+					.setWarning(true)
 					.onClick(async () => {
 						await controller!.triggerDeleteModal(type, item.path, currentPath);
 					}),
@@ -205,7 +209,7 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Toggle Pin`)
+					.setTitle(getFolderPinnedStatus(item as frontendFolder) ? `Unpin` : `Pin`)
 					.setIcon("pin")
 					.onClick(async () => {
 						reportResult(await controller?.cyclePinnedOfFolder(item.path));
@@ -242,9 +246,10 @@
 			//     })
 			// );
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Copy Folder To...`)
+					.setTitle(`Copy to...`)
 					.setIcon("clipboard-plus")
 					.onClick(async () => {
 						await controller!.triggerCopyModal(type, item.path, currentPath);
@@ -253,7 +258,7 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Move Folder To...`)
+					.setTitle(`Move to...`)
 					.setIcon("folder-symlink")
 					.onClick(async () => {
 						await controller!.triggerMoveModal(type, item.path, currentPath);
@@ -262,26 +267,29 @@
 
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Dulpicate Folder`)
+					.setTitle(`Duplicate`)
 					.setIcon("folder-plus")
 					.onClick(async () => {
 						reportResult(await controller!.recreateFolder(item.path, currentPath));
 					}),
 			);
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Rename Folder`)
+					.setTitle(`Rename`)
 					.setIcon("text-cursor-input")
 					.onClick(async () => {
 						await controller!.triggerRenameModal(type, item.path, currentPath);
 					}),
 			);
 
+			menu.addSeparator();
 			menu.addItem((menuItem) =>
 				menuItem
-					.setTitle(`Delete Folder`)
+					.setTitle(`Delete`)
 					.setIcon("trash-2")
+					.setWarning(true)
 					.onClick(async () => {
 						await controller!.triggerDeleteModal(type, item.path, currentPath);
 					}),
@@ -896,7 +904,7 @@
 										class:tag-folder-selected={isSelected("folder", child.path)}
 										role="button"
 										tabindex="0"
-										title={child.path}
+										use:tooltip={child.path}
 										onclick={(e) =>
 											handleItemClick(e, handleFolderClick, child)}
 										oncontextmenu={(e) => handleContextMenu(e, "folder", child)}
@@ -1538,7 +1546,7 @@
 												style={`grid-template-columns: ${detailsGridTemplate};`}
 												role="row"
 												tabindex="0"
-												title={child.path}
+												use:tooltip={child.path}
 												onclick={(e) =>
 													handleItemClick(e, handleFolderClick, child)}
 												oncontextmenu={(e) =>
@@ -1707,7 +1715,7 @@
 													style={`grid-template-columns: ${detailsGridTemplate};`}
 													role="row"
 													tabindex="0"
-													title={file.path}
+													use:tooltip={file.path}
 													onclick={(e) =>
 														handleItemClick(e, handleFileClick, file)}
 													oncontextmenu={(e) =>
@@ -1875,7 +1883,7 @@
 												style={`grid-template-columns: ${detailsGridTemplate};`}
 												role="row"
 												tabindex="0"
-												title={child.path}
+												use:tooltip={child.path}
 												onclick={(e) =>
 													handleItemClick(e, handleFolderClick, child)}
 												oncontextmenu={(e) =>
@@ -2044,7 +2052,7 @@
 													style={`grid-template-columns: ${detailsGridTemplate};`}
 													role="row"
 													tabindex="0"
-													title={file.path}
+													use:tooltip={file.path}
 													onclick={(e) =>
 														handleItemClick(e, handleFileClick, file)}
 													oncontextmenu={(e) =>
