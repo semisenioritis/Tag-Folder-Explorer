@@ -10,8 +10,7 @@
 		"no-px-font": 11
 	},
 	"src/svelte-components/TagExplorer.svelte": {
-		"no-static-style": 1,
-		"no-px-font": 2
+		"no-px-font": 1
 	},
 	"src/svelte-components/TagTreeView.svelte": {
 		"no-px-font": 1
