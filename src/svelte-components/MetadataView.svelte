@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from "./Icon.svelte";
+	import { tooltip } from "./tooltip";
 	import type { ControllerInterface } from "../controllerInterface";
 	import { MESSAGES } from "../utils/messages";
 	import { notifyError, notifyInfo, reportResult } from "../utils/notify";
@@ -273,7 +274,7 @@
 					class="raindrop-button-internal"
 					type="button"
 					onclick={() => handleRaindropButtonClick(raindropUrlValue)}
-					title="Raindrop.io"
+					use:tooltip={"Raindrop.io"}
 				>
 					<span class="raindrop-text">Raindrop.io</span>
 					<Icon name="cloud" />
@@ -455,7 +456,7 @@
 														class="tag-pill"
 														type="button"
 														onclick={() => handleTagClick(tag)}
-														title={`#${tag}`}
+														use:tooltip={`#${tag}`}
 													>
 														#{tag}
 													</button>
