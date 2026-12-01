@@ -8,20 +8,20 @@
 		"no-pasted-svg": 2
 	},
 	"src/svelte-components/MainView.svelte": {
-		"no-color-literal": 14,
+		"no-color-literal": 13,
 		"no-pasted-svg": 24,
 		"no-static-style": 12,
 		"no-title-tooltip": 6,
 		"no-px-font": 9
 	},
 	"src/svelte-components/MetadataView.svelte": {
-		"no-color-literal": 3,
+		"no-color-literal": 2,
 		"no-pasted-svg": 4,
 		"no-title-tooltip": 2,
 		"no-px-font": 11
 	},
 	"src/svelte-components/TagExplorer.svelte": {
-		"no-color-literal": 7,
+		"no-color-literal": 1,
 		"no-pasted-svg": 25,
 		"no-static-style": 22,
 		"no-title-tooltip": 8,

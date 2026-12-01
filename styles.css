@@ -63,6 +63,12 @@
 	--tf-ease: ease-out;
 }
 
+/* Legend swatch: a colored dot. The color comes from --tf-swatch, set per element from a legend name. */
+.tag-folder-swatch {
+	background-color: var(--tf-swatch, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-normal) 25%, transparent);
+}
+
 body.tag-folder-hide-metadata .metadata-property[data-property-key^="🏷-"] {
 	display: none;
 }

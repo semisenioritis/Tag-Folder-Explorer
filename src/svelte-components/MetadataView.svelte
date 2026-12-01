@@ -15,7 +15,6 @@
 		fieldsToSkip?: string;
 		controller: ControllerInterface | null | undefined;
 		model: ModelInterface | null | undefined;
-		colorDictionary: Record<string, string>;
 		getColorForName: (name: string) => string;
 	}
 
@@ -28,7 +27,6 @@
 		fieldsToSkip = "",
 		controller,
 		model,
-		colorDictionary,
 		getColorForName,
 	}: Props = $props();
 
@@ -365,8 +363,8 @@
 									<div class="legend-item">
 										<span class="legend-icon" data-legend-color={color}>
 											<span
-												class="circle"
-												style="background-color: {getColorForName(color)};"
+												class="circle tag-folder-swatch"
+												style:--tf-swatch={getColorForName(color) || null}
 											></span>
 										</span>
 										<!-- <span class="legend-label">{label}</span> -->
@@ -728,7 +726,6 @@
 		width: 16px;
 		height: 16px;
 		border-radius: 50%;
-		border: 1px solid #333;
 	}
 	.legend-label {
 		color: var(--text-normal);

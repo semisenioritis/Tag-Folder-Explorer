@@ -19,7 +19,6 @@
 		refreshKey?: number; // Key to force re-derivation of mainViewData
 		controller: ControllerInterface | null | undefined;
 		model: ModelInterface | null | undefined;
-		colorDictionary: Record<string, string>;
 		getColorForName: (name: string) => string;
 		onItemDrop: (
 			sourceType: "folder" | "file",
@@ -42,7 +41,6 @@
 		refreshKey = 0,
 		controller,
 		model,
-		colorDictionary,
 		getColorForName,
 		onItemDrop,
 		mainViewSortFlag,
@@ -934,11 +932,9 @@
 										<div class="label-blocks">{child.name}</div>
 										{#if currentPath !== ""}
 											<button
-												class="legend-button circle"
+												class="legend-button circle tag-folder-swatch"
 												class:hidden={getFolderButtonColor(child) === ""}
-												style="background-color: {getColorForName(
-													getFolderButtonColor(child),
-												)}"
+												style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 												onclick={(e) =>
 													handleLegendActionButtonClickFolder(
 														e,
@@ -1037,13 +1033,11 @@
 											</div>
 											<div class="label-blocks">{file.name}</div>
 											{#if currentPath !== ""}
-												<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+												<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 												<button
-													class="legend-button circle"
+													class="legend-button circle tag-folder-swatch"
 													class:hidden={!fileButtonColors[file.path]}
-													style="background-color: {fileButtonColors[
-														file.path
-													] ?? ''}"
+													style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 													onclick={(e) =>
 														handleLegendActionButtonClickFile(
 															e,
@@ -1157,11 +1151,9 @@
 										<div class="label-blocks">{child.name}</div>
 										{#if currentPath !== ""}
 											<button
-												class="legend-button circle"
+												class="legend-button circle tag-folder-swatch"
 												class:hidden={getFolderButtonColor(child) === ""}
-												style="background-color: {getColorForName(
-													getFolderButtonColor(child),
-												)}"
+												style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 												onclick={(e) =>
 													handleLegendActionButtonClickFolder(
 														e,
@@ -1260,13 +1252,11 @@
 											</div>
 											<div class="label-blocks">{file.name}</div>
 											{#if currentPath !== ""}
-												<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+												<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 												<button
-													class="legend-button circle"
+													class="legend-button circle tag-folder-swatch"
 													class:hidden={!fileButtonColors[file.path]}
-													style="background-color: {fileButtonColors[
-														file.path
-													] ?? ''}"
+													style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 													onclick={(e) =>
 														handleLegendActionButtonClickFile(
 															e,
@@ -1377,11 +1367,9 @@
 										<div class="label-list">{child.name}</div>
 										{#if currentPath !== ""}
 											<button
-												class="legend-button circle"
+												class="legend-button circle tag-folder-swatch"
 												class:hidden={getFolderButtonColor(child) === ""}
-												style="background-color: {getColorForName(
-													getFolderButtonColor(child),
-												)}"
+												style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 												onclick={(e) =>
 													handleLegendActionButtonClickFolder(
 														e,
@@ -1480,13 +1468,11 @@
 											</div>
 											<div class="label-list">{file.name}</div>
 											{#if currentPath !== ""}
-												<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+												<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 												<button
-													class="legend-button circle"
+													class="legend-button circle tag-folder-swatch"
 													class:hidden={!fileButtonColors[file.path]}
-													style="background-color: {fileButtonColors[
-														file.path
-													] ?? ''}"
+													style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 													onclick={(e) =>
 														handleLegendActionButtonClickFile(
 															e,
@@ -1600,11 +1586,9 @@
 										<div class="label-list">{child.name}</div>
 										{#if currentPath !== ""}
 											<button
-												class="legend-button circle"
+												class="legend-button circle tag-folder-swatch"
 												class:hidden={getFolderButtonColor(child) === ""}
-												style="background-color: {getColorForName(
-													getFolderButtonColor(child),
-												)}"
+												style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 												onclick={(e) =>
 													handleLegendActionButtonClickFolder(
 														e,
@@ -1703,13 +1687,11 @@
 											</div>
 											<div class="label-list">{file.name}</div>
 											{#if currentPath !== ""}
-												<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+												<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 												<button
-													class="legend-button circle"
+													class="legend-button circle tag-folder-swatch"
 													class:hidden={!fileButtonColors[file.path]}
-													style="background-color: {fileButtonColors[
-														file.path
-													] ?? ''}"
+													style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 													onclick={(e) =>
 														handleLegendActionButtonClickFile(
 															e,
@@ -1918,13 +1900,11 @@
 												>
 													{#if currentPath !== ""}
 														<button
-															class="legend-button circle details-legend"
+															class="legend-button circle tag-folder-swatch details-legend"
 															class:hidden={getFolderButtonColor(
 																child,
 															) === ""}
-															style="background-color: {getColorForName(
-																getFolderButtonColor(child),
-															)}"
+															style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 															onclick={(e) =>
 																handleLegendActionButtonClickFolder(
 																	e,
@@ -2117,15 +2097,13 @@
 														role="cell"
 													>
 														{#if currentPath !== ""}
-															<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+															<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 															<button
-																class="legend-button circle details-legend"
+																class="legend-button circle tag-folder-swatch details-legend"
 																class:hidden={!fileButtonColors[
 																	file.path
 																]}
-																style="background-color: {fileButtonColors[
-																	file.path
-																] ?? ''}"
+																style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 																onclick={(e) =>
 																	handleLegendActionButtonClickFile(
 																		e,
@@ -2325,13 +2303,11 @@
 												>
 													{#if currentPath !== ""}
 														<button
-															class="legend-button circle details-legend"
+															class="legend-button circle tag-folder-swatch details-legend"
 															class:hidden={getFolderButtonColor(
 																child,
 															) === ""}
-															style="background-color: {getColorForName(
-																getFolderButtonColor(child),
-															)}"
+															style:--tf-swatch={getColorForName(getFolderButtonColor(child)) || null}
 															onclick={(e) =>
 																handleLegendActionButtonClickFolder(
 																	e,
@@ -2524,15 +2500,13 @@
 														role="cell"
 													>
 														{#if currentPath !== ""}
-															<!-- <button class="legend-button circle" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
+															<!-- <button class="legend-button circle tag-folder-swatch" class:hidden={await getFileButtonColor(file) === ""} style="background-color: {getColorForName( await getFileButtonColor(file))}" onclick={(e) => handleLegendActionButtonClickFile(e, file.path)} ondblclick={(e) => e.stopPropagation()} aria-label="Action"></button> -->
 															<button
-																class="legend-button circle details-legend"
+																class="legend-button circle tag-folder-swatch details-legend"
 																class:hidden={!fileButtonColors[
 																	file.path
 																]}
-																style="background-color: {fileButtonColors[
-																	file.path
-																] ?? ''}"
+																style:--tf-swatch={getColorForName(fileButtonColors[file.path] ?? "") || null}
 																onclick={(e) =>
 																	handleLegendActionButtonClickFile(
 																		e,
@@ -2721,7 +2695,7 @@
 		padding: 0;
 		border: 1px solid var(--background-secondary-alt);
 		border-radius: 3px;
-		background: var(--background-secondary);
+		background: var(--tf-swatch, var(--background-secondary));
 		cursor: pointer;
 	}
 	.top-left {
@@ -2759,7 +2733,7 @@
 	}
 
 	.legend-button:hover {
-		background: var(--background-secondary-alt);
+		background: var(--tf-swatch, var(--background-secondary-alt));
 	}
 
 	.empty-state {
@@ -2774,7 +2748,6 @@
 		width: 16px;
 		height: 16px;
 		border-radius: 50%;
-		border: 1px solid #333;
 		opacity: 50%;
 		transition: opacity 0.3s ease; /* smooth fade */
 	}
