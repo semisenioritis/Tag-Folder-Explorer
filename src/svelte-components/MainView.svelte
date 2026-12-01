@@ -875,7 +875,7 @@
 		draggable="false"
 		ondragend={handleDragSessionEnd}
 		ondrop={(e) => handleBgDrop(e, "folder", mainViewData.path, mainViewData.parent ?? "")}
-		class:active={isBackgroundActive}
+		class:tag-folder-drop-zone={isBackgroundActive}
 		ondragover={(e) => handleBackgroundDragOver(e)}
 		ondragleave={handleBackgroundDragLeave}
 	>
@@ -925,7 +925,7 @@
 											)}
 										ondrop={(e) =>
 											handleDrop(e, "folder", child.path, child.parentPath)}
-										class:active={activeDropTargetKey ===
+										class:tag-folder-drop-target={activeDropTargetKey ===
 											getDropTargetKey(
 												"folder",
 												child.path,
@@ -1082,7 +1082,7 @@
 											)}
 										ondrop={(e) =>
 											handleDrop(e, "folder", child.path, child.parentPath)}
-										class:active={activeDropTargetKey ===
+										class:tag-folder-drop-target={activeDropTargetKey ===
 											getDropTargetKey(
 												"folder",
 												child.path,
@@ -1236,7 +1236,7 @@
 											)}
 										ondrop={(e) =>
 											handleDrop(e, "folder", child.path, child.parentPath)}
-										class:active={activeDropTargetKey ===
+										class:tag-folder-drop-target={activeDropTargetKey ===
 											getDropTargetKey(
 												"folder",
 												child.path,
@@ -1393,7 +1393,7 @@
 											)}
 										ondrop={(e) =>
 											handleDrop(e, "folder", child.path, child.parentPath)}
-										class:active={activeDropTargetKey ===
+										class:tag-folder-drop-target={activeDropTargetKey ===
 											getDropTargetKey(
 												"folder",
 												child.path,
@@ -1573,7 +1573,7 @@
 														child.path,
 														child.parentPath,
 													)}
-												class:active={activeDropTargetKey ===
+												class:tag-folder-drop-target={activeDropTargetKey ===
 													getDropTargetKey(
 														"folder",
 														child.path,
@@ -1910,7 +1910,7 @@
 														child.path,
 														child.parentPath,
 													)}
-												class:active={activeDropTargetKey ===
+												class:tag-folder-drop-target={activeDropTargetKey ===
 													getDropTargetKey(
 														"folder",
 														child.path,
@@ -2206,6 +2206,7 @@
 					{/if}
 				{:else}
 					<div class="empty-state">
+						<Icon name="folder-open" size="xl" />
 						<p>No data available for this path</p>
 					</div>
 				{/if}
@@ -2452,38 +2453,41 @@ opacity: 1;
 box-shadow: 0 0 0 2px var(--tf-focus-ring);
 }
 
-
-
-
-
-
+	/* Nothing to show: a quiet icon and one sentence. */
 	.empty-state {
-		padding: 40px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--tf-gap-3);
+		padding: var(--tf-gap-6) var(--tf-gap-4);
+		color: var(--tf-text-faint);
 		text-align: center;
-		color: var(--text-muted);
-		font-size: 14px;
+		--icon-size: var(--icon-xl);
 	}
 
-
-
-
-
-
-
-
-
-
-
-	.active {
-		background-color: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
-		border: 1px solid color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+	.empty-state p {
+		margin: 0;
+		color: var(--tf-text-muted);
+		font-size: var(--tf-font-small);
 	}
 
+	/* A card or row a drag would drop onto. An outline, so nothing changes size. */
+	.tag-folder-drop-target {
+		background: var(--tf-bg-selected);
+		outline: 1px solid var(--tf-accent);
+		outline-offset: -1px;
+	}
+
+	/* Dropping on empty space in the folder drops into the folder itself. */
+	.tag-folder-drop-zone {
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tf-accent) 50%, transparent);
+	}
+
+	/* Between pinned items and the rest. */
 	.section-divider {
-		height: 5px;
-		background: #ffffff0a;
-		margin: 20px;
-		border-radius: 10px;
+		height: 1px;
+		margin: var(--tf-gap-3) 0;
+		background-color: var(--tf-divider);
 	}
 
 	.details-view-container {

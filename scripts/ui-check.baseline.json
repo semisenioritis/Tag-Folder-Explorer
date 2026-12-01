@@ -1,8 +1,6 @@
 {
 	"src/svelte-components/MainView.svelte": {
-		"no-color-literal": 1,
-		"no-title-tooltip": 5,
-		"no-px-font": 1
+		"no-title-tooltip": 5
 	},
 	"src/svelte-components/MetadataView.svelte": {
 		"no-color-literal": 2,
