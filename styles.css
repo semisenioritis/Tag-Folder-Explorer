@@ -1,6 +1,66 @@
-/* View root. Obsidian gives a view's content element padding of 12px 12px 32px; the panes fill the tab instead. */
+/*
+ * View root and design tokens.
+ * Obsidian gives a view's content element padding of 12px 12px 32px; the panes fill the tab instead.
+ * Every --tf-* token maps to an Obsidian variable, so themes and the user's accent color reach the plugin.
+ * Defined on the view root only, so nothing leaks into the rest of Obsidian. See docs/ui-design-language.md.
+ */
 .tag-folder-explorer {
 	padding: 0;
+
+	/* Surfaces */
+	--tf-bg: var(--background-primary);
+	--tf-bg-panel: var(--background-secondary);
+	--tf-bg-hover: var(--nav-item-background-hover, var(--background-modifier-hover));
+	--tf-bg-active: var(--nav-item-background-active, var(--background-modifier-active-hover));
+	--tf-bg-selected: var(--nav-item-background-selected, var(--background-modifier-hover));
+	--tf-divider: var(--divider-color);
+	--tf-border: var(--background-modifier-border);
+	--tf-focus-ring: var(--background-modifier-border-focus);
+
+	/* Text and accent */
+	--tf-text: var(--text-normal);
+	--tf-text-muted: var(--text-muted);
+	--tf-text-faint: var(--text-faint);
+	--tf-accent: var(--interactive-accent);
+	--tf-accent-text: var(--text-accent);
+	--tf-danger: var(--text-error);
+	--tf-success: var(--text-success);
+
+	/* Shape and space */
+	--tf-radius-control: var(--clickable-icon-radius, var(--radius-s));
+	--tf-radius-s: var(--radius-s);
+	--tf-radius-m: var(--radius-m);
+	--tf-gap-1: var(--size-4-1);
+	--tf-gap-2: var(--size-4-2);
+	--tf-gap-3: var(--size-4-3);
+	--tf-gap-4: var(--size-4-4);
+	--tf-gap-5: var(--size-4-5);
+	--tf-gap-6: var(--size-4-6);
+
+	/* Type */
+	--tf-font-smaller: var(--font-ui-smaller);
+	--tf-font-small: var(--font-ui-small);
+	--tf-font-medium: var(--font-ui-medium);
+	--tf-weight-medium: var(--font-medium);
+	--tf-weight-semibold: var(--font-semibold);
+
+	/* Glyphs (--icon-m equals --icon-s in current Obsidian, so only two sizes are used) */
+	--tf-icon-s: var(--icon-s);
+	--tf-icon-xl: var(--icon-xl);
+	--tf-icon-stroke-s: var(--icon-s-stroke-width);
+	--tf-icon-stroke-xl: var(--icon-xl-stroke-width);
+
+	/* Legend palette: the stored color names map to Obsidian's palette */
+	--tf-legend-red: var(--color-red);
+	--tf-legend-orange: var(--color-orange);
+	--tf-legend-yellow: var(--color-yellow);
+	--tf-legend-green: var(--color-green);
+	--tf-legend-blue: var(--color-blue);
+	--tf-legend-purple: var(--color-purple);
+
+	/* Motion (Obsidian documents no variable for this) */
+	--tf-duration: 120ms;
+	--tf-ease: ease-out;
 }
 
 body.tag-folder-hide-metadata .metadata-property[data-property-key^="🏷-"] {
