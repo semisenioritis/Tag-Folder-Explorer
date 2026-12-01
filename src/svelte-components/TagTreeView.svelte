@@ -10,6 +10,10 @@
 	// Props
 	interface Props {
 		currentPath: string;
+		/** What the user has selected, for the highlight. Set by the explorer. */
+		focusedObjectType?: "folder" | "file";
+		focusedObjectPath?: string;
+		focusedObjectParent?: string;
 		onUpdate: (newPath: string) => void; // Add function signature
 		onFocusChange?: (type: "folder" | "file", path: string, parentpath: string) => void; // Handler for focus changes
 		refreshKey?: number;
@@ -33,6 +37,9 @@
 
 	let {
 		currentPath,
+		focusedObjectType,
+		focusedObjectPath,
+		focusedObjectParent,
 		onUpdate,
 		onFocusChange,
 		refreshKey,
@@ -73,6 +80,17 @@
 		void refreshKey;
 		treeData = model!.getleftSidebarTree(treeViewSortFlag).tree as SerializedTreeData;
 	});
+
+	// Highlight helpers. The current folder gets Obsidian's is-active look; a selected item gets a fill.
+	function isFolderSelected(path: string): boolean {
+		return focusedObjectType === "folder" && focusedObjectPath === path && path !== currentPath;
+	}
+
+	/** parent is given for rows inside a tag folder, so a note filed under several tags marks only the one that was clicked. */
+	function isFileSelected(path: string, parent?: string): boolean {
+		if (focusedObjectType !== "file" || focusedObjectPath !== path) return false;
+		return parent === undefined || focusedObjectParent === undefined || focusedObjectParent === parent;
+	}
 
 	function toggleTag(path: string) {
 		if (expandedTags.has(path)) {
@@ -385,7 +403,9 @@
 			ondragstart={(e) => handleDragStart(e, "folder", node.path, parentPath)}
 			ondragover={handleDragOver}
 			ondrop={(e) => handleDrop(e, "folder", node.path, parentPath)}
-			class:active={activeIndex === `${level}_${index}`}
+			class:tag-folder-drop-target={activeIndex === `${level}_${index}`}
+			class:is-active={node.path === currentPath}
+			class:tag-folder-selected={isFolderSelected(node.path)}
 			ondragenter={() => handleDragEnter(index, level)}
 			ondragleave={(e) => handleDragLeave(e, index)}
 			aria-label={node.path}
@@ -418,7 +438,6 @@
 		{#if isExpanded(node.path)}
 			<div
 				class="tree-item-children nav-folder-children"
-				class:active={activeIndex === `${level}_${index}`}
 			>
 				<!-- Render child tags -->
 				{#if node.children && node.children.length > 0}
@@ -434,6 +453,7 @@
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
 							<div
 								class="tree-item-self nav-file-title tappable is-clickable"
+								class:tag-folder-selected={isFileSelected(file.path, node.path)}
 								data-path={file.path}
 								role="button"
 								tabindex="0"
@@ -475,7 +495,7 @@
 					ondrop={(e) => handleRootDrop(e, "folder", "")}
 					onclick={() => toggleTag(ROOT_TAGS_NODE_PATH)}
 					onkeydown={(e) => e.key === "Enter" && toggleTag(ROOT_TAGS_NODE_PATH)}
-					class:active={isRootActive === true}
+					class:tag-folder-drop-target={isRootActive === true}
 					ondragenter={() => handleDragEnterRoot()}
 					ondragleave={(e) => handleDragLeaveRoot(e)}
 				>
@@ -514,7 +534,7 @@
 						ondrop={(e) => handleUntaggedDrop(e, "folder", "")}
 						onclick={() => toggleTag("__untagged__")}
 						onkeydown={(e) => e.key === "Enter" && toggleTag("__untagged__")}
-						class:active={isUntaggedActive === true}
+						class:tag-folder-drop-target={isUntaggedActive === true}
 						ondragenter={() => handleDragEnterUntagged()}
 						ondragleave={(e) => handleDragLeaveUntagged(e)}
 					>
@@ -535,13 +555,13 @@
 					{#if isExpanded("__untagged__")}
 						<div
 							class="tree-item-children nav-folder-children"
-							class:active={isUntaggedActive === true}
 						>
 							{#each treeData.untaggedFiles as file}
 								<div class="tree-item nav-file">
 									<!-- svelte-ignore a11y_no_static_element_interactions -->
 									<div
 										class="tree-item-self nav-file-title tappable is-clickable"
+										class:tag-folder-selected={isFileSelected(file.path)}
 										data-path={file.path}
 										role="button"
 										tabindex="0"
@@ -582,7 +602,7 @@
 						ondrop={(e) => handleUntaggedDrop(e, "folder", "")}
 						onclick={() => toggleTag("__untagged__")}
 						onkeydown={(e) => e.key === "Enter" && toggleTag("__untagged__")}
-						class:active={isUntaggedActive === true}
+						class:tag-folder-drop-target={isUntaggedActive === true}
 						ondragenter={() => handleDragEnterUntagged()}
 						ondragleave={(e) => handleDragLeaveUntagged(e)}
 					>
@@ -603,13 +623,13 @@
 					{#if isExpanded("__untagged__")}
 						<div
 							class="tree-item-children nav-folder-children"
-							class:active={isUntaggedActive === true}
 						>
 							{#each treeData.untaggedFiles as file}
 								<div class="tree-item nav-file">
 									<!-- svelte-ignore a11y_no_static_element_interactions -->
 									<div
 										class="tree-item-self nav-file-title tappable is-clickable"
+										class:tag-folder-selected={isFileSelected(file.path)}
 										data-path={file.path}
 										role="button"
 										tabindex="0"
@@ -709,6 +729,7 @@
 									<!-- svelte-ignore a11y_no_static_element_interactions -->
 									<div
 										class="tree-item-self nav-file-title tappable is-clickable"
+										class:tag-folder-selected={isFileSelected(file.path)}
 										data-path={file.path}
 										role="button"
 										tabindex="0"
@@ -807,8 +828,15 @@
 		font-weight: var(--tf-weight-medium);
 	}
 
-	.active {
-		background-color: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
-		border: 1px solid color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+	/* A row that a drag would drop onto. Drawn with an outline, so the row does not change size. */
+	.tag-folder-drop-target {
+		background-color: var(--tf-bg-selected);
+		outline: 1px solid var(--tf-accent);
+		outline-offset: -1px;
+	}
+
+	/* The item the toolbar acts on (rename, delete). The open folder uses Obsidian's is-active look. */
+	.tag-folder-selected {
+		background-color: var(--tf-bg-selected);
 	}
 </style>
