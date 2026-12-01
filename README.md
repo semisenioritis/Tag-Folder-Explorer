@@ -202,7 +202,7 @@ The plugin makes no network requests of its own. The Raindrop.io link field only
 5. Before a release, run through [docs/manual-test-checklist.md](docs/manual-test-checklist.md) in a test vault.
 6. (Optional) Use the [Hot-Reload plugin](https://github.com/pjeby/hot-reload) to refresh Obsidian when the source changes.
 
-Design notes: [architecture](docs/architecture.md), [lock design](docs/lock-design.md) and [rollback design](docs/rollback-design.md).
+Design notes: [architecture](docs/architecture.md), [UI design language](docs/ui-design-language.md), [lock design](docs/lock-design.md) and [rollback design](docs/rollback-design.md).
 
 ## License
 
