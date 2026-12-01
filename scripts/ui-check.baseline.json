@@ -1,8 +1,4 @@
 {
-	"styles.css": {
-		"no-unprefixed-global": 6,
-		"no-obsidian-class-rule": 6
-	},
 	"src/svelte-components/BottomStatusBar.svelte": {
 		"no-color-literal": 2,
 		"no-pasted-svg": 2

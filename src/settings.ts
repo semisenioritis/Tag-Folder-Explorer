@@ -149,9 +149,9 @@ export class TagFolderSettingTab extends PluginSettingTab {
 					.then((t) => {
 						const control = t.inputEl.closest(".setting-item-control");
 						if (control?.instanceOf(HTMLElement)) {
-							control.addClass("setting-item-control-wide");
+							control.addClass("tag-folder-setting-wide");
 						}
-						t.inputEl.addClass("setting-item-data-contents");
+						t.inputEl.addClass("tag-folder-setting-textarea");
 					})
 					.setValue(this.plugin.settings.folderPathsToSkip)
 					.onChange(async (value) => {
@@ -198,9 +198,9 @@ export class TagFolderSettingTab extends PluginSettingTab {
 					.then((t) => {
 						const control = t.inputEl.closest(".setting-item-control");
 						if (control?.instanceOf(HTMLElement)) {
-							control.addClass("setting-item-control-wide");
+							control.addClass("tag-folder-setting-wide");
 						}
-						t.inputEl.addClass("setting-item-data-contents");
+						t.inputEl.addClass("tag-folder-setting-textarea");
 					})
 					.setValue(this.plugin.settings.fieldsToSkip)
 					.onChange(async (value) => {
