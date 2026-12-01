@@ -171,7 +171,7 @@ flowchart TB
 | Borrow | Structures Obsidian draws well | A short class list, each with a token fallback (below) |
 | Own | What makes the plugin recognizable | Three-pane layout, path bar, card grid and details table, pin and legend markers, metadata panel, and the rule "tag folders carry the accent, notes are neutral" (D-62) |
 
-**Token layer.** About 30 tokens, defined once on `.tag-folder-explorer` and never on `body` or `:root`. Each maps to an Obsidian variable. Only `--tf-duration` (120ms) and `--tf-ease` (ease-out) are constants.
+**Token layer.** About 30 tokens, defined once on `.tag-folder-explorer` and never on `body` or `:root`. Each maps to an Obsidian variable (`--tf-font-title` is a `calc()` over `--font-ui-medium`). Only `--tf-duration` (120ms) and `--tf-ease` (ease-out) are constants.
 
 | Token group | Maps to |
 |---|---|
@@ -183,6 +183,7 @@ flowchart TB
 | Radii: `--tf-radius-control`, `-s`, `-m` | `--clickable-icon-radius`, `--radius-s`, `--radius-m` |
 | Space: `--tf-gap-1` to `--tf-gap-6` | `--size-4-1` to `--size-4-6` |
 | Type: `--tf-font-smaller`, `-small`, `-medium`, `--tf-weight-*` | `--font-ui-*`, `--font-medium`, `--font-semibold` |
+| Title type: `--tf-font-title` | `calc(var(--font-ui-medium) * 1.2)`, used only for the metadata header name (semibold, `--tf-text`) |
 | Glyphs: `--tf-icon-s`, `-xl` and `--tf-icon-stroke-s`, `-xl` | `--icon-s`, `--icon-xl`, `--icon-s-stroke-width`, `--icon-xl-stroke-width` (`--icon-m` is not used) |
 | Legend: `--tf-legend-red` to `-purple` | `--color-red` to `--color-purple` (D-60) |
 

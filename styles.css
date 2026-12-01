@@ -45,6 +45,7 @@
 	--tf-font-smaller: var(--font-ui-smaller);
 	--tf-font-small: var(--font-ui-small);
 	--tf-font-medium: var(--font-ui-medium);
+	--tf-font-title: calc(var(--font-ui-medium) * 1.2);
 	--tf-weight-medium: var(--font-medium);
 	--tf-weight-semibold: var(--font-semibold);
 

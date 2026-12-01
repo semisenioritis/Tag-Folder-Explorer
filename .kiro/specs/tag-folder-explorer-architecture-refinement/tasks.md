@@ -575,6 +575,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 20.5 Add the token layer and `npm run check:ui` (C1-02)
     - Define the `--tf-*` tokens once on `.tag-folder-explorer`, each mapped to an Obsidian variable (only `--tf-duration` and `--tf-ease` are constants); add `scripts/check-ui.mjs` and the `check:ui` script with a stored baseline (dev tool outside the bundle, D-72)
+    - Include `--tf-font-title` (`calc(var(--font-ui-medium) * 1.2)`), added to `docs/ui-design-language.md` for the metadata header name; it is a `calc()` over an Obsidian variable, not a constant
     - Acceptance: `npm run check:ui` runs and reports the baseline; tokens resolve in DevTools inside the view
     - _Requirements: 21.9, 21.10, 21.28_
 
@@ -679,7 +680,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 20.23 Make the metadata header compact (C6-01), owner review gate
     - Script touch: markup of the three hero blocks in `MetadataView.svelte`; no logic
-    - Compact flat header with glyph, name and path in place of the gradient tile (D-63, decided)
+    - Compact flat header with glyph, name and path in place of the gradient tile (D-63, decided); the name uses `--tf-font-title` (1.2 x `--font-ui-medium`), semibold, `--tf-text`, per `docs/ui-design-language.md`
     - Gate: after this task the owner reviews a before and after capture of the hero (D-63)
     - Acceptance: header height 56 px or less at all panel widths; works for a 90-character name and the home state
     - _Requirements: 21.25_
