@@ -8,8 +8,5 @@
 		"no-color-literal": 2,
 		"no-title-tooltip": 2,
 		"no-px-font": 11
-	},
-	"src/svelte-components/TagTreeView.svelte": {
-		"no-px-font": 1
 	}
 }
