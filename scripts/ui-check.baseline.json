@@ -1,30 +1,21 @@
 {
-	"src/svelte-components/BottomStatusBar.svelte": {
-		"no-color-literal": 2,
-		"no-pasted-svg": 2
-	},
 	"src/svelte-components/MainView.svelte": {
-		"no-color-literal": 13,
-		"no-pasted-svg": 24,
-		"no-static-style": 12,
+		"no-color-literal": 1,
 		"no-title-tooltip": 6,
 		"no-px-font": 9
 	},
 	"src/svelte-components/MetadataView.svelte": {
 		"no-color-literal": 2,
-		"no-pasted-svg": 4,
 		"no-title-tooltip": 2,
 		"no-px-font": 11
 	},
 	"src/svelte-components/TagExplorer.svelte": {
 		"no-color-literal": 1,
-		"no-pasted-svg": 24,
-		"no-static-style": 21,
+		"no-static-style": 1,
 		"no-title-tooltip": 8,
 		"no-px-font": 3
 	},
 	"src/svelte-components/TagTreeView.svelte": {
-		"no-pasted-svg": 7,
 		"no-px-font": 1
 	}
 }

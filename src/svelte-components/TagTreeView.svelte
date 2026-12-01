@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from "./Icon.svelte";
 
 	import { openFileInNewTab, openTagExplorerInNewTab } from "../windows";
 	import { logger } from "../utils/logger";
@@ -397,20 +398,7 @@
 				onclick={() => toggleTag(node.path)}
 				onkeydown={(e) => e.key === "Enter" && toggleTag(node.path)}
 			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="24"
-					height="24"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					class="svg-icon right-triangle"
-				>
-					<path d="M3 8L12 17L21 8"></path>
-				</svg>
+				<Icon name="right-triangle" size="inherit" />
 			</div>
 			<div
 				class="tree-item-inner nav-folder-title-content my-tree"
@@ -495,20 +483,7 @@
 						class="tree-item-icon collapse-icon"
 						class:is-collapsed={!isExpanded(ROOT_TAGS_NODE_PATH)}
 					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="24"
-							height="24"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="svg-icon right-triangle"
-						>
-							<path d="M3 8L12 17L21 8"></path>
-						</svg>
+						<Icon name="right-triangle" size="inherit" />
 					</div>
 					<div class="tree-item-inner nav-folder-title-content main-folder-title">
 						Tags
@@ -547,20 +522,7 @@
 							class="tree-item-icon collapse-icon"
 							class:is-collapsed={!isExpanded("__untagged__")}
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="24"
-								height="24"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								class="svg-icon right-triangle"
-							>
-								<path d="M3 8L12 17L21 8"></path>
-							</svg>
+							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
 							Untagged Files
@@ -628,20 +590,7 @@
 							class="tree-item-icon collapse-icon"
 							class:is-collapsed={!isExpanded("__untagged__")}
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="24"
-								height="24"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								class="svg-icon right-triangle"
-							>
-								<path d="M3 8L12 17L21 8"></path>
-							</svg>
+							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
 							Untagged Files
@@ -707,20 +656,7 @@
 							class="tree-item-icon collapse-icon"
 							class:is-collapsed={!isExpanded("__emptyfolders__")}
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="24"
-								height="24"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								class="svg-icon right-triangle"
-							>
-								<path d="M3 8L12 17L21 8"></path>
-							</svg>
+							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
 							Empty Folders
@@ -756,20 +692,7 @@
 							class="tree-item-icon collapse-icon"
 							class:is-collapsed={!isExpanded("__allfiles__")}
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="24"
-								height="24"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								class="svg-icon right-triangle"
-							>
-								<path d="M3 8L12 17L21 8"></path>
-							</svg>
+							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
 							All Files
@@ -824,20 +747,7 @@
 						class="tree-item-icon collapse-icon"
 						class:is-collapsed={!isExpanded("__allfolders__")}
 					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							width="24"
-							height="24"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							class="svg-icon right-triangle"
-						>
-							<path d="M3 8L12 17L21 8"></path>
-						</svg>
+						<Icon name="right-triangle" size="inherit" />
 					</div>
 					<div class="tree-item-inner nav-folder-title-content main-folder-title">
 						All Folders

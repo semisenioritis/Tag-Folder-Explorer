@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from "./Icon.svelte";
 	import type { ControllerInterface } from "../controllerInterface";
 	import { MESSAGES } from "../utils/messages";
 	import { notifyError, notifyInfo, reportResult } from "../utils/notify";
@@ -245,20 +246,7 @@
 	{#if metadataViewData.name == ""}
 		<div class="metadata-container">
 			<div class="folder-image-container">
-				<svg
-					class="folder-icon"
-					xmlns="http://www.w3.org/2000/svg"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="var(--interactive-accent)"
-					stroke-width="1"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path
-						d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
-					/>
-				</svg>
+				<Icon name="folder" size="xl" />
 			</div>
 
 			<details class="metadata-section" open>
@@ -278,20 +266,7 @@
 		{#if metadataViewData}
 			<div class="metadata-container">
 				<div class="folder-image-container">
-					<svg
-						class="folder-icon"
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="var(--interactive-accent)"
-						stroke-width="1"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path
-							d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
-						/>
-					</svg>
+					<Icon name="folder" size="xl" />
 
 					{#if raindropUrlValue != ""}
 						<div class="raindrop-button">
@@ -302,20 +277,7 @@
 								title="Raindrop.io"
 							>
 								<span class="raindrop-text">Raindrop.io</span>
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									width="18"
-									height="18"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									class="lucide lucide-cloud-icon lucide-cloud"
-								>
-									<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
-								</svg>
+								<Icon name="cloud" />
 							</button>
 						</div>
 					{/if}
@@ -401,20 +363,7 @@
 	{#if metadataViewData}
 		<div class="metadata-container">
 			<div class="folder-image-container">
-				<svg
-					class="folder-icon"
-					xmlns="http://www.w3.org/2000/svg"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="var(--interactive-accent)"
-					stroke-width="1"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path
-						d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-					/><path d="M14 2v5a1 1 0 0 0 1 1h5" />
-				</svg>
+				<Icon name="file" size="xl" />
 			</div>
 
 			<details class="metadata-section" open>
@@ -599,11 +548,14 @@
 		margin-right: 6px;
 	}
 
-	.folder-icon {
-		width: 100%;
-		height: 100%;
-		max-width: 200px;
-		max-height: 200px;
+	/* The hero glyph fills the tile. C6-01 replaces the tile. */
+	.folder-image-container {
+		color: var(--interactive-accent);
+	}
+
+	.folder-image-container :global(.tag-folder-icon) {
+		--icon-size: 100px;
+		--icon-stroke: 1px;
 	}
 
 	.metadata-section {

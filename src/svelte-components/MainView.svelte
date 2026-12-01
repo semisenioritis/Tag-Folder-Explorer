@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from "./Icon.svelte";
 	import { onDestroy } from "svelte";
 	import { logger } from "../utils/logger";
 	import { reportResult } from "../utils/notify";
@@ -912,22 +913,7 @@
 											)}
 									>
 										<div class="icon-blocks">
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="24"
-												height="24"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="#c1acec"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-folder-icon lucide-folder"
-											>
-												<path
-													d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-												/>
-											</svg>
+											<Icon name="folder" size="xl" class="tag-folder-glyph-folder" />
 										</div>
 										<div class="label-blocks">{child.name}</div>
 										{#if currentPath !== ""}
@@ -953,23 +939,7 @@
 											ondblclick={(e) => e.stopPropagation()}
 											aria-label="Pin"
 										>
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="15"
-												height="15"
-												style="opacity: 70%;"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-pin-icon lucide-pin"
-											>
-												<path d="M12 17v5" /><path
-													d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-												/>
-											</svg>
+											<Icon name="pin" />
 										</button>
 									</div>
 								{/if}
@@ -1012,24 +982,7 @@
 												)}
 										>
 											<div class="icon-blocks">
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="24"
-													height="24"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="#ffffffB0"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-file-text-icon lucide-file-text"
-												>
-													<path
-														d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-													/><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path
-														d="M10 9H8"
-													/><path d="M16 13H8" /><path d="M16 17H8" />
-												</svg>
+												<Icon name="file-text" size="xl" class="tag-folder-glyph-note" />
 											</div>
 											<div class="label-blocks">{file.name}</div>
 											{#if currentPath !== ""}
@@ -1059,23 +1012,7 @@
 												ondblclick={(e) => e.stopPropagation()}
 												aria-label="Pin"
 											>
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="15"
-													height="15"
-													style="opacity: 70%;"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-pin-icon lucide-pin"
-												>
-													<path d="M12 17v5" /><path
-														d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-													/>
-												</svg>
+												<Icon name="pin" />
 											</button>
 										</div>
 									{/if}
@@ -1131,22 +1068,7 @@
 											)}
 									>
 										<div class="icon-blocks">
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="24"
-												height="24"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="#c1acec"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-folder-icon lucide-folder"
-											>
-												<path
-													d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-												/>
-											</svg>
+											<Icon name="folder" size="xl" class="tag-folder-glyph-folder" />
 										</div>
 										<div class="label-blocks">{child.name}</div>
 										{#if currentPath !== ""}
@@ -1172,23 +1094,7 @@
 											ondblclick={(e) => e.stopPropagation()}
 											aria-label="Pin"
 										>
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="15"
-												height="15"
-												style="opacity: 70%;"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-pin-icon lucide-pin"
-											>
-												<path d="M12 17v5" /><path
-													d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-												/>
-											</svg>
+											<Icon name="pin" />
 										</button>
 									</div>
 								{/if}
@@ -1231,24 +1137,7 @@
 												)}
 										>
 											<div class="icon-blocks">
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="24"
-													height="24"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="#ffffffB0"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-file-text-icon lucide-file-text"
-												>
-													<path
-														d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-													/><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path
-														d="M10 9H8"
-													/><path d="M16 13H8" /><path d="M16 17H8" />
-												</svg>
+												<Icon name="file-text" size="xl" class="tag-folder-glyph-note" />
 											</div>
 											<div class="label-blocks">{file.name}</div>
 											{#if currentPath !== ""}
@@ -1278,23 +1167,7 @@
 												ondblclick={(e) => e.stopPropagation()}
 												aria-label="Pin"
 											>
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="15"
-													height="15"
-													style="opacity: 70%;"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-pin-icon lucide-pin"
-												>
-													<path d="M12 17v5" /><path
-														d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-													/>
-												</svg>
+												<Icon name="pin" />
 											</button>
 										</div>
 									{/if}
@@ -1347,22 +1220,7 @@
 											)}
 									>
 										<div class="icon-list">
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="24"
-												height="24"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="#c1acec"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-folder-icon lucide-folder"
-											>
-												<path
-													d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-												/>
-											</svg>
+											<Icon name="folder" size="s" class="tag-folder-glyph-folder" />
 										</div>
 										<div class="label-list">{child.name}</div>
 										{#if currentPath !== ""}
@@ -1388,23 +1246,7 @@
 											ondblclick={(e) => e.stopPropagation()}
 											aria-label="Pin"
 										>
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="15"
-												height="15"
-												style="opacity: 70%;"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-pin-icon lucide-pin"
-											>
-												<path d="M12 17v5" /><path
-													d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-												/>
-											</svg>
+											<Icon name="pin" />
 										</button>
 									</div>
 								{/if}
@@ -1447,24 +1289,7 @@
 												)}
 										>
 											<div class="icon-list">
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="24"
-													height="24"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="#ffffffB0"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-file-text-icon lucide-file-text"
-												>
-													<path
-														d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-													/><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path
-														d="M10 9H8"
-													/><path d="M16 13H8" /><path d="M16 17H8" />
-												</svg>
+												<Icon name="file-text" size="s" class="tag-folder-glyph-note" />
 											</div>
 											<div class="label-list">{file.name}</div>
 											{#if currentPath !== ""}
@@ -1494,23 +1319,7 @@
 												ondblclick={(e) => e.stopPropagation()}
 												aria-label="Pin"
 											>
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="15"
-													height="15"
-													style="opacity: 70%;"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-pin-icon lucide-pin"
-												>
-													<path d="M12 17v5" /><path
-														d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-													/>
-												</svg>
+												<Icon name="pin" />
 											</button>
 										</div>
 									{/if}
@@ -1566,22 +1375,7 @@
 											)}
 									>
 										<div class="icon-list">
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="24"
-												height="24"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="#c1acec"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-folder-icon lucide-folder"
-											>
-												<path
-													d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-												/>
-											</svg>
+											<Icon name="folder" size="s" class="tag-folder-glyph-folder" />
 										</div>
 										<div class="label-list">{child.name}</div>
 										{#if currentPath !== ""}
@@ -1607,23 +1401,7 @@
 											ondblclick={(e) => e.stopPropagation()}
 											aria-label="Pin"
 										>
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												width="15"
-												height="15"
-												style="opacity: 70%;"
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												class="lucide lucide-pin-icon lucide-pin"
-											>
-												<path d="M12 17v5" /><path
-													d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-												/>
-											</svg>
+											<Icon name="pin" />
 										</button>
 									</div>
 								{/if}
@@ -1666,24 +1444,7 @@
 												)}
 										>
 											<div class="icon-list">
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="24"
-													height="24"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="#ffffffB0"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-file-text-icon lucide-file-text"
-												>
-													<path
-														d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-													/><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path
-														d="M10 9H8"
-													/><path d="M16 13H8" /><path d="M16 17H8" />
-												</svg>
+												<Icon name="file-text" size="s" class="tag-folder-glyph-note" />
 											</div>
 											<div class="label-list">{file.name}</div>
 											{#if currentPath !== ""}
@@ -1713,23 +1474,7 @@
 												ondblclick={(e) => e.stopPropagation()}
 												aria-label="Pin"
 											>
-												<svg
-													xmlns="http://www.w3.org/2000/svg"
-													width="15"
-													height="15"
-													style="opacity: 70%;"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													class="lucide lucide-pin-icon lucide-pin"
-												>
-													<path d="M12 17v5" /><path
-														d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-													/>
-												</svg>
+												<Icon name="pin" />
 											</button>
 										</div>
 									{/if}
@@ -1811,22 +1556,7 @@
 													class="details-data-cell details-center-align"
 													role="cell"
 												>
-													<svg
-														xmlns="http://www.w3.org/2000/svg"
-														width="24"
-														height="24"
-														viewBox="0 0 24 24"
-														fill="none"
-														stroke="#c1acec"
-														stroke-width="2"
-														stroke-linecap="round"
-														stroke-linejoin="round"
-														class="lucide lucide-folder-icon lucide-folder"
-													>
-														<path
-															d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-														/>
-													</svg>
+													<Icon name="folder" size="s" class="tag-folder-glyph-folder" />
 												</div>
 												<div
 													class="details-data-cell details-center-align details-title"
@@ -1934,23 +1664,7 @@
 														ondblclick={(e) => e.stopPropagation()}
 														aria-label="Pin"
 													>
-														<svg
-															xmlns="http://www.w3.org/2000/svg"
-															width="15"
-															height="15"
-															style="opacity: 70%;"
-															viewBox="0 0 24 24"
-															fill="none"
-															stroke="currentColor"
-															stroke-width="2"
-															stroke-linecap="round"
-															stroke-linejoin="round"
-															class="lucide lucide-pin-icon lucide-pin"
-														>
-															<path d="M12 17v5" /><path
-																d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-															/>
-														</svg>
+														<Icon name="pin" />
 													</button>
 												</div>
 											</div>
@@ -1997,26 +1711,7 @@
 														class="details-data-cell details-center-align"
 														role="cell"
 													>
-														<svg
-															xmlns="http://www.w3.org/2000/svg"
-															width="24"
-															height="24"
-															viewBox="0 0 24 24"
-															fill="none"
-															stroke="#ffffffB0"
-															stroke-width="2"
-															stroke-linecap="round"
-															stroke-linejoin="round"
-															class="lucide lucide-file-text-icon lucide-file-text"
-														>
-															<path
-																d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-															/><path
-																d="M14 2v5a1 1 0 0 0 1 1h5"
-															/><path d="M10 9H8" /><path
-																d="M16 13H8"
-															/><path d="M16 17H8" />
-														</svg>
+														<Icon name="file-text" size="s" class="tag-folder-glyph-note" />
 													</div>
 													<div
 														class="details-data-cell details-center-align details-title"
@@ -2134,23 +1829,7 @@
 															ondblclick={(e) => e.stopPropagation()}
 															aria-label="Pin"
 														>
-															<svg
-																xmlns="http://www.w3.org/2000/svg"
-																width="15"
-																height="15"
-																style="opacity: 70%;"
-																viewBox="0 0 24 24"
-																fill="none"
-																stroke="currentColor"
-																stroke-width="2"
-																stroke-linecap="round"
-																stroke-linejoin="round"
-																class="lucide lucide-pin-icon lucide-pin"
-															>
-																<path d="M12 17v5" /><path
-																	d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-																/>
-															</svg>
+															<Icon name="pin" />
 														</button>
 													</div>
 												</div>
@@ -2214,22 +1893,7 @@
 													class="details-data-cell details-center-align"
 													role="cell"
 												>
-													<svg
-														xmlns="http://www.w3.org/2000/svg"
-														width="24"
-														height="24"
-														viewBox="0 0 24 24"
-														fill="none"
-														stroke="#c1acec"
-														stroke-width="2"
-														stroke-linecap="round"
-														stroke-linejoin="round"
-														class="lucide lucide-folder-icon lucide-folder"
-													>
-														<path
-															d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-														/>
-													</svg>
+													<Icon name="folder" size="s" class="tag-folder-glyph-folder" />
 												</div>
 												<div
 													class="details-data-cell details-center-align details-title"
@@ -2337,23 +2001,7 @@
 														ondblclick={(e) => e.stopPropagation()}
 														aria-label="Pin"
 													>
-														<svg
-															xmlns="http://www.w3.org/2000/svg"
-															width="15"
-															height="15"
-															style="opacity: 70%;"
-															viewBox="0 0 24 24"
-															fill="none"
-															stroke="currentColor"
-															stroke-width="2"
-															stroke-linecap="round"
-															stroke-linejoin="round"
-															class="lucide lucide-pin-icon lucide-pin"
-														>
-															<path d="M12 17v5" /><path
-																d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-															/>
-														</svg>
+														<Icon name="pin" />
 													</button>
 												</div>
 											</div>
@@ -2400,26 +2048,7 @@
 														class="details-data-cell details-center-align"
 														role="cell"
 													>
-														<svg
-															xmlns="http://www.w3.org/2000/svg"
-															width="24"
-															height="24"
-															viewBox="0 0 24 24"
-															fill="none"
-															stroke="#ffffffB0"
-															stroke-width="2"
-															stroke-linecap="round"
-															stroke-linejoin="round"
-															class="lucide lucide-file-text-icon lucide-file-text"
-														>
-															<path
-																d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-															/><path
-																d="M14 2v5a1 1 0 0 0 1 1h5"
-															/><path d="M10 9H8" /><path
-																d="M16 13H8"
-															/><path d="M16 17H8" />
-														</svg>
+														<Icon name="file-text" size="s" class="tag-folder-glyph-note" />
 													</div>
 													<div
 														class="details-data-cell details-center-align details-title"
@@ -2537,23 +2166,7 @@
 															ondblclick={(e) => e.stopPropagation()}
 															title="Pin"
 														>
-															<svg
-																xmlns="http://www.w3.org/2000/svg"
-																width="15"
-																height="15"
-																style="opacity: 70%;"
-																viewBox="0 0 24 24"
-																fill="none"
-																stroke="currentColor"
-																stroke-width="2"
-																stroke-linecap="round"
-																stroke-linejoin="round"
-																class="lucide lucide-pin-icon lucide-pin"
-															>
-																<path d="M12 17v5" /><path
-																	d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-																/>
-															</svg>
+															<Icon name="pin" />
 														</button>
 													</div>
 												</div>
@@ -2793,7 +2406,7 @@
 	.pinned {
 		opacity: 1;
 	}
-	.pinned svg {
+	.pinned :global(svg) {
 		stroke: var(--color-accent);
 	}
 
