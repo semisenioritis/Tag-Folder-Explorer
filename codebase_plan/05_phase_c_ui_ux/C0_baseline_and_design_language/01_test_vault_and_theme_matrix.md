@@ -29,7 +29,7 @@ The manual checklist has a test vault for behavior. It has no data that stresses
 | T1 | Default | The baseline |
 | T2 | Minimal | Restyles buttons, inputs, tabs, and the file explorer heavily |
 | T3 | Things | Popular, retuned colors and radii |
-| T4 | One flat, high-contrast or low-chroma theme chosen by the owner | Contrast and variable coverage |
+| T4 | Catppuccin | Popular pastel palette; tests legend colors and accent against a non-default palette |
 
 Also vary: **accent color** (default purple and one other hue), **Appearance → Font size** (default and one larger), **window width** (wide, and sidebars narrowed to their minimum), and one **popout window**.
 
@@ -38,13 +38,13 @@ Also vary: **accent color** (default purple and one other hue), **Appearance →
 ## Steps
 
 1. Write the vault additions into `docs/manual-test-checklist.md` (section "UI test data") and list the matrix there.
-2. Ask the owner to confirm T3 and T4 (D-67). Default: Minimal, Things, and the owner's daily theme.
+2. Install the four themes (D-67, decided).
 3. Build the vault.
 
 ## Acceptance
 
 - The vault opens and every case above is present.
-- The matrix is written down with the owner's choices.
+- The matrix is written down.
 
 ## Depends on
 

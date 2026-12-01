@@ -43,7 +43,7 @@ Then check:
 1. Capture S1 to S14 in T1 light and dark. Capture the full matrix for S1, S2, S5, and S8 only (the rest in C9).
 2. Capture the native references in T1.
 3. Run the variable and behavior check. Correct the design language and the token table where a variable is missing or named differently.
-4. Store captures under `docs/ui/baseline/` (D-66).
+4. Store captures under `docs/ui/baseline/` and add `docs/ui/` to `.gitignore`. Captures stay local and are not committed (D-66).
 
 ## Acceptance
 

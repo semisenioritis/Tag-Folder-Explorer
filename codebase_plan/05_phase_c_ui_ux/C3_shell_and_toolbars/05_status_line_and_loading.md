@@ -19,7 +19,7 @@ UI-07, UI-30. The 30 px status bar shows one colored book icon at the right edge
 
 The two states have different text, so they do not depend on color. The shared flag already exists (`inconsistencyFlag` store); the status line only displays it.
 
-Optional (D-68, default: no): a count of items in the current folder, for example "12 folders, 34 notes". The data is in the main view already, but it is new content, so it needs the owner's approval.
+No item counts (D-68, declined by the owner).
 
 **Loading overlay.** A scrim over the content with `background: color-mix(in srgb, var(--tf-bg) 70%, transparent)`, a 20 px spinner (2 px ring in `--tf-border` with an accent arc), and a muted normal-weight line of text under it. Opacity applies to the scrim only. The existing "Building tag tree" message text is unchanged.
 

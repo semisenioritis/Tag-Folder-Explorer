@@ -18,7 +18,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Do not delete, rename, annotate or refactor the unused variables and the unenforced lock checks. The lock code is fixed, not deleted: A4-12 and A4-17 change what it does (tasks 7.17 and 7.22). The lock user interface is still not built. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 - D-42 to D-48 are decided (D-35 is superseded by D-42): the folder legend set, clear, lock and unlock really write (A4-12); a note holds one legend color per tag path (A4-13); the locked-legend message names the tag path (A4-14); `modified` is set in one place, the write layer (A4-15); the status readers do not take the flag (A4-16); lock and unlock are checked state transitions (A4-17, D-48). The D-47 quirks stay as current behavior and have no task: a bookmark remove on an unbookmarked folder returns "already false", and empty lists stay in a note's YAML. The A7-03 table changes only through A4-12 to A4-17 (Req 5.12).
-- D-56 and D-57 are decided (owner): Phase C (task 20) runs after Phase A and before Phase B, and it is visual only: colors, surfaces, icons, layout, states, motion and wording, with no change to behavior, stored data, `UiApi` or controller surface, the plugin `id`, command IDs or stored legend color names. A script edit is limited to presentation wiring and is listed under "Script touch". D-58 (three tiers, `--tf-*` tokens on `.tag-folder-explorer`), D-59 (icons through `setIcon`), D-60 (legend colors from `--color-*`), D-62 (tag folders carry the accent, notes are neutral), D-64 (native dialogs, `mod-cta`, `mod-warning`, optional `destructive` flag), D-70 (neutral Raindrop button), D-71 (tooltips through `setTooltip`) and D-72 (`npm run check:ui`) are defaults. Open items keep their default until the owner answers: D-61 (two-row toolbar), D-63 (compact flat metadata header), D-65 (the word "file" stays), D-66 (captures stay out of the repository), D-67 (theme matrix: Default light and dark, Minimal, Things and one owner-chosen theme), D-68 (status line shows Ready or Working only) and D-69 (path segments are not clickable).
+- D-56 and D-57 are decided (owner): Phase C (task 20) runs after Phase A and before Phase B, and it is visual only: colors, surfaces, icons, layout, states, motion and wording, with no change to behavior, stored data, `UiApi` or controller surface, the plugin `id`, command IDs or stored legend color names. A script edit is limited to presentation wiring and is listed under "Script touch". D-58 (three tiers, `--tf-*` tokens on `.tag-folder-explorer`), D-59 (icons through `setIcon`), D-60 (legend colors from `--color-*`), D-62 (tag folders carry the accent, notes are neutral), D-64 (native dialogs, `mod-cta`, `mod-warning`, optional `destructive` flag), D-70 (neutral Raindrop button), D-71 (tooltips through `setTooltip`) and D-72 (`npm run check:ui`) are defaults. D-61 (two-row toolbar), D-63 (compact flat metadata header), D-65 (the word "file" stays, never "note"), D-66 (no screenshots committed; captures stay local and git-ignored under `docs/ui/`), D-67 (theme matrix: Default light and dark, Minimal, Things and Catppuccin), D-68 (status line shows Ready or Working only) and D-69 (path segments are clickable as a trial, in its own commit so it can be reverted alone) are decided (owner). No Phase C item is open.
 - D-55 is the default for folder metadata that the caller cannot wait for (task 8.2): `new TagNode(...)` and `removeChildNode` are synchronous, so the `FolderMetaStore` registers or removes the entry in memory at once and writes the file in the background (`createStaged`, `removeStaged`, `whenIdle`). A failed background write is logged, and a failed create is taken out of memory again. Every awaited write changes memory only after the file write succeeded.
 
 ## Tasks
@@ -548,14 +548,14 @@ Rules for every task (Requirement 19.10 to 19.12):
   - _Requirements: 21.1, 21.2, 21.3, 21.5, 21.6, 21.31, 19.13_
 
   - [ ] 20.1 Set up the test vault and theme matrix (C0-01)
-    - Extend the checklist's test vault with a UI set of notes (90-character title, many items, all six legend colors, deep paths) and write the Theme_Matrix with the owner's choices (D-67 default: Default light and dark, Minimal, Things and one owner-chosen theme)
+    - Extend the checklist's test vault with a UI set of notes (90-character title, many items, all six legend colors, deep paths) and write the Theme_Matrix (D-67: Default light and dark, Minimal, Things and Catppuccin)
     - No style change before C0 ends
     - Acceptance: the vault opens with every case present and the matrix is written down
     - _Requirements: 21.7, 21.29_
 
   - [ ] 20.2 Capture the baseline and check the Obsidian variables (C0-02)
     - Capture surfaces S1 to S14 in the first matrix theme, light and dark; check each Obsidian variable the plan assumes in the running app and fill the table in the plan file; confirm or drop audit item UI-23
-    - Captures stay out of the repository (D-66 default)
+    - Store captures under `docs/ui/baseline/` and add `docs/ui/` to `.gitignore`; captures are never committed and none go in the README (D-66)
     - _Requirements: 21.7, 21.29_
 
   - [ ] 20.3 Publish the design language (C0-03)
@@ -605,17 +605,19 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Acceptance: no double line anywhere
     - _Requirements: 21.17, 21.9_
 
-  - [ ] 20.12 Rebuild the header and toolbar (C3-02), owner review gate (D-61)
+  - [ ] 20.12 Rebuild the header and toolbar (C3-02), owner review gate
     - Script touch: in `TagExplorer.svelte`, `div role="button"` becomes `button` and Enter-only `onkeydown` forwarders are dropped; click handlers unchanged
-    - Add the `tooltip` action (`use:tooltip`, `setTooltip`, D-71); it must exist before 20.28; two rows (navigation and action) without the "Options:" label (D-61 default)
-    - Gate: after this task the owner reviews captures S1, S6 and S9 against the native references and confirms or changes D-61 before 20.13
+    - Add the `tooltip` action (`use:tooltip`, `setTooltip`, D-71); it must exist before 20.28; two rows (navigation and action) without the "Options:" label (D-61, decided)
+    - Gate: after this task the owner reviews captures S1, S6 and S9 against the native references and before 20.13 (D-61 is decided: two rows; the one-row layout is dropped)
     - Acceptance: no `div role="button"` remains; every toolbar button has an accessible name and a tooltip; hover, pressed, focus-visible and disabled are visible in the matrix themes, also with Minimal
     - _Requirements: 21.13, 21.19, 21.24_
 
   - [ ] 20.13 Draw the path bar (C3-03)
     - Script touch: `TagExplorer.svelte` splits `currentPath` into display segments (derived value), an `$effect` scrolls the bar to its end, the Home click handler moves to the first segment
-    - Breadcrumb whose segments are not clickable (D-69 default); no inline style
-    - Acceptance: the current folder is always visible; Home still works
+    - Breadcrumb in which the vault name segment keeps the Home action and every other segment except the last is a `<button>` that opens that level through the existing folder-open handler (history, focus and metadata update as for a folder click), with a hover fill and a tooltip with the full path (D-69, a trial); no inline style
+    - Commit the clickable segments separately from the visual restyle so the trial can be reverted alone; reverting leaves a non-clickable breadcrumb with the same look
+    - This is the one decided exception to "visual only" (D-57)
+    - Acceptance: the current folder is always visible; Home still works; clicking a middle segment opens that level and records it in back and forward history
     - _Requirements: 21.12, 21.27_
 
   - [ ] 20.14 Restyle the sidebars (C3-04)
@@ -625,7 +627,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 20.15 Rework the status line and loading state (C3-05)
     - Script touch: `BottomStatusBar.svelte` template; the overlay in `TagExplorer.svelte` keeps its condition
-    - Status shows only "Ready" or "Working" (D-68 default); no item count without the owner's approval
+    - Status shows only "Ready" or "Working" and no item counts (D-68, decided)
     - Acceptance: Ready and Working differ in text and icon; overlay text is legible; spinner is static under reduced motion
     - _Requirements: 21.20, 21.27_
 
@@ -665,9 +667,9 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Acceptance: hover, selected, focus and drop target are four distinct looks; the divider is visible in light and dark; `check:ui` clean for `MainView.svelte`
     - _Requirements: 21.18, 21.19, 21.28_
 
-  - [ ] 20.23 Make the metadata header compact (C6-01), owner review gate (D-63)
+  - [ ] 20.23 Make the metadata header compact (C6-01), owner review gate
     - Script touch: markup of the three hero blocks in `MetadataView.svelte`; no logic
-    - Compact flat header with glyph, name and path in place of the gradient tile (D-63 default)
+    - Compact flat header with glyph, name and path in place of the gradient tile (D-63, decided)
     - Gate: after this task the owner reviews a before and after capture of the hero (D-63)
     - Acceptance: header height 56 px or less at all panel widths; works for a 90-character name and the home state
     - _Requirements: 21.25_
@@ -705,7 +707,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 21.14, 21.22_
 
   - [ ] 20.30 Write the wording inventory (C7-04)
-    - List every user-facing string Phase C changes with the owner's decision, keeping the word "file" (D-65 default); notices in `utils/messages.ts` change only for typos such as "Dulpicate"; sentence case, no trailing "!", no emoji in dialog titles
+    - List every user-facing string Phase C changes with the owner's decision, keeping the word "file", never "note" (D-65, decided); notices in `utils/messages.ts` change only for typos such as "Dulpicate"; sentence case, no trailing "!", no emoji in dialog titles
     - Acceptance: every changed string appears in the inventory; no test that asserts a user-facing string fails
     - _Requirements: 21.22, 21.23_
 
@@ -729,7 +731,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 21.28, 21.30_
 
   - [ ] 20.35 Sign off and hand over to Phase B (C9-03)
-    - Record the owner's sign-off on the before and after captures in the decisions log; update the B7 task files; merge `ui/ux` unless the owner says otherwise; the owner decides (D-32) whether the interface ships as its own release
+    - Record the owner's sign-off on the before and after captures in the decisions log; confirm D-69 (keep clickable path segments or revert that commit to non-clickable segments); update the B7 task files; merge `ui/ux` unless the owner says otherwise; the owner decides (D-32) whether the interface ships as its own release
     - The C9 captures become the reference for the pixel-identical gate of tasks 17.3 and 17.4
     - _Requirements: 21.1, 21.30, 17.16, 19.14_
 
@@ -1000,7 +1002,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - Requirement 5.9 asks for one execution of the Manual_Checklist in a test vault after task 6.5, recorded in its Run record before task 7.1 starts. That step needs a person and is not a coding task, so it has no task here; it is stated as a gate in the note under task 7. Behavior-changing tasks in A4, A5, A6 and B7 keep the checklist items current (Req 5.15).
 - Checkpoint 5 must pass before Phase A behavior changes start (Requirement 5.10).
 - A6 progress: task 9.5 is done (D-33 default applied, `normalizeSettings`). Task 9.4 (release workflow) was skipped by the owner and is a closed marker; requirements 8.7, 8.8 and 8.11 apply only if it is picked up later. Tasks 9.1 to 9.3 and 9.6 are not changed here.
-- Phase C (task 20) needs a running Obsidian with the test vault and human review. Capturing the baseline and the matrix captures, running the theme matrix pass, the owner reviews at the gates (after 20.12 for D-61, after 20.19, after 20.23 for D-63) and the owner sign-off in 20.35 are manual steps that a person performs, like the Requirement 5.9 run. They are not coding tasks, and the coding tasks only prepare and record them. The tasks in task 20 carry no property tests (Phase C changes no behavior); they are checked by `npm run check:ui`, acceptance greps, the unchanged test suite and captures.
+- Phase C (task 20) needs a running Obsidian with the test vault and human review. Capturing the baseline and the matrix captures, running the theme matrix pass, the owner reviews at the gates (after 20.12 for the toolbar, after 20.13 for the D-69 trial, after 20.19, after 20.23 for the metadata header) and the owner sign-off in 20.35 are manual steps that a person performs, like the Requirement 5.9 run. They are not coding tasks, and the coding tasks only prepare and record them. The tasks in task 20 carry no property tests (Phase C changes no behavior); they are checked by `npm run check:ui`, acceptance greps, the unchanged test suite and captures.
 - Execution order: 1 to 10, then 20 and 21, then 11 to 19. In the dependency graph, the Phase C waves come after the last Phase A wave and before the B1 waves.
 - A5 progress: tasks 8.1 to 8.5 are done (D-55 is the default for staged create and remove; D-31 was decided in 8.3). Nothing is left in A5 except the optional property tests 8.6 and 8.7 and the owner's manual storage checks.
 

@@ -52,17 +52,17 @@ Today a 7305-line `Orchestrator`, a 966-line `ControllerInterface`, a 1706-line 
 | Tooltips through `setTooltip`, never `title=` | Matches Obsidian tooltips and works in popout windows | D-71 |
 | `scripts/check-ui.mjs` (`npm run check:ui`) counts style defects and must not increase | A measurable gate for a visual phase. It is a dev tool outside the bundle | D-72 |
 
-Open Phase C items keep their default until the owner answers:
+The owner answered the former open Phase C items. None is open, and D-69 is a trial:
 
-| Item | Default that applies |
+| Item | Decision |
 |---|---|
-| D-61 | Two-row toolbar (navigation row, action row), no "Options:" label |
-| D-63 | Compact flat metadata header with glyph, name and path, in place of the gradient tile |
-| D-65 | The word "file" stays in user-facing text |
-| D-66 | Captures stay out of the repository (kept under `docs/ui/` only if the owner decides) |
-| D-67 | Theme_Matrix: Default light and dark, Minimal, Things and one theme chosen by the owner |
-| D-68 | Status line shows only "Ready" or "Working" |
-| D-69 | Path bar breadcrumb whose segments are not clickable |
+| D-61 | Two-row toolbar (navigation row, action row), no "Options:" label. The one-row layout is dropped |
+| D-63 | Compact flat metadata header with glyph, name and path, in place of the gradient tile. The smaller-tile alternative is dropped |
+| D-65 | The word "file" stays in user-facing text; "note" is not used |
+| D-66 | No screenshots are committed and none go in the README. Captures stay local under `docs/ui/baseline/` and `docs/ui/after/`, which are git-ignored, and serve review and the B7 pixel-identical check |
+| D-67 | Theme_Matrix: Default light and dark, Minimal, Things and Catppuccin |
+| D-68 | Status line shows only "Ready" or "Working"; no item counts |
+| D-69 | Path bar breadcrumb whose segments are clickable, as a trial. Segments are `<button>` elements that call the existing folder-open path; the last segment is not a button. The change is committed separately from the restyle so it can be reverted alone, which leaves a non-clickable breadcrumb with the same look. This is the one exception to D-57 |
 
 ### Research summary
 
@@ -868,7 +868,7 @@ Property-based testing does not apply to Phase C. It is UI rendering, CSS and wo
 - **UI_Guard**: `npm run check:ui` fails when any count rises and reports zero for color literals, pasted SVG, static inline styles, `title=` attributes, pixel font sizes and unprefixed global classes at C9.
 - **Acceptance greps** per task, for example no `<svg` in components, no `style=`, no `title=`, no hex, `rgb(` or `hsl(` in `styles.css` or `.svelte` files, and a block count of 12 before and after a scripted edit of `MainView.svelte`.
 - **Existing tests stay green**: unit tests, golden files in `src/__tests__/golden/` (including `folderMetadataScenario.txt`) and property tests are not edited by Phase C. A Phase C task that needs a test change has changed behavior and stops. One example test checks that each of the six stored legend color names maps to its token class.
-- **Captures**: before and after captures per task in Default light and Default dark. C9 runs the Theme_Matrix (D-67 default: Default light and dark, Minimal, Things and one owner-chosen theme), each in light and dark, plus an accent color change, a larger font size, a narrow window and a popout window. Captures stay out of the repository (D-66 default).
+- **Captures**: before and after captures per task in Default light and Default dark. C9 runs the Theme_Matrix (D-67: Default light and dark, Minimal, Things and Catppuccin), each in light and dark, plus an accent color change, a larger font size, a narrow window and a popout window. Captures stay in the local, git-ignored `docs/ui/baseline/` and `docs/ui/after/` and are not committed (D-66).
 - **Manual_Checklist**: the UI and accessibility section is updated in C9, including selection always visible, focus ring on keyboard focus, no layout shift on hover, and reduced motion.
 - **Owner sign-off**: the owner approves the before and after captures at C9 before B1 starts. The C9 captures are the reference for the pixel-identical gate of B7-03 and B7-04.
 

@@ -7,7 +7,7 @@ Close Phase C cleanly so Phase B can restructure without changing how things loo
 ## Steps
 
 1. **Measurements.** Fill the "after" column of the [audit](../01_current_ui_audit.md#4-measurements-to-track).
-2. **Decisions.** Close D-61, D-63, D-65, D-66, D-67, D-68, D-69, D-70 in the [decisions log](../../00_context_and_decisions/02_decisions_log.md).
+2. **Decisions.** Confirm D-69 (clickable path segments): keep it or revert it to non-clickable. D-70 and the other Default rows stay as logged. See the [decisions log](../../00_context_and_decisions/02_decisions_log.md).
 3. **Owner review.** The owner compares `docs/ui/baseline/` and `docs/ui/after/` and signs off.
 4. **B7 handoff.** Update the B7 task files:
    - B7-02 and B7-05: mark "done in Phase C"; keep only their acceptance greps.
