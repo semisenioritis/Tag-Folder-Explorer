@@ -187,13 +187,13 @@ body.tag-folder-hide-metadata .metadata-property[data-property-key^="🏷-"] {
 
 /* Dialogs. The button row uses Obsidian's own .modal-button-container; C7-01 restyles the rest. */
 .tag-folder-modal-input {
-	margin-bottom: 6px;
-	padding: 4px;
-	width: 80%;
+	width: 100%;
+	margin-bottom: var(--tf-gap-3);
 }
 
 .tag-folder-modal-body {
-	margin-bottom: 15px;
+	color: var(--tf-text-muted);
+	margin-bottom: var(--tf-gap-3);
 }
 
 /* Settings tab */
