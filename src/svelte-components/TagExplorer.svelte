@@ -861,6 +861,8 @@
 		gap: var(--tf-gap-1);
 		padding: 0 var(--tf-gap-2);
 		height: var(--tf-nav-row-h);
+		box-sizing: border-box;
+		border-bottom: 1px solid var(--tf-divider);
 		flex-shrink: 0;
 	}
 
@@ -875,13 +877,22 @@
 	.sidebar-title {
 		font-weight: var(--tf-weight-medium);
 		font-size: var(--tf-font-small);
+		line-height: 1.2;
 		color: var(--tf-text);
+		min-width: 0;
 		white-space: nowrap;
 		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.left-title {
 		margin-left: var(--tf-gap-1);
+		margin-right: auto;
+	}
+
+	/* The right header is row-reverse (button on the right). Auto margin on the right pushes the title to the left edge, in line with the metadata content. */
+	.right-title {
+		margin-left: var(--size-4-3);
 		margin-right: auto;
 	}
 
