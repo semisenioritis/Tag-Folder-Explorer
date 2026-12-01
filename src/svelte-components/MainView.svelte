@@ -2311,12 +2311,6 @@ flex-shrink: 0;
 margin: 0;
 }
 
-	.details-data-row:focus {
-		outline: 1.75px solid var(--interactive-accent);
-		outline-offset: 0px;
-		background: var(--background-modifier-border);
-	}
-
 	.icon-blocks {
 		display: flex;
 		line-height: 1;
@@ -2491,126 +2485,132 @@ margin: 0;
 		overflow-y: hidden;
 	}
 
-	.details-table {
-		display: flex;
-		flex-direction: column;
-		min-width: max-content;
-		height: 100%;
-		min-height: 0;
-		border: 1px solid var(--background-modifier-border);
-		border-radius: 8px;
-		overflow: hidden;
-		background: var(--background-primary);
-	}
+/* Details table: a plain data list. No outer frame and no vertical lines; hairline under the header. */
+.details-table {
+display: flex;
+flex-direction: column;
+min-width: max-content;
+height: 100%;
+min-height: 0;
+overflow: hidden;
+}
 
-	.details-table-header {
-		display: grid;
-		border-bottom: 1px solid var(--background-modifier-border);
-		background: var(--background-secondary);
-	}
+.details-table-header {
+display: grid;
+border-bottom: 1px solid var(--tf-divider);
+}
 
-	.details-header-cell {
-		position: relative;
-		display: flex;
-		align-items: center;
-		min-height: 34px;
-		padding: 0 10px;
-		border-right: 1px solid var(--background-modifier-border);
-		user-select: none;
-	}
+.details-header-cell {
+position: relative;
+display: flex;
+align-items: center;
+height: 32px;
+padding: 0 var(--tf-gap-2);
+user-select: none;
+}
 
-	.details-header-cell:last-child {
-		border-right: none;
-	}
+.details-header-label {
+font-size: var(--tf-font-smaller);
+color: var(--tf-text-muted);
+}
 
-	.details-header-label {
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--text-muted);
-	}
+/* Column resizer: an 8px grab area on the cell edge. Its line shows on hover and while dragging. */
+.details-column-resizer {
+position: absolute;
+top: 0;
+right: -4px;
+width: 8px;
+height: 100%;
+border: none;
+padding: 0;
+margin: 0;
+background: transparent;
+cursor: col-resize;
+box-shadow: none;
+}
 
-	.details-column-resizer {
-		position: absolute;
-		top: 0;
-		right: -5px;
-		width: 10px;
-		height: 100%;
-		border: none;
-		padding: 0;
-		margin: 0;
-		background: transparent;
-		cursor: col-resize;
-		box-shadow: none;
-	}
+.details-column-resizer::after {
+content: "";
+position: absolute;
+top: 20%;
+bottom: 20%;
+left: 50%;
+width: 2px;
+transform: translateX(-50%);
+border-radius: 1px;
+background-color: var(--divider-color-hover, var(--tf-accent));
+opacity: 0;
+transition: opacity var(--tf-duration) var(--tf-ease);
+}
 
-	.details-column-resizer::after {
-		content: "";
-		position: absolute;
-	}
+.details-column-resizer:hover::after,
+.details-column-resizer:active::after,
+.details-column-resizer:focus-visible::after {
+opacity: 1;
+}
 
-	.details-table-body {
-		display: flex;
-		flex-direction: column;
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		overflow-x: hidden;
-		padding-top: 5px;
-	}
+.details-table-body {
+display: flex;
+flex-direction: column;
+flex: 1;
+min-height: 0;
+overflow-y: auto;
+overflow-x: hidden;
+padding-top: var(--tf-gap-1);
+}
 
-	.details-data-row {
-		display: grid;
-		/* border-bottom: 1px solid var(--background-modifier-border); */
-		border-bottom: 1px solid
-			color-mix(in srgb, var(--background-modifier-border) 30%, transparent);
-		margin-left: 5px;
-		margin-right: 5px;
-		border-radius: 5px;
-		max-height: 45px;
-	}
+.details-data-row {
+display: grid;
+height: 32px;
+margin: 0 var(--tf-gap-1);
+border-radius: var(--tf-radius-s);
+cursor: pointer;
+user-select: none;
+}
 
-	.details-data-cell {
-		min-height: 34px;
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
+.details-data-row:hover {
+background: var(--tf-bg-hover);
+}
 
-		display: box;
-		box-orient: vertical;
-		line-clamp: 2;
+.details-data-row.tag-folder-selected {
+background: var(--tf-bg-selected);
+box-shadow: inset 0 0 0 1px var(--tf-accent);
+}
 
-		overflow: hidden;
-		text-overflow: ellipsis;
-		padding: 0 10px;
-		font-size: 13px;
-		padding: 5px;
-	}
+.details-data-row:focus-visible {
+outline: none;
+box-shadow: inset 0 0 0 2px var(--tf-focus-ring);
+}
 
-	.details-center-align {
-		display: flex; /* flex container */
-		flex-direction: column; /* stack items vertically (optional here) */
-		justify-content: center; /* vertically center content */
-	}
+.details-data-row.tag-folder-selected:focus-visible {
+box-shadow: inset 0 0 0 2px var(--tf-accent);
+}
 
-	.details-single-line {
-		white-space: nowrap;
-		overflow: hidden;
-	}
-	.details-long-text {
-		opacity: 60%;
-		font-size: 12px;
-		line-height: 18px;
-	}
+/* One line per cell. A long value is cut with an ellipsis; widen the column to read more. */
+.details-data-cell {
+min-width: 0;
+height: 32px;
+padding: 0 var(--tf-gap-2);
+overflow: hidden;
+color: var(--tf-text);
+font-size: var(--tf-font-small);
+line-height: 32px;
+white-space: nowrap;
+text-overflow: ellipsis;
+}
 
-	.details-title {
-		font-size: 14px;
-	}
+/* Cells that hold an icon or a button are centered vertically instead. */
+.details-data-cell:has(> button, > :global(.tag-folder-icon)) {
+display: flex;
+align-items: center;
+}
 
-	.details-legend {
-		position: unset;
-	}
+.details-long-text {
+color: var(--tf-text-muted);
+font-size: var(--tf-font-smaller);
+}
 
-	.details-data-cell:last-child {
-		border-right: none;
-	}
+.details-legend {
+position: unset;
+}
 </style>
