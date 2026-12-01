@@ -289,15 +289,15 @@
 
 			<details class="metadata-section" open>
 				<summary class="metadata-title">
-					<Icon name="chevron-right" class="tag-folder-chevron" />General Info
+					<Icon name="chevron-right" class="tag-folder-chevron" />General info
 				</summary>
 				<div class="metadata-field">
-					<span class="field-label">Name:</span>
+					<span class="field-label">Name</span>
 					<span class="field-value">Home</span>
 				</div>
 
 				<div class="metadata-field">
-					<span class="field-label">Path:</span>
+					<span class="field-label">Path</span>
 					<span class="field-value path">/</span>
 				</div>
 			</details>
@@ -314,26 +314,26 @@
 
 				<details class="metadata-section" open>
 					<summary class="metadata-title">
-						<Icon name="chevron-right" class="tag-folder-chevron" />General Info
+						<Icon name="chevron-right" class="tag-folder-chevron" />General info
 					</summary>
 
 					<div class="metadata-field">
-						<span class="field-label">Name:</span>
+						<span class="field-label">Name</span>
 						<span class="field-value">{metadataViewData.name || "N/A"}</span>
 					</div>
 
 					<div class="metadata-field">
-						<span class="field-label">Path:</span>
+						<span class="field-label">Path</span>
 						<span class="field-value path">{metadataViewData.path || "N/A"}</span>
 					</div>
 
 					<div class="metadata-field">
-						<span class="field-label">Created:</span>
+						<span class="field-label">Created</span>
 						<span class="field-value">{formatDate(metadataViewData.created)}</span>
 					</div>
 
 					<div class="metadata-field">
-						<span class="field-label">Modified:</span>
+						<span class="field-label">Modified</span>
 						<span class="field-value">{formatDate(metadataViewData.modified)}</span>
 					</div>
 				</details>
@@ -379,7 +379,7 @@
 
 				<details class="metadata-section" open>
 					<summary class="metadata-title">
-						<Icon name="chevron-right" class="tag-folder-chevron" />Raindrop.io Folder
+						<Icon name="chevron-right" class="tag-folder-chevron" />Raindrop.io folder
 					</summary>
 					<textarea
 						placeholder="Add your raindrop.io folder url here..."
@@ -408,23 +408,23 @@
 
 			<details class="metadata-section" open>
 				<summary class="metadata-title">
-					<Icon name="chevron-right" class="tag-folder-chevron" />General Info
+					<Icon name="chevron-right" class="tag-folder-chevron" />General info
 				</summary>
 
 				<div class="metadata-field">
-					<span class="field-label">Name:</span>
+					<span class="field-label">Name</span>
 					<span class="field-value">{metadataViewData.filenamestring || "N/A"}</span>
 				</div>
 
 				<div class="metadata-field">
-					<span class="field-label">Path:</span>
+					<span class="field-label">Path</span>
 					<span class="field-value path">{metadataViewData.filepathstring || "N/A"}</span>
 				</div>
 			</details>
 
 			<details class="metadata-section" open>
 				<summary class="metadata-title">
-					<Icon name="chevron-right" class="tag-folder-chevron" />File Description
+					<Icon name="chevron-right" class="tag-folder-chevron" />Description
 				</summary>
 				<textarea
 					placeholder="File Desc..."
@@ -440,12 +440,12 @@
 				{#if filteredMetadata.length > 0}
 					<details class="metadata-section" open>
 						<summary class="metadata-title">
-							<Icon name="chevron-right" class="tag-folder-chevron" />File Metadata
+							<Icon name="chevron-right" class="tag-folder-chevron" />File metadata
 						</summary>
 						{#each filteredMetadata as [key, value]}
 							{#if doesNotStartWithPluginPrefixes(key)}
 								<div class="metadata-field">
-									<span class="field-label">{formatFieldName(key)}:</span>
+									<span class="field-label">{formatFieldName(key)}</span>
 									{#if isTagsField(key)}
 										{@const tags = parseTagsFromValue(value)}
 										{#if tags.length > 0}
@@ -477,16 +477,16 @@
 			{#if metadataViewData.fileobsdata && showObsMetaData}
 				<details class="metadata-section">
 					<summary class="metadata-title">
-						<Icon name="chevron-right" class="tag-folder-chevron" />Obsidian Information
+						<Icon name="chevron-right" class="tag-folder-chevron" />Obsidian info
 					</summary>
 					<div class="metadata-field">
-						<span class="field-label">Created Time:</span>
+						<span class="field-label">Created time</span>
 						<span class="field-value">
 							{formatTimestamp(metadataViewData.fileobsdata.ctime)}
 						</span>
 					</div>
 					<div class="metadata-field">
-						<span class="field-label">Modified Time:</span>
+						<span class="field-label">Modified time</span>
 						<span class="field-value">
 							{formatTimestamp(metadataViewData.fileobsdata.mtime)}
 						</span>
@@ -504,7 +504,7 @@
 {#if metadataViewData.fileinitial}
 	<details class="metadata-section">
 		<summary class="metadata-title">
-			<Icon name="chevron-right" class="tag-folder-chevron" />File Content
+			<Icon name="chevron-right" class="tag-folder-chevron" />File content
 		</summary>
 		<textarea readonly class="description-text">{metadataViewData.fileinitial}</textarea>
 	</details>
@@ -512,8 +512,8 @@
 
 <style>
 	.metadata-container {
-		padding: 8px;
-		color: var(--text-normal);
+		padding: 0;
+		color: var(--tf-text);
 	}
 
 	/* Header: a glyph, the name, and the path. Replaces the old 150px tile. */
@@ -599,56 +599,52 @@
 	}
 
 	.metadata-section {
-		margin-bottom: 20px;
-		padding-bottom: 16px;
-		border-bottom: 1px solid var(--background-modifier-border);
+		padding: var(--tf-gap-3) 0;
+		border-bottom: 1px solid var(--tf-divider);
 	}
 
 	.metadata-section:last-child {
 		border-bottom: none;
-		margin-bottom: 0;
 	}
 
 	.metadata-title {
-		font-size: 14px;
-		font-weight: 600;
-		color: var(--text-normal);
-		margin: 0 0 12px 0;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
+		display: flex;
+		align-items: center;
+		gap: var(--tf-gap-1);
+		margin: 0 calc(-1 * var(--tf-gap-1)) var(--tf-gap-2);
+		padding: var(--tf-gap-1);
+		border-radius: var(--tf-radius-s);
+		color: var(--tf-text);
+		font-size: var(--tf-font-small);
+		font-weight: var(--tf-weight-semibold);
 		cursor: pointer;
 		user-select: none;
 	}
 
 	.metadata-field {
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-start;
-		margin-bottom: 4px;
-		gap: 12px;
+		display: grid;
+		grid-template-columns: minmax(72px, 28%) minmax(0, 1fr);
+		gap: var(--tf-gap-2);
+		margin-bottom: var(--tf-gap-1);
 	}
 
 	.field-label {
-		font-size: 13px;
-		color: var(--text-muted);
-		font-weight: 500;
-		flex-shrink: 0;
-		padding-top: 2px;
+		color: var(--tf-text-muted);
+		font-size: var(--tf-font-smaller);
+		padding-top: 1px;
 	}
 
 	.field-value {
-		font-size: 13px;
-		color: var(--text-normal);
-		text-align: right;
-		word-break: break-word;
 		min-width: 0;
+		color: var(--tf-text);
+		font-size: var(--tf-font-small);
+		overflow-wrap: anywhere;
 	}
 
 	.tags-container {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 4px;
+		gap: var(--tf-gap-1);
 	}
 
 	.tag-pill {
@@ -676,7 +672,7 @@
 
 	.field-value.path {
 		font-family: var(--font-monospace);
-		font-size: 12px;
+		font-size: var(--tf-font-smaller);
 	}
 
 	.description-text {
@@ -733,22 +729,20 @@
 		font-size: 13px;
 	}
 
-	/* Hide the default marker */
+	/* The browser's own marker is hidden; each heading carries an Icon chevron instead. */
 	details > summary {
 		list-style: none;
-		cursor: pointer;
 	}
 
 	details > summary::-webkit-details-marker {
 		display: none;
 	}
 
-	/* The section marker is an Icon (chevron-right) that turns when the section is open. */
-	details > summary {
-		display: flex;
-		align-items: center;
-		gap: var(--size-4-2);
+	.metadata-title:hover {
+		background-color: var(--tf-bg-hover);
 	}
+
+	/* The chevron turns when the section is open. */
 
 	details[open] > summary :global(.tag-folder-chevron) {
 		transform: rotate(90deg);
