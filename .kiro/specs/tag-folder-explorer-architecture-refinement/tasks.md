@@ -195,8 +195,9 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 5.4, 5.5, 5.8_
 
   - [x] 6.5 Write the manual test checklist (A7-05)
-    - Executed: `docs/manual-test-checklist.md` exists with the sections Test vault, Startup and view, Tags and tree, File and folder operations, Naming and dialogs, Attributes, Folder metadata storage, UI and accessibility, Notices (A3-05), Release and Run record
+    - Executed: `docs/manual-test-checklist.md` exists with the sections Test vault, UI test data, Theme matrix, Startup and view, Tags and tree, File and folder operations, Naming and dialogs, Attributes, Folder metadata storage, UI and accessibility, Notices (A3-05), Release and Run record
     - Items for later behavior are marked "(after ...)" or "current behavior"; the "Notices (A3-05)" section is kept
+    - C0-01 step 1 added the sections "UI test data" (seven layout cases: long names, deep path, big folder, pinned set, legend set, tag counts, empty folder) and "Theme matrix" (T1 Default, T2 Minimal, T3 Things, T4 Catppuccin, plus accent, font size, narrow sidebars and popout in T1) with the capture file name pattern ui-<surface>-<theme>-<light|dark>-<state>.png; captures stay local (D-66)
     - Clipboard (copy, cut, paste), hard delete and the lock UI cannot be tested by hand (no UI yet); unit tests cover them; A4-05 added the paste checks to run once the controls exist
     - _Requirements: 5.7, 5.8, 5.9, 5.13, 5.14, 4.36_
 
@@ -549,6 +550,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 20.1 Set up the test vault and theme matrix (C0-01)
     - Extend the checklist's test vault with a UI set of notes (90-character title, many items, all six legend colors, deep paths) and write the Theme_Matrix (D-67: Default light and dark, Minimal, Things and Catppuccin)
+    - Progress: step 1 is done. The sections "UI test data" and "Theme matrix" are written in docs/manual-test-checklist.md. Still to do by a person: install the four themes and build the vault cases (steps 2 and 3)
     - No style change before C0 ends
     - Acceptance: the vault opens with every case present and the matrix is written down
     - _Requirements: 21.7, 21.29_

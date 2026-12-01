@@ -166,7 +166,7 @@ D-56 and D-57 are decided (owner): Phase C runs before Phase B and is visual onl
 4. THE Plugin test suite SHALL cover `hashTagPath`, `checkIfTagIsValid`, `checkFileName`, `checkFolderName`, tag normalization and `getTags`.
 5. THE Plugin test suite SHALL compare serializer output and a sample vault against golden files in `src/__tests__/golden/`.
 6. FOR ALL valid `FolderMetadata` values, serializing then parsing then serializing SHALL produce an equivalent value (round-trip property).
-7. THE Plugin SHALL provide the Manual_Checklist with the sections Test vault, Startup and view, Tags and tree, File and folder operations, Naming and dialogs, Attributes, Folder metadata storage, UI and accessibility, Notices (A3-05), Release and Run record, covering drag and drop, modals, view state restore, popout windows and storage restore.
+7. THE Plugin SHALL provide the Manual_Checklist with the sections Test vault, UI test data, Theme matrix, Startup and view, Tags and tree, File and folder operations, Naming and dialogs, Attributes, Folder metadata storage, UI and accessibility, Notices (A3-05), Release and Run record, covering drag and drop, modals, view state restore, popout windows and storage restore.
 8. THE Plugin SHALL record current quirks, including the inverted Ctrl plus empty-parent drag-and-drop branch (D-34), the rename-into-excluded-folder behavior (D-37) and the space-in-tag-segment behavior (D-41), as tests or checklist entries marked as current behavior.
 9. WHEN A7 is complete, THE Manual_Checklist SHALL have been executed once in a test vault by a person, and the result SHALL be recorded as a row in the Run record of the Manual_Checklist before the A4 tasks begin.
 10. THE A7 tests SHALL run before the A4 and A5 tasks begin.
