@@ -7,6 +7,8 @@
 	import Icon from "./Icon.svelte";
 	import { tooltip } from "./tooltip";
 	import { fade } from "svelte/transition";
+	// Fade length in ms. Zero when the user asks for reduced motion.
+	const fadeDuration = activeWindow.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 150;
 	import { startPointerDrag } from "../utils/pointerDrag";
 	import TagTreeView from "./TagTreeView.svelte";
 	import MainView from "./MainView.svelte";
@@ -445,7 +447,7 @@
 </script>
 
 {#if $inconsistencyFlag}
-	<div class="loading-overlay" transition:fade={{ duration: 300 }}>
+	<div class="loading-overlay" transition:fade={{ duration: fadeDuration }}>
 		<div class="spinner"></div>
 		<div class="loading-text">Rebuilding folder structure...</div>
 	</div>
@@ -831,7 +833,7 @@
 		background-color: var(--tf-bg-panel);
 		min-width: 250px;
 		max-width: 450px;
-		transition: width 0.2s ease;
+		transition: width var(--tf-duration) var(--tf-ease);
 		flex-shrink: 0;
 	}
 

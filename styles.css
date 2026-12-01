@@ -70,6 +70,12 @@
 	--tf-duration: 120ms;
 	--tf-ease: ease-out;
 }
+/* Reduced motion: every transition that uses --tf-duration becomes instant. */
+@media (prefers-reduced-motion: reduce) {
+	.tag-folder-explorer {
+		--tf-duration: 0ms;
+	}
+}
 
 /* Icons. Obsidian sizes its icons from --icon-size and --icon-stroke; these classes set both from tokens. */
 .tag-folder-icon {
