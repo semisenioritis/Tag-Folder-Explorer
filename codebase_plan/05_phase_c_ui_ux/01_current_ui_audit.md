@@ -114,7 +114,7 @@ Severity: **S1** broken or unreadable in some themes, or hides state. **S2** inc
 | Static inline `style=` | 67 | 0 |
 | Distinct border radii | 9 | 3 (all from `--radius-*` or `--clickable-icon-radius`) |
 | Background tiers on one screen | 5 plus a gradient | 2 plus hover and selected |
-| Fixed chrome height in the main column | 110 px | 92 px or less (two rows, D-61) |
+| Fixed chrome height in the main column | 110 px | 96 px (two 36 px rows and a 24 px status line, D-61; the action row was raised from 32 px after review) |
 | `font-size: Npx` declarations | 24 | 0 |
 | Tooltips via `title=` | 10 | 0 |
 | Global unprefixed CSS classes | 6 | 0 |

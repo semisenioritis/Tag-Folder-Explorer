@@ -56,7 +56,7 @@ The owner answered the former open Phase C items. None is open, and D-69 is a tr
 
 | Item | Decision |
 |---|---|
-| D-61 | Two-row toolbar (navigation row, action row), no "Options:" label. The one-row layout is dropped |
+| D-61 | Two-row toolbar (navigation row, action row), no "Options:" label. The one-row layout is dropped. Navigation row 36 px, action row 36 px (raised from 32 px after review), status line 24 px and right-aligned. Fixed chrome in the main column is 96 px, down from 110 px; acceptance is 96 px or less |
 | D-63 | Compact flat metadata header with glyph, name and path, in place of the gradient tile. The smaller-tile alternative is dropped |
 | D-65 | The word "file" stays in user-facing text; "note" is not used |
 | D-66 | No screenshots are committed and none go in the README. Captures stay local under `docs/ui/baseline/` and `docs/ui/after/`, which are git-ignored, and serve review and the B7 pixel-identical check |
@@ -242,7 +242,7 @@ Phase C changes markup classes, CSS, icons and strings only (Req 21). Rules for 
 |---|---|
 | C0 | Test vault, Theme_Matrix, baseline captures, published Design_Language. No style change before C0 ends |
 | C1, C2 | Foundations: token layer, legend palette, class prefix fixes (C1); `Icon` component on `setIcon` and removal of pasted SVG (C2). C3 to C7 consume them |
-| C3 to C7 | Shell and toolbars (with the `tooltip` action in C3-02, needed before C7), tag tree, main view, metadata panel, dialogs, menus, settings and wording |
+| C3 to C7 | Shell and toolbars (with the `tooltip` action in C3-02, needed before C7; navigation row 36 px, action row 36 px, status line 24 px and right-aligned, fixed chrome 96 px or less, D-61), tag tree, main view, metadata panel, dialogs, menus, settings and wording |
 | C8 | Sweep: one set of hover, focus, active, busy and error rules; one duration and easing; reduced motion |
 | C9 | Theme_Matrix pass, `check:ui` at zero, updated manual checklist, "after" captures, `docs/ui-design-language.md`, owner sign-off |
 

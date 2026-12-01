@@ -617,6 +617,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Add the `tooltip` action (`use:tooltip`, `setTooltip`, D-71); it must exist before 20.28; two rows (navigation and action) without the "Options:" label (D-61, decided)
     - Gate: after this task the owner reviews captures S1, S6 and S9 against the native references and before 20.13 (D-61 is decided: two rows; the one-row layout is dropped)
     - Acceptance: no `div role="button"` remains; every toolbar button has an accessible name and a tooltip; hover, pressed, focus-visible and disabled are visible in the matrix themes, also with Minimal
+    - Acceptance: the navigation row and the action row are each 36 px high, and the fixed chrome in the main column (two 36 px rows plus the 24 px status line) is 96 px or less (D-61)
     - _Requirements: 21.13, 21.19, 21.24_
 
   - [ ] 20.13 Draw the path bar (C3-03)
@@ -637,6 +638,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Script touch: `BottomStatusBar.svelte` template; the overlay in `TagExplorer.svelte` keeps its condition
     - Status shows only "Ready" or "Working" and no item counts (D-68, decided)
     - Acceptance: Ready and Working differ in text and icon; overlay text is legible; spinner is static under reduced motion
+    - Acceptance: the status line is 24 px high and right-aligned (D-61)
     - _Requirements: 21.20, 21.27_
 
   - [ ] 20.16 Set tag tree row metrics and root rows (C4-01)

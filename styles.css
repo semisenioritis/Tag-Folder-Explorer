@@ -30,7 +30,8 @@
 	--tf-radius-control: var(--clickable-icon-radius, var(--radius-s));
 	--tf-radius-s: var(--radius-s);
 	--tf-nav-row-h: 36px;
-	--tf-action-row-h: 32px;
+	--tf-action-row-h: 36px;
+	--tf-status-row-h: 24px;
 	--tf-icon-button-size: calc(var(--tf-icon-s) + 2 * var(--size-2-3));
 	--tf-radius-m: var(--radius-m);
 	--tf-gap-1: var(--size-4-1);
