@@ -1,6 +1,0 @@
-{
-	"src/svelte-components/MetadataView.svelte": {
-		"no-color-literal": 2,
-		"no-px-font": 2
-	}
-}

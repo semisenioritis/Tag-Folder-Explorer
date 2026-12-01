@@ -18,7 +18,7 @@ Rules for every task (Requirement 19.10 to 19.12):
 - D-38 and D-39 are decided: names are checked, never cleaned. An unsafe name is refused before anything is touched, the dialog stays open and a notice lists the disallowed characters.
 - D-17 is decided: the lock-related code (including variables that look unused) is a backend feature for a future UI. Do not delete, rename, annotate or refactor the unused variables and the unenforced lock checks. The lock code is fixed, not deleted: A4-12 and A4-17 change what it does (tasks 7.17 and 7.22). The lock user interface is still not built. About 15 resulting `no-unused-vars` findings in `orchestrator.ts` are documented exceptions, and `noUnusedLocals` stays off until the lock refinement. See `docs/lock-design.md`.
 - D-42 to D-48 are decided (D-35 is superseded by D-42): the folder legend set, clear, lock and unlock really write (A4-12); a note holds one legend color per tag path (A4-13); the locked-legend message names the tag path (A4-14); `modified` is set in one place, the write layer (A4-15); the status readers do not take the flag (A4-16); lock and unlock are checked state transitions (A4-17, D-48). The D-47 quirks stay as current behavior and have no task: a bookmark remove on an unbookmarked folder returns "already false", and empty lists stay in a note's YAML. The A7-03 table changes only through A4-12 to A4-17 (Req 5.12).
-- D-56 and D-57 are decided (owner): Phase C (task 20) runs after Phase A and before Phase B, and it is visual only: colors, surfaces, icons, layout, states, motion and wording, with no change to behavior, stored data, `UiApi` or controller surface, the plugin `id`, command IDs or stored legend color names. A script edit is limited to presentation wiring and is listed under "Script touch". D-58 (three tiers, `--tf-*` tokens on `.tag-folder-explorer`), D-59 (icons through `setIcon`), D-60 (legend colors from `--color-*`), D-62 (tag folders carry the accent, notes are neutral), D-64 (native dialogs, `mod-cta`, `mod-warning`, optional `destructive` flag), D-70 (neutral Raindrop button), D-71 (tooltips through `setTooltip`) and D-72 (`npm run check:ui`) are defaults. D-61 (two-row toolbar), D-63 (compact flat metadata header), D-65 (the word "file" stays, never "note"), D-66 (no screenshots committed; captures stay local and git-ignored under `docs/ui/`), D-67 (theme matrix: Default light and dark, Minimal, Things and Catppuccin), D-68 (status line shows Ready or Working only) and D-69 (path segments are clickable as a trial, in its own commit so it can be reverted alone) are decided (owner). No Phase C item is open.
+- D-56 and D-57 are decided (owner): Phase C (task 20) runs after Phase A and before Phase B, and it is visual only: colors, surfaces, icons, layout, states, motion and wording, with no change to behavior, stored data, `UiApi` or controller surface, the plugin `id`, command IDs or stored legend color names. A script edit is limited to presentation wiring and is listed under "Script touch". D-58 (three tiers, `--tf-*` tokens on `.tag-folder-explorer`), D-59 (icons through `setIcon`), D-60 (legend colors from `--color-*`), D-62 (tag folders carry the accent, notes are neutral), D-64 (native dialogs, `mod-cta`, `mod-warning`, optional `destructive` flag), D-71 (tooltips through `setTooltip`) and D-72 (`npm run check:ui`) are defaults. D-61 (two-row toolbar), D-70 (keep the existing Raindrop button as it is; C6-04 skipped; `check:ui` allows it through `ALLOWED`), D-63 (compact flat metadata header), D-65 (the word "file" stays, never "note"), D-66 (no screenshots committed; captures stay local and git-ignored under `docs/ui/`), D-67 (theme matrix: Default light and dark, Minimal, Things and Catppuccin), D-68 (status line shows Ready or Working only) and D-69 (path segments are clickable as a trial, in its own commit so it can be reverted alone) are decided (owner). No Phase C item is open.
 - D-55 is the default for folder metadata that the caller cannot wait for (task 8.2): `new TagNode(...)` and `removeChildNode` are synchronous, so the `FolderMetaStore` registers or removes the entry in memory at once and writes the file in the background (`createStaged`, `removeStaged`, `whenIdle`). A failed background write is logged, and a failed create is taken out of memory again. Every awaited write changes memory only after the file write succeeded.
 
 ## Tasks
@@ -574,7 +574,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 21.10, 21.14_
 
   - [ ] 20.5 Add the token layer and `npm run check:ui` (C1-02)
-    - Define the `--tf-*` tokens once on `.tag-folder-explorer`, each mapped to an Obsidian variable (only `--tf-duration` and `--tf-ease` are constants); add `scripts/check-ui.mjs` and the `check:ui` script with a stored baseline (dev tool outside the bundle, D-72)
+    - Define the `--tf-*` tokens once on `.tag-folder-explorer`, each mapped to an Obsidian variable (only `--tf-duration` and `--tf-ease` are constants); add `scripts/check-ui.mjs` and the `check:ui` script (dev tool outside the bundle, D-72); the stored baseline was later replaced by an `ALLOWED` list of owner exceptions in the script (D-70)
     - Include `--tf-font-title` (`calc(var(--font-ui-medium) * 1.2)`), added to `docs/ui-design-language.md` for the metadata header name; it is a `calc()` over an Obsidian variable, not a constant
     - Include the focus tokens --tf-focus-ring (--background-modifier-border-focus), --tf-focus-shadow (  0 0 2px ring) and --tf-focus-shadow-inset (inset 2 px ring), as listed in docs/ui-design-language.md; only :focus-visible draws them
     - Acceptance: `npm run check:ui` runs and reports the baseline; tokens resolve in DevTools inside the view
@@ -696,10 +696,10 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Acceptance: inputs look like Obsidian inputs and show a focus state; tag pills match the editor's tags; the swatch matches the one on cards
     - _Requirements: 21.15, 21.19_
 
-  - [ ] 20.26 Restyle the Raindrop link, file content and empty states (C6-04)
-    - Script touch: markup and class names; the Raindrop button's `onclick` and visibility condition stay
-    - Neutral secondary button, no brand blue, no width animation (D-70)
-    - Acceptance: no fixed brand color or width animation remains; the button works as before
+  - [x] 20.26 Raindrop link, file content and empty states (C6-04), skipped by the owner (D-70)
+    - Skipped by owner decision (D-70). The Raindrop button stays as it is: fixed Raindrop blue (`#3e95bb` on `#1c82ae29`) and a label revealed on hover. `check:ui` allows its two color literals and two `px` font sizes through `ALLOWED` in `scripts/check-ui.mjs`, and its motion durations use the shared tokens. Closed marker, no code change
+    - The whole plan file C6-04 is skipped, so the file content area and the metadata empty states are not restyled in this task either
+    - Acceptance: none; the button works as before and the Raindrop link, validation and save logic are unchanged
     - _Requirements: 21.26, 21.9_
 
   - [ ] 20.27 Restyle the dialogs (C7-01)
@@ -739,8 +739,8 @@ Rules for every task (Requirement 19.10 to 19.12):
     - Acceptance: the checklist passes, or each exception has an owner decision in the log
     - _Requirements: 21.29, 19.14_
 
-  - [ ] 20.34 Update the checklist and design docs (C9-02)
-    - Update the UI section of `docs/manual-test-checklist.md` and `docs/ui-design-language.md` to match what shipped; wire `npm run check:ui` into CI and the project scripts (zero for every count)
+  - [x] 20.34 Update the checklist and design docs (C9-02)
+    - Update the UI section of `docs/manual-test-checklist.md` and `docs/ui-design-language.md` to match what shipped; wire `npm run check:ui` into CI and the project scripts (no hit beyond the `ALLOWED` Raindrop entries, D-70)
     - _Requirements: 21.28, 21.30_
 
   - [ ] 20.35 Sign off and hand over to Phase B (C9-03)
@@ -749,7 +749,7 @@ Rules for every task (Requirement 19.10 to 19.12):
     - _Requirements: 21.1, 21.30, 17.16, 19.14_
 
 - [ ] 21. Checkpoint - Phase C complete, owner sign-off
-  - Ensure all tests pass and `npm run check:ui` reports zero for every count. The owner has signed off C9. Task 11 (B1) starts only after this checkpoint. Ask the user if questions arise.
+  - Ensure all tests pass and `npm run check:ui` reports no hit beyond the `ALLOWED` Raindrop entries (D-70). The owner has signed off C9. Task 11 (B1) starts only after this checkpoint. Ask the user if questions arise.
   - _Requirements: 21.1, 21.28, 21.30_
 
 - [ ] 11. B1: Composition root, queue, context and synchronizer
@@ -954,24 +954,24 @@ Rules for every task (Requirement 19.10 to 19.12):
 
   - [ ] 17.2 Confirm the `Icon` component (B7-02)
     - The component is built and the pasted SVG is replaced in Phase C (tasks 20.8 to 20.10); this task reduces to the acceptance greps
-    - Confirm no `<svg` is left in any component; move `Icon.svelte` and `iconNames.ts` into `ui/svelte/`; `npm run check:ui` still reports zero
+    - Confirm no `<svg` is left in any component; move `Icon.svelte` and `iconNames.ts` into `ui/svelte/`; `npm run check:ui` still reports no hit beyond `ALLOWED`
     - _Requirements: 17.3, 17.15, 21.11_
 
   - [ ] 17.3 Split `MainView` (B7-03)
     - Components at most about 400 lines; busy state in the status bar; keep the building and failed messages from A4-03
-    - Move markup without restyling; the split is accepted when the C9 captures of the same surfaces in the Theme_Matrix are pixel-identical
-    - Line numbers in the plan findings describe the code before Phase C; derive them again before starting
+    - Move markup without restyling; the split is accepted when the C9 captures of the same surfaces in T1 to T4, light and dark, are pixel-identical and `npm run check:ui` still passes
+    - The plan findings were refreshed after Phase C (`MainView.svelte` is 2,637 lines); check the line numbers again before starting
     - _Requirements: 17.4, 17.13, 17.14, 17.15, 17.16_
 
   - [ ] 17.4 Split `TagExplorer`, `TagTreeView` and `MetadataView` (B7-04)
     - Remove debug logging and commented-out blocks
-    - Move markup without restyling; accepted when the C9 captures in the Theme_Matrix are pixel-identical
-    - Derive the plan line numbers again before starting (they predate Phase C)
+    - Move markup without restyling; accepted when the C9 captures in T1 to T4, light and dark, are pixel-identical and `npm run check:ui` still passes
+    - The plan sizes were refreshed after Phase C (`TagExplorer.svelte` 1,057 lines, `TagTreeView.svelte` 848, `MetadataView.svelte` 780); check the line numbers again before starting
     - _Requirements: 17.4, 17.12, 17.15, 17.16_
 
   - [ ] 17.5 Confirm theming and CSS (B7-05)
     - The work is done in Phase C (tasks 20.4 to 20.32); after the split this task reduces to the acceptance greps
-    - Confirm no hex, `rgb()` or `hsl()` value, no static `style=`, no `title=` and no unprefixed global class; `npm run check:ui` still reports zero; the C9 captures of light and dark themes still match
+    - Confirm no hex, `rgb()` or `hsl()` value, no static `style=`, no `title=` and no unprefixed global class, except the Raindrop button entries in `ALLOWED` (D-70); `npm run check:ui` still reports no other hit; the C9 captures of light and dark themes still match
     - _Requirements: 17.5, 17.6, 17.7, 17.15, 17.16_
 
   - [ ] 17.6 Improve accessibility (B7-06)

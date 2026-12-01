@@ -45,6 +45,7 @@ https://github.com/user-attachments/assets/56658ef6-98c4-4291-ac19-80c72fd3a66b
 - **Easy Navigation**: By clicking on tag folders users can open them in the current view, or hold `Ctrl` to open them in a new background tab.
 
 - **Data Portability**: Staying true to the philosophy of Obsidian, all the plugin's data is stored natively inside file's YAML metadata. This means your data is never locked behind the plugin's internal database. Every virtual folder has an associated `.json` file stored in the `.TagNodeMeta` folder at the root of your vault.
+- **Follows Your Theme**: The explorer uses Obsidian's own colors, fonts, icons and controls, so it follows your active theme, accent color and font size, in light and dark mode.
 
 ## How it Works
 
@@ -198,6 +199,7 @@ The plugin makes no network requests of its own. The Raindrop.io link field only
    - `npm run lint` runs ESLint with the Obsidian plugin rules.
    - `npm run check` runs the TypeScript and Svelte type checks.
    - `npm test` runs the unit tests.
+   - `npm run check:ui` checks the interface rules in [docs/ui-design-language.md](docs/ui-design-language.md). It must report no hits, apart from the Raindrop button exception listed in `scripts/check-ui.mjs`.
    - `npm run check:versions` checks that `manifest.json`, `package.json` and `versions.json` agree.
 5. Before a release, run through [docs/manual-test-checklist.md](docs/manual-test-checklist.md) in a test vault.
 6. (Optional) Use the [Hot-Reload plugin](https://github.com/pjeby/hot-reload) to refresh Obsidian when the source changes.

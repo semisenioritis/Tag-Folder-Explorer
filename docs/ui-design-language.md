@@ -176,4 +176,4 @@ Do not. Use a token. The legend palette is the only added color, and it comes fr
 - No double borders, no clipped text, no layout shift on hover or drag.
 - Dialogs, menus, tooltips, and notices look native.
 - Nothing from the plugin leaks into Obsidian's own interface.
-- `npm run check:ui` reports zero (once that script exists).
+- `npm run check:ui` reports no hits. The only exception is the Raindrop button's brand colors and 12 px label (owner decision), listed in `ALLOWED` in `scripts/check-ui.mjs`.

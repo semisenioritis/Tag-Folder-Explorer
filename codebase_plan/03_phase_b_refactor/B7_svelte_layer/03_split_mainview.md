@@ -2,14 +2,14 @@
 
 ## Goal
 
-`MainView.svelte` (1,889 lines) becomes a small container plus focused components and plain-TS modules.
+`MainView.svelte` (2,637 lines after Phase C) becomes a small container plus focused components and plain-TS modules.
 
 ## Today (observed)
 
-- Script lines 2 to 883: view-mode state, sorting, context menu construction (about L60 to 280, with separate file and folder branches), drag and drop handlers (`handleBgDrop`, `handleBackgroundDragOver`, `handleDragSessionEnd`, drag start and over for items), legend and pin button handlers (about L416 to 527), details table column resizing (about L837 to 864), `formatDate`.
-- Markup: blocks view, list view, details table, each rendering folders and files (about L935 to 1160 and later, 1256, 1311, 1374 for details rows).
-- Style: from L1497.
-- Click versus double-click with `window.setTimeout` (L336, 364).
+- Script lines 2 to 875: view-mode state, sorting, context menu construction (about L71 to 300, with separate file and folder branches), drag and drop handlers (`handleBgDrop`, `handleBackgroundDragOver`, `handleDragSessionEnd`, drag start and over for items), legend and pin button handlers (about L416 to 527), details table column resizing (about L837 to 864), `formatDate`.
+- Markup: blocks view, list view, details table, each rendering folders and files (about L900 to 2220: block, list, and details views, each rendering pinned and unpinned folders and files).
+- Style: from L2226.
+- Click versus double-click with `window.setTimeout` (search `clickTimer`).
 
 ## Target components
 
@@ -53,3 +53,6 @@ ui/
 ## Depends on
 
 B7-01, B7-02, B5-02.
+
+## Phase C acceptance
+This split moves markup and script without restyling. It is accepted when the C9 captures in `docs/ui/after/` are pixel-identical to captures taken after the split, in T1 to T4, light and dark, and `npm run check:ui` still passes.

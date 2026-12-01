@@ -48,9 +48,9 @@ Today a 7305-line `Orchestrator`, a 966-line `ControllerInterface`, a 1706-line 
 | Legend colors from `--color-red` to `--color-purple`; stored names unchanged | Themes can retune the palette. Existing notes and folder JSON keep working, so no migration | D-60 |
 | Tag folders carry the accent, notes are neutral | One simple rule gives the plugin its own look without a brand color | D-62 |
 | Native dialog pattern: full-width input, right-aligned buttons, `mod-cta`, `mod-warning` through an optional `destructive` flag on `ModalConfig` | Dialogs look like Obsidian's own. The flag is presentation only | D-64 |
-| Neutral Raindrop button, no brand blue, no width animation | Removes the one off-palette element. Link, validation and save logic stay | D-70 |
+| Keep the existing Raindrop button: fixed Raindrop blue, label revealed on hover (C6-04 skipped) | The owner keeps it as designed. `check:ui` allows its two color literals and two pixel font sizes through `ALLOWED`, and its durations use the shared tokens. Link, validation and save logic stay | D-70 (owner) |
 | Tooltips through `setTooltip`, never `title=` | Matches Obsidian tooltips and works in popout windows | D-71 |
-| `scripts/check-ui.mjs` (`npm run check:ui`) counts style defects and must not increase | A measurable gate for a visual phase. It is a dev tool outside the bundle | D-72 |
+| `scripts/check-ui.mjs` (`npm run check:ui`) fails on any style defect that its `ALLOWED` list of owner exceptions does not name | A measurable gate for a visual phase. It is a dev tool outside the bundle | D-72 |
 
 The owner answered the former open Phase C items. None is open, and D-69 is a trial:
 
@@ -63,6 +63,7 @@ The owner answered the former open Phase C items. None is open, and D-69 is a tr
 | D-67 | Theme_Matrix: Default light and dark, Minimal, Things and Catppuccin |
 | D-68 | Status line shows only "Ready" or "Working"; no item counts |
 | D-69 | Path bar breadcrumb whose segments are clickable, as a trial. Segments are `<button>` elements that call the existing folder-open path; the last segment is not a button. The change is committed separately from the restyle so it can be reverted alone, which leaves a non-clickable breadcrumb with the same look. This is the one exception to D-57 |
+| D-70 | The Raindrop button keeps its fixed Raindrop blue and its hover-revealed label. C6-04 was skipped on purpose. `check:ui` allows its two color literals and two pixel font sizes through `ALLOWED`, and its motion durations use the shared tokens |
 
 ### Research summary
 
@@ -247,7 +248,7 @@ Phase C changes markup classes, CSS, icons and strings only (Req 21). Rules for 
 | C1, C2 | Foundations: token layer, legend palette, class prefix fixes (C1); `Icon` component on `setIcon` and removal of pasted SVG (C2). C3 to C7 consume them |
 | C3 to C7 | Shell and toolbars (with the `tooltip` action in C3-02, needed before C7; navigation row 36 px, action row 36 px, status line 24 px and right-aligned, fixed chrome 96 px or less, D-61), tag tree, main view, metadata panel, dialogs, menus, settings and wording |
 | C8 | Sweep: one set of hover, focus, active, busy and error rules; one duration and easing; reduced motion |
-| C9 | Theme_Matrix pass, `check:ui` at zero, updated manual checklist, "after" captures, `docs/ui-design-language.md`, owner sign-off |
+| C9 | Theme_Matrix pass, `check:ui` clean (no hit beyond `ALLOWED`), updated manual checklist, "after" captures, `docs/ui-design-language.md`, owner sign-off |
 
 ## Components and Interfaces
 
@@ -518,12 +519,12 @@ whenIdle(): Promise<void>;
 - `ui/TagExplorerView.ts`: `ItemView` that mounts Svelte and awaits unmount before re-mount. Renders run on a promise chain, `onClose` sets a `closed` flag so no queued render mounts after close, and `getState` falls back to the restored navigation state while no component exists. Resize handles use pointer capture (`utils/pointerDrag.ts`, listeners on the handle only, ended in `onDestroy`), the single-click delay uses `utils/windowTimer.ts` on the window of the element, and `main.ts` applies the hide-metadata body class to every open document (`utils/windowDocuments.ts`, `workspace.on("window-open")` through `registerEvent`) and removes it on unload, so popouts work and nothing leaks (A4-06). `popoutSafety.test.ts` guards against `window` or `document` listeners, `window` timers, `document.body` and `onmousedown` in components.
 - `TreeState` (`ui/treeState.svelte.ts`): a `$state` object with tree, current path and navigation state. It subscribes to `ChangeBus` and applies scoped refresh.
 - `ui/lockStatus.ts`: Svelte `readable` created from `OperationLock.subscribe`. It feeds the status bar.
-- Components: `MainView`, `TagExplorer`, `TagTreeView`, `MetadataView` each split to at most about 400 lines; roles, labels and focus states (B7-06); "Building tag tree..." or failure message while the tree build status is `building` or `failed` (D-49). The look (Obsidian CSS variables, prefixed class names, classes instead of inline `style=`, one `Icon` component) is Phase C work and exists before B7. B7-02 and B7-05 only confirm it with the acceptance greps and `npm run check:ui` at zero, and move `Icon.svelte` and `iconNames.ts` into `ui/svelte/`. Each B7-03 and B7-04 split moves markup without restyling and is accepted when the C9 captures of the Theme_Matrix are pixel-identical (Req 17.16).
+- Components: `MainView`, `TagExplorer`, `TagTreeView`, `MetadataView` each split to at most about 400 lines; roles, labels and focus states (B7-06); "Building tag tree..." or failure message while the tree build status is `building` or `failed` (D-49). The look (Obsidian CSS variables, prefixed class names, classes instead of inline `style=`, one `Icon` component) is Phase C work and exists before B7. B7-02 and B7-05 only confirm it with the acceptance greps and `npm run check:ui` clean (no hit beyond `ALLOWED`), and move `Icon.svelte` and `iconNames.ts` into `ui/svelte/`. Each B7-03 and B7-04 split moves markup without restyling and is accepted when the C9 captures of the Theme_Matrix (T1 to T4, light and dark) are pixel-identical and `npm run check:ui` still passes (Req 17.16). The plan sizes were refreshed after Phase C: `MainView.svelte` 2,637 lines, `TagExplorer.svelte` 1,057, `TagTreeView.svelte` 848, `MetadataView.svelte` 780.
 - `Icon` component (C2, D-59): props `name` (typed by `iconNames.ts`) and `size` (`s` or `xl`). It calls `setIcon` on a wrapper element in `$effect`, sizes it with `--tf-icon-s` or `--tf-icon-xl` and the matching stroke token, and uses `currentColor`. In a development build it logs an unknown icon name once, and C2-02 is not accepted until that log is clean. It is the only way to draw a glyph. No `<svg` is pasted in any component.
 - `tooltip` action (C3-02, D-71): a Svelte action `use:tooltip={text}` that calls `setTooltip(node, text)` and updates when the text changes. No component uses `title=`. It must exist before C7.
 - `ModalConfig` gets an optional `destructive?: boolean` (D-64). When true the confirm button gets `mod-warning`, otherwise `mod-cta`. The flag changes presentation only. `confirmThenClose` and the handlers do not change.
 - Legend colors (D-60): the stored names `red`, `orange`, `yellow`, `green`, `blue` and `purple` stay as they are in notes and folder JSON. One lookup in the UI maps each name to a CSS class that sets `--tf-legend-<name>`, which maps to `--color-<name>`. Folders and notes use the same lookup. The mapping is presentation wiring and writes nothing.
-- `scripts/check-ui.mjs` (`npm run check:ui`, D-72) is a Node dev script outside the bundle and outside the layering rules. It counts color literals (hex, `rgb()`, `hsl()`) in `styles.css` and `.svelte` files, pasted `<svg`, static `style=` attributes, `title=` attributes, pixel font sizes and unprefixed global classes. It fails when any count rises above the stored baseline and must report zero for each at C9 (Req 21.28).
+- `scripts/check-ui.mjs` (`npm run check:ui`, D-72) is a Node dev script outside the bundle and outside the layering rules. It counts color literals (hex, `rgb()`, `hsl()`) in `styles.css` and `.svelte` files, pasted `<svg`, static `style=` attributes, `title=` attributes, pixel font sizes and unprefixed global classes. It fails on any hit that its `ALLOWED` list does not name. `ALLOWED` holds only the owner exception of D-70, the Raindrop button in `MetadataView.svelte` (two color literals and two pixel font sizes), and no baseline file is kept (Req 21.28).
 - `ui/workspaceHelpers.ts`: `revealFileInNavigation`, `openFileInNewTab`, `openTagExplorerInNewTab`, `openRaindropInSidebar`, all with `app` injected.
 
 ### Target layout
@@ -868,7 +869,7 @@ The tests for A4-12 to A4-17 are written first and fail on the current code. The
 
 Property-based testing does not apply to Phase C. It is UI rendering, CSS and wording with no behavior change, so it is verified by the following, not by property tests.
 
-- **UI_Guard**: `npm run check:ui` fails when any count rises and reports zero for color literals, pasted SVG, static inline styles, `title=` attributes, pixel font sizes and unprefixed global classes at C9.
+- **UI_Guard**: `npm run check:ui` fails on any color literal, pasted SVG, static inline style, `title=` attribute, pixel font size or unprefixed global class that `ALLOWED` does not name. `ALLOWED` names only the Raindrop button (D-70).
 - **Acceptance greps** per task, for example no `<svg` in components, no `style=`, no `title=`, no hex, `rgb(` or `hsl(` in `styles.css` or `.svelte` files, and a block count of 12 before and after a scripted edit of `MainView.svelte`.
 - **Existing tests stay green**: unit tests, golden files in `src/__tests__/golden/` (including `folderMetadataScenario.txt`) and property tests are not edited by Phase C. A Phase C task that needs a test change has changed behavior and stops. One example test checks that each of the six stored legend color names maps to its token class.
 - **Captures**: before and after captures per task in Default light and Default dark. C9 runs the Theme_Matrix (D-67: Default light and dark, Minimal, Things and Catppuccin), each in light and dark, plus an accent color change, a larger font size, a narrow window and a popout window. Captures stay in the local, git-ignored `docs/ui/baseline/` and `docs/ui/after/` and are not committed (D-66).
