@@ -28,6 +28,7 @@ interface ModalConfig {
 	placeholder?: string;
 	textboxText?: string;
 	confirmButton?: string;
+	destructive?: boolean;
 
 	onOpen?: () => void;
 	onClose?: () => void;
@@ -60,6 +61,8 @@ export class InputModal extends Modal {
 		});
 
 		this.inputEl.addClass("tag-folder-modal-input");
+		this.inputEl.focus();
+		this.inputEl.select();
 
 		this.inputEl.addEventListener("keydown", (event) => {
 			if (event.key === "Enter") {
@@ -74,6 +77,7 @@ export class InputModal extends Modal {
 		// Confirm button
 		const confirmBtn = buttonContainer.createEl("button", {
 			text: this.config.confirmText ?? "Confirm",
+			cls: "mod-cta",
 		});
 
 		confirmBtn.onclick = () => {
@@ -120,6 +124,7 @@ export class ConfirmationModal extends Modal {
 		// Confirm button
 		const confirmBtn = buttonContainer.createEl("button", {
 			text: this.config.confirmButton ?? "Confirm",
+			cls: this.config.destructive ? "mod-warning" : "mod-cta",
 		});
 
 		confirmBtn.onclick = () => {
@@ -201,6 +206,7 @@ export class SingleSelectModal extends Modal {
 		// Confirm button
 		const confirmBtn = buttonContainer.createEl("button", {
 			text: this.config.confirmButtonText ?? "Confirm",
+			cls: "mod-cta",
 		});
 
 		confirmBtn.onclick = () => {

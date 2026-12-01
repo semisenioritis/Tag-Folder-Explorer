@@ -35,6 +35,8 @@ class FakeEl {
 	createDiv(options: { text?: string } = {}): FakeEl {
 		return this.createEl("div", options);
 	}
+	focus(): void {}
+	select(): void {}
 	addClass(name: string): void {
 		this.classes.add(name);
 	}

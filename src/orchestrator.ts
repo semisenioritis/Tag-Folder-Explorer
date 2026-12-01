@@ -6428,9 +6428,10 @@ export class Orchestrator {
                 if(type == "file"){
                     const modal = new ConfirmationModal(this.app, {
 
-                    confirmText: "⚠️ Remove File From Current Folder?",
+                    confirmText: "Remove file from current folder?",
                     cancelText: "Cancel",
                     confirmButton: "Remove",
+                    destructive: true,
                     
 
                     onOpen: () => {},
@@ -6449,9 +6450,10 @@ export class Orchestrator {
                 }else if(type == "folder"){
 
                     const modal = new ConfirmationModal(this.app, {
-                    confirmText: "⚠️ Delete Folder?",
+                    confirmText: "Delete folder?",
                     cancelText: "Cancel",
                     confirmButton: "Delete",
+                    destructive: true,
 
     
                     onOpen: () => {},
