@@ -29,6 +29,7 @@
 	/* Shape and space */
 	--tf-radius-control: var(--clickable-icon-radius, var(--radius-s));
 	--tf-radius-s: var(--radius-s);
+	--tf-toolbar-row-h: 40px;
 	--tf-radius-m: var(--radius-m);
 	--tf-gap-1: var(--size-4-1);
 	--tf-gap-2: var(--size-4-2);

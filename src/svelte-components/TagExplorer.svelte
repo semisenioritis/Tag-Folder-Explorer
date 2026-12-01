@@ -756,21 +756,21 @@
 		overflow: hidden;
 	}
 
+	/* Panels sit on the secondary background. One hairline on the side that faces the content. */
 	.sidebar {
 		display: flex;
 		flex-direction: column;
-		background-color: var(--background-secondary);
-		border: 1px solid var(--background-modifier-border);
+		background-color: var(--tf-bg-panel);
 		transition: width 0.2s ease;
 		flex-shrink: 0;
 	}
 
 	.left-sidebar {
-		border-right: 1px solid var(--background-modifier-border);
+		border-right: 1px solid var(--tf-divider);
 	}
 
 	.right-sidebar {
-		border-left: 1px solid var(--background-modifier-border);
+		border-left: 1px solid var(--tf-divider);
 	}
 
 	.sidebar.collapsed {
@@ -782,9 +782,7 @@
 		align-items: center;
 
 		padding: 8px;
-		border-bottom: 1px solid var(--background-modifier-border);
-		background-color: var(--background-secondary-alt);
-		min-height: 40px;
+		min-height: var(--tf-toolbar-row-h);
 	}
 
 	.left-sidebar .sidebar-header {
@@ -841,7 +839,7 @@
 		display: flex;
 		flex-direction: column;
 		overflow-y: auto;
-		background-color: var(--background-primary);
+		background-color: var(--tf-bg);
 		min-height: 0;
 	}
 
@@ -877,9 +875,8 @@
 		padding: 5px;
 		padding-left: 0px;
 		padding-right: 0px;
-		border-bottom: 1px solid var(--background-modifier-border);
-		background-color: var(--background-secondary-alt);
-		min-height: 40px;
+		background-color: var(--tf-bg);
+		min-height: var(--tf-toolbar-row-h);
 		position: sticky;
 		top: 0;
 		z-index: 10;
@@ -890,11 +887,11 @@
 		align-items: center;
 
 		padding: 4px;
-		border-bottom: 1px solid var(--background-modifier-border);
-		background-color: var(--background-primary-alt);
-		min-height: 40px;
+		border-bottom: 1px solid var(--tf-divider);
+		background-color: var(--tf-bg);
+		min-height: var(--tf-toolbar-row-h);
 		position: sticky;
-		top: 40px;
+		top: var(--tf-toolbar-row-h);
 		z-index: 9;
 	}
 
