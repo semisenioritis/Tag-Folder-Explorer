@@ -90,6 +90,18 @@
 	color: var(--tf-text-muted);
 }
 
+/* Disclosure chevron for collapsible sections. The open state rotates it (set where the section lives). */
+.tag-folder-chevron {
+	color: var(--tf-text-muted);
+	transition: transform var(--tf-duration) var(--tf-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tag-folder-chevron {
+		transition: none;
+	}
+}
+
 /* Legend swatch: a colored dot. The color comes from --tf-swatch, set per element from a legend name. */
 .tag-folder-swatch {
 	background-color: var(--tf-swatch, transparent);

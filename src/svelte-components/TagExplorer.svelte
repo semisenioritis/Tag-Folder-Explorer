@@ -908,6 +908,7 @@
 	}
 
 	.header-button {
+		color: var(--tf-text-muted);
 		height: 100%;
 		aspect-ratio: 1 / 1;
 		background-color: var(--background-primary-alt); /* your hex color */
@@ -931,6 +932,7 @@
 	}
 
 	.header-button:hover {
+		color: var(--tf-text);
 		background-color: var(--background-primary);
 		/* or a hex value like #e2e2e2 */
 	}
@@ -946,6 +948,7 @@
 	}
 
 	.subheader-button {
+		color: var(--tf-text-muted);
 		height: 100%;
 		aspect-ratio: 1 / 1;
 		background-color: var(--background-secondary-alt); /* your hex color */
@@ -965,6 +968,7 @@
 	}
 
 	.subheader-button:hover {
+		color: var(--tf-text);
 		background-color: var(--background-primary);
 		/* or a hex value like #e2e2e2 */
 	}

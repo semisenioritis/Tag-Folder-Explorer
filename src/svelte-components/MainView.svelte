@@ -2385,6 +2385,7 @@
 		transition: opacity 0.3s ease; /* smooth fade */
 		box-shadow: none;
 		background: transparent;
+		color: var(--tf-text-faint);
 	}
 
 	.item-blocks:hover .square {
@@ -2405,9 +2406,7 @@
 
 	.pinned {
 		opacity: 1;
-	}
-	.pinned :global(svg) {
-		stroke: var(--color-accent);
+		color: var(--tf-accent-text);
 	}
 
 	.active {
