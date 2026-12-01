@@ -525,7 +525,7 @@
 							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
-							Untagged Files
+							Untagged files
 						</div>
 						<div class="tree-item-flair-outer">
 							<span class="tree-item-flair">{treeData.untaggedFiles.length}</span>
@@ -593,7 +593,7 @@
 							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
-							Untagged Files
+							Untagged files
 						</div>
 						<div class="tree-item-flair-outer">
 							<span class="tree-item-flair">{treeData.untaggedFiles.length}</span>
@@ -659,7 +659,7 @@
 							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
-							Empty Folders
+							Empty folders
 						</div>
 						<div class="tree-item-flair-outer">
 							<span class="tree-item-flair">{treeData.emptyTagNodes.length}</span>
@@ -695,7 +695,7 @@
 							<Icon name="right-triangle" size="inherit" />
 						</div>
 						<div class="tree-item-inner nav-folder-title-content main-folder-title">
-							All Files
+							All files
 						</div>
 						<div class="tree-item-flair-outer">
 							<span class="tree-item-flair">{treeData.allFiles.length}</span>
@@ -750,7 +750,7 @@
 						<Icon name="right-triangle" size="inherit" />
 					</div>
 					<div class="tree-item-inner nav-folder-title-content main-folder-title">
-						All Folders
+						All folders
 					</div>
 					<div class="tree-item-flair-outer">
 						<span class="tree-item-flair">{treeData.allTagNodeFolders.length}</span>
@@ -793,17 +793,18 @@
 	}
 
 	.placeholder-text {
-		color: var(--text-muted);
-		font-size: 14px;
-		padding: 12px;
+		color: var(--tf-text-muted);
+		font-size: var(--tf-font-small);
+		padding: var(--tf-gap-3);
 	}
 
 	.my-tree {
 		width: 100%;
 	}
 
+	/* Group rows (Tags, Untagged files, ...) are headings by weight, not by color. */
 	.main-folder-title {
-		color: var(--interactive-accent);
+		font-weight: var(--tf-weight-medium);
 	}
 
 	.active {
