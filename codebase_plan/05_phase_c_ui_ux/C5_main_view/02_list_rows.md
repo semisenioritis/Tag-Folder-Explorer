@@ -13,7 +13,7 @@ UI-28. `.item-list` has `padding: 12px 14px` and the list has a 12 px gap. The n
 | Property | Value |
 |---|---|
 | List | no gap; rows touch, as in the file explorer |
-| Row | height 32 px (from `--nav-item-padding` plus line height), padding `--tf-gap-1` `--tf-gap-2`, radius `--tf-radius-s` |
+| Row | height about 32 px (line height plus padding), padding `--tf-gap-1` `--tf-gap-2`, radius `--tf-radius-s` |
 | Layout | glyph (`Icon` size `s`), name (`flex: 1`, left-aligned, single line, ellipsis), legend slot, pin slot |
 | Slots | Legend and pin slots have fixed width, so names in different rows end at the same place. Empty slots stay empty and reserve space |
 | States | Same tokens as cards (hover, selected, focus) |

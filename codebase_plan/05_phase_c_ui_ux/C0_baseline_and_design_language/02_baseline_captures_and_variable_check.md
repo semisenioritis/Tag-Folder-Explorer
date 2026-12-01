@@ -54,3 +54,57 @@ Then check:
 ## Depends on
 
 C0-01.
+
+## Execution guide
+
+Captures need a running Obsidian, so this part is done by hand. `docs/ui/` is git-ignored (D-66). Create `docs/ui/baseline/` and save captures there with the naming from the checklist.
+
+### Console snippets
+
+Open the developer console (**Ctrl+Shift+I**) with the tag explorer view open.
+
+**1. Variables.** Prints each variable and `MISSING` if the theme does not define it:
+
+```js
+const names = ["--nav-item-background-hover","--nav-item-background-active","--nav-item-background-selected","--divider-color","--divider-color-hover","--divider-width","--divider-width-hover","--clickable-icon-radius","--icon-s","--icon-m","--icon-xl","--icon-xl-stroke-width","--radius-s","--radius-m","--font-ui-small","--font-ui-smaller","--tag-background","--tag-radius","--color-red","--color-orange","--color-yellow","--color-green","--color-blue","--color-purple","--background-modifier-form-field","--background-modifier-border-focus","--header-height","--nav-item-padding"];
+const s = getComputedStyle(document.body);
+console.table(names.map(n => ({ name: n, value: s.getPropertyValue(n).trim() || "MISSING" })));
+```
+
+**2. Icon names.** `require("obsidian")` is not available in the console, so this check moved: C2-01's `Icon` component logs any unknown icon name once in a development build, and C2-02 is not accepted until the log is clean. Optional shortcut if your Obsidian exposes the function globally (`typeof getIconIds`); it prints `false` for any missing icon:
+
+```js
+const ids = new Set(getIconIds());
+const wanted = ["folder-tree","file","folder-open","gallery-horizontal-end","folders","arrow-down-wide-narrow","arrow-down-narrow-wide","arrow-left","arrow-right","arrow-up","folder-output","home","refresh-cw","text-cursor-input","file-plus","folder-plus","layout-grid","stretch-horizontal","rows-3","table","logs","trash-2","chevron-left","chevron-right","chevron-down","folder","file-text","pin","cloud","check","loader","right-triangle"];
+console.table(wanted.map(n => ({ name: n, found: ids.has(n) || ids.has("lucide-" + n) })));
+```
+
+**3. View padding.** The plugin's view type is `tag-explorer-view`:
+
+```js
+const el = document.querySelector('.workspace-leaf-content[data-type="tag-explorer-view"] .view-content');
+console.log(getComputedStyle(el).padding);
+```
+
+### UI-23 collision check (`.modal-button-container`)
+
+1. With the plugin enabled, delete a throwaway note in the file explorer and capture the dialog.
+2. Disable the plugin, repeat, capture again.
+3. If the button row differs (spacing, alignment), the global rule leaks. Record the result below.
+
+### Deep path check (UI-31)
+
+Open the 7-level folder and note whether the last segment is visible in the path bar.
+
+### Results (fill in)
+
+Run on Obsidian with the Default dark theme. The full capture set was skipped by the owner.
+
+| Check | Result |
+|---|---|
+| Variables missing | None. All 28 are defined, including `--header-height` (40px). |
+| Differences from the docs | `--icon-m` is 16px, the same as `--icon-s` (docs say 18px); only two glyph sizes are used. `--nav-item-padding` is `4px 8px 4px 24px` (chevron room), so list rows do not use it. `--divider-width-hover` is 3px. `--tag-radius` is `2em`. |
+| Icons missing | Not checked (`require("obsidian")` is unavailable). Moved to C2-01 and C2-02. |
+| View padding | `12px 12px 32px`. The plugin's view is inset today; C1-01 removes the padding. |
+| UI-23 leak confirmed | Not run. Re-checked in C1-04 by comparing a core dialog before and after the rule is removed. |
+| UI-31 current folder hidden | Not run. Checked in C3-03 with the 7-level path. |

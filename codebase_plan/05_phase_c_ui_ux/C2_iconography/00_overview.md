@@ -20,7 +20,7 @@ UI-01, UI-03, UI-05, UI-07, UI-17, UI-47.
 
 - `npm run check:ui` reports zero `no-pasted-svg`.
 - Icons render in light and dark in all matrix themes, and follow the accent color where they use it.
-- Three glyph sizes only: `--icon-s`, `--icon-m`, `--icon-xl`.
+- Two glyph sizes only: `--icon-s` and `--icon-xl` (`--icon-m` equals `--icon-s` in current Obsidian).
 
 ## Relationship to Phase B
 

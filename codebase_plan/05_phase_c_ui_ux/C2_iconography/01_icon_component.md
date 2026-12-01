@@ -14,7 +14,7 @@ UI-17: icon size, stroke width, padding, and color vary by place. `padding:2px` 
 <!-- src/svelte-components/Icon.svelte -->
 <script lang="ts">
 import { setIcon } from "obsidian";
-type Size = "s" | "m" | "xl";
+type Size = "s" | "xl";
 let { name, size = "s" }: { name: string; size?: Size } = $props();
 let el: HTMLSpanElement | undefined;
 $effect(() => {
@@ -30,7 +30,6 @@ if (el) setIcon(el, name);
 ```css
 .tag-folder-icon { display: inline-flex; color: inherit; }
 .tag-folder-icon-s { --icon-size: var(--tf-icon-s); --icon-stroke: var(--tf-icon-stroke-s); }
-.tag-folder-icon-m { --icon-size: var(--tf-icon-m); --icon-stroke: var(--tf-icon-stroke-m); }
 .tag-folder-icon-xl { --icon-size: var(--tf-icon-xl); --icon-stroke: var(--tf-icon-stroke-xl); }
 ```
 
