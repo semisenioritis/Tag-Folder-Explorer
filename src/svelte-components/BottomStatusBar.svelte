@@ -1,59 +1,60 @@
 <script lang="ts">
+	import Icon from "./Icon.svelte";
 	import { inconsistencyFlag } from "../store";
 </script>
 
 <div class="statusbar">
 	{#if $inconsistencyFlag}
-		<div class="status-icon-holder">
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				width="18"
-				height="18"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="#e84545"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				class="lucide lucide-book-x-icon lucide-book-x"
-			>
-				<path d="m14.5 7-5 5" /><path
-					d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"
-				/><path d="m9.5 7 5 5" />
-			</svg>
-		</div>
+		<span class="status">
+			<span class="status-spinner"><Icon name="loader" size="inherit" /></span>
+			Working
+		</span>
 	{:else}
-		<div class="status-icon-holder">
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				width="18"
-				height="18"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="#3cb44a"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				class="lucide lucide-book-check-icon lucide-book-check"
-			>
-				<path
-					d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"
-				/><path d="m9 9.5 2 2 4-4" />
-			</svg>
-		</div>
+		<span class="status">
+			<span class="status-ok"><Icon name="check" size="inherit" /></span>
+			Ready
+		</span>
 	{/if}
 </div>
 
 <style>
 	.statusbar {
-		height: 30px;
-		background-color: var(--background-primary-alt);
 		display: flex;
-		justify-content: flex-end; /* right */
-		align-items: center; /* vertical center */
+		align-items: center;
+		justify-content: flex-end;
+		flex-shrink: 0;
+		height: var(--tf-status-row-h);
+		padding: 0 var(--tf-gap-3);
+		color: var(--tf-text-muted);
+		font-size: var(--tf-font-smaller);
 	}
 
-	.status-icon-holder {
-		padding: 2px;
+	.status {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--tf-gap-1);
+		--icon-size: var(--icon-xs);
+	}
+
+	.status-ok {
+		display: inline-flex;
+		color: var(--tf-success);
+	}
+
+	.status-spinner {
+		display: inline-flex;
+		animation: spin 1s linear infinite;
+	}
+
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.status-spinner {
+			animation: none;
+		}
 	}
 </style>

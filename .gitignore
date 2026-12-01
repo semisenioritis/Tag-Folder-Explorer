@@ -28,3 +28,6 @@ data.json
 
 # built version of code
 dist
+
+# local UI review captures (D-66)
+docs/ui/

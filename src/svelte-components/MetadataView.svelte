@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Icon from "./Icon.svelte";
+	import { tooltip } from "./tooltip";
 	import type { ControllerInterface } from "../controllerInterface";
 	import { MESSAGES } from "../utils/messages";
 	import { notifyError, notifyInfo, reportResult } from "../utils/notify";
@@ -15,7 +17,6 @@
 		fieldsToSkip?: string;
 		controller: ControllerInterface | null | undefined;
 		model: ModelInterface | null | undefined;
-		colorDictionary: Record<string, string>;
 		getColorForName: (name: string) => string;
 	}
 
@@ -28,7 +29,6 @@
 		fieldsToSkip = "",
 		controller,
 		model,
-		colorDictionary,
 		getColorForName,
 	}: Props = $props();
 
@@ -166,13 +166,17 @@
 
 		try {
 			if (focusedObjectType === "folder") {
-				reportResult(await controller.updateFolderDescription(focusedObjectPath, {
-					description: descriptionValue,
-				}));
+				reportResult(
+					await controller.updateFolderDescription(focusedObjectPath, {
+						description: descriptionValue,
+					}),
+				);
 			} else if (focusedObjectType === "file") {
-				reportResult(await controller.updateFileDescription(focusedObjectParent, focusedObjectPath, {
-					description: descriptionValue,
-				}));
+				reportResult(
+					await controller.updateFileDescription(focusedObjectParent, focusedObjectPath, {
+						description: descriptionValue,
+					}),
+				);
 			}
 
 			await recomputeMetadata();
@@ -196,9 +200,11 @@
 					return;
 				}
 
-				reportResult(await controller.updateFolderRaindropioLink(focusedObjectPath, {
-					raindropLink: raindropUrlValue,
-				}));
+				reportResult(
+					await controller.updateFolderRaindropioLink(focusedObjectPath, {
+						raindropLink: raindropUrlValue,
+					}),
+				);
 			}
 			await recomputeMetadata();
 		} catch (error) {
@@ -211,10 +217,11 @@
 
 		try {
 			if (focusedObjectType === "folder") {
-				reportResult(await controller.updateFolderLegend(focusedObjectPath, {
-					legend: legendValue,
-				}));
-
+				reportResult(
+					await controller.updateFolderLegend(focusedObjectPath, {
+						legend: legendValue,
+					}),
+				);
 			}
 			await recomputeMetadata();
 		} catch (error) {
@@ -243,35 +250,59 @@
 	}
 </script>
 
+{#snippet header(
+	kind: "home" | "folder" | "file",
+	name: string,
+	path: string,
+	showRaindrop: boolean,
+)}
+	<div class="metadata-header">
+		<div class="metadata-header-top">
+			<div class="metadata-header-glyph">
+				{#if kind === "home"}
+					<Icon name="home" size="xl" class="tag-folder-glyph-folder" />
+				{:else if kind === "folder"}
+					<Icon name="folder" size="xl" class="tag-folder-glyph-folder" />
+				{:else}
+					<Icon name="file-text" size="xl" class="tag-folder-glyph-note" />
+				{/if}
+			</div>
+			{#if showRaindrop}
+				<div class="raindrop-button">
+					<button
+						class="raindrop-button-internal"
+						type="button"
+						onclick={() => handleRaindropButtonClick(raindropUrlValue)}
+						use:tooltip={"Raindrop.io"}
+					>
+						<span class="raindrop-text">Raindrop.io</span>
+						<Icon name="cloud" />
+					</button>
+				</div>
+			{/if}
+		</div>
+		<div class="metadata-header-text">
+			<div class="metadata-header-name">{name || "N/A"}</div>
+			<div class="metadata-header-path">{path || "/"}</div>
+		</div>
+	</div>
+{/snippet}
 {#if focusedObjectType == "folder"}
 	{#if metadataViewData.name == ""}
 		<div class="metadata-container">
-			<div class="folder-image-container">
-				<svg
-					class="folder-icon"
-					xmlns="http://www.w3.org/2000/svg"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="var(--interactive-accent)"
-					stroke-width="1"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path
-						d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
-					/>
-				</svg>
-			</div>
+			{@render header("home", "Home", "/", false)}
 
 			<details class="metadata-section" open>
-				<summary class="metadata-title">General Info</summary>
+				<summary class="metadata-title">
+					<Icon name="chevron-right" class="tag-folder-chevron" />General info
+				</summary>
 				<div class="metadata-field">
-					<span class="field-label">Name:</span>
+					<span class="field-label">Name</span>
 					<span class="field-value">Home</span>
 				</div>
 
 				<div class="metadata-field">
-					<span class="field-label">Path:</span>
+					<span class="field-label">Path</span>
 					<span class="field-value path">/</span>
 				</div>
 			</details>
@@ -279,78 +310,45 @@
 	{:else}
 		{#if metadataViewData}
 			<div class="metadata-container">
-				<div class="folder-image-container">
-					<svg
-						class="folder-icon"
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="var(--interactive-accent)"
-						stroke-width="1"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path
-							d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
-						/>
-					</svg>
-
-					{#if raindropUrlValue != ""}
-						<div class="raindrop-button">
-							<button
-								class="raindrop-button-internal"
-								type="button"
-								onclick={() => handleRaindropButtonClick(raindropUrlValue)}
-								title="Raindrop.io"
-							>
-								<span class="raindrop-text">Raindrop.io</span>
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									width="18"
-									height="18"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									class="lucide lucide-cloud-icon lucide-cloud"
-								>
-									<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
-								</svg>
-							</button>
-						</div>
-					{/if}
-				</div>
+				{@render header(
+					"folder",
+					metadataViewData.name,
+					metadataViewData.path,
+					raindropUrlValue != "",
+				)}
 
 				<details class="metadata-section" open>
-					<summary class="metadata-title">General Info</summary>
+					<summary class="metadata-title">
+						<Icon name="chevron-right" class="tag-folder-chevron" />General info
+					</summary>
 
 					<div class="metadata-field">
-						<span class="field-label">Name:</span>
+						<span class="field-label">Name</span>
 						<span class="field-value">{metadataViewData.name || "N/A"}</span>
 					</div>
 
 					<div class="metadata-field">
-						<span class="field-label">Path:</span>
+						<span class="field-label">Path</span>
 						<span class="field-value path">{metadataViewData.path || "N/A"}</span>
 					</div>
 
 					<div class="metadata-field">
-						<span class="field-label">Created:</span>
+						<span class="field-label">Created</span>
 						<span class="field-value">{formatDate(metadataViewData.created)}</span>
 					</div>
 
 					<div class="metadata-field">
-						<span class="field-label">Modified:</span>
+						<span class="field-label">Modified</span>
 						<span class="field-value">{formatDate(metadataViewData.modified)}</span>
 					</div>
 				</details>
 
 				<details class="metadata-section" open>
-					<summary class="metadata-title">Description</summary>
+					<summary class="metadata-title">
+						<Icon name="chevron-right" class="tag-folder-chevron" />Description
+					</summary>
 					<textarea
-						placeholder="Folder Desc..."
+						placeholder="Add a description"
 						class="description-text"
 						bind:value={descriptionValue}
 						onchange={handleDescriptionUpdate}></textarea>
@@ -359,19 +357,21 @@
 				{#if currentPath != ""}
 					{#if metadataViewData.legend}
 						<details class="metadata-section">
-							<summary class="metadata-title">Legend</summary>
+							<summary class="metadata-title">
+								<Icon name="chevron-right" class="tag-folder-chevron" />Legend
+							</summary>
 							<div class="legend-list">
 								{#each Object.entries(metadataViewData.legend) as [color, label]}
 									<div class="legend-item">
 										<span class="legend-icon" data-legend-color={color}>
 											<span
-												class="circle"
-												style="background-color: {getColorForName(color)};"
+												class="circle tag-folder-swatch"
+												style:--tf-swatch={getColorForName(color) || null}
 											></span>
 										</span>
 										<!-- <span class="legend-label">{label}</span> -->
 										<textarea
-											placeholder="Legend Label"
+											placeholder="Label"
 											class="legend-label"
 											bind:value={metadataViewData.legend[color]}
 											onchange={handleLegendUpdate}></textarea>
@@ -383,7 +383,9 @@
 				{/if}
 
 				<details class="metadata-section" open>
-					<summary class="metadata-title">Raindrop.io Folder</summary>
+					<summary class="metadata-title">
+						<Icon name="chevron-right" class="tag-folder-chevron" />Raindrop.io folder
+					</summary>
 					<textarea
 						placeholder="Add your raindrop.io folder url here..."
 						class="description-text"
@@ -402,41 +404,35 @@
 {#if focusedObjectType == "file"}
 	{#if metadataViewData}
 		<div class="metadata-container">
-			<div class="folder-image-container">
-				<svg
-					class="folder-icon"
-					xmlns="http://www.w3.org/2000/svg"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="var(--interactive-accent)"
-					stroke-width="1"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<path
-						d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
-					/><path d="M14 2v5a1 1 0 0 0 1 1h5" />
-				</svg>
-			</div>
+			{@render header(
+				"file",
+				metadataViewData.filenamestring,
+				metadataViewData.filepathstring,
+				false,
+			)}
 
 			<details class="metadata-section" open>
-				<summary class="metadata-title">General Info</summary>
+				<summary class="metadata-title">
+					<Icon name="chevron-right" class="tag-folder-chevron" />General info
+				</summary>
 
 				<div class="metadata-field">
-					<span class="field-label">Name:</span>
+					<span class="field-label">Name</span>
 					<span class="field-value">{metadataViewData.filenamestring || "N/A"}</span>
 				</div>
 
 				<div class="metadata-field">
-					<span class="field-label">Path:</span>
+					<span class="field-label">Path</span>
 					<span class="field-value path">{metadataViewData.filepathstring || "N/A"}</span>
 				</div>
 			</details>
 
 			<details class="metadata-section" open>
-				<summary class="metadata-title">File Description</summary>
+				<summary class="metadata-title">
+					<Icon name="chevron-right" class="tag-folder-chevron" />Description
+				</summary>
 				<textarea
-					placeholder="File Desc..."
+					placeholder="Add a description"
 					class="description-text"
 					bind:value={descriptionValue}
 					onchange={handleDescriptionUpdate}></textarea>
@@ -448,11 +444,13 @@
 				)}
 				{#if filteredMetadata.length > 0}
 					<details class="metadata-section" open>
-						<summary class="metadata-title">File Metadata</summary>
+						<summary class="metadata-title">
+							<Icon name="chevron-right" class="tag-folder-chevron" />File metadata
+						</summary>
 						{#each filteredMetadata as [key, value]}
 							{#if doesNotStartWithPluginPrefixes(key)}
 								<div class="metadata-field">
-									<span class="field-label">{formatFieldName(key)}:</span>
+									<span class="field-label">{formatFieldName(key)}</span>
 									{#if isTagsField(key)}
 										{@const tags = parseTagsFromValue(value)}
 										{#if tags.length > 0}
@@ -462,7 +460,7 @@
 														class="tag-pill"
 														type="button"
 														onclick={() => handleTagClick(tag)}
-														title={`#${tag}`}
+														use:tooltip={`#${tag}`}
 													>
 														#{tag}
 													</button>
@@ -483,15 +481,17 @@
 
 			{#if metadataViewData.fileobsdata && showObsMetaData}
 				<details class="metadata-section">
-					<summary class="metadata-title">Obsidian Information</summary>
+					<summary class="metadata-title">
+						<Icon name="chevron-right" class="tag-folder-chevron" />Obsidian info
+					</summary>
 					<div class="metadata-field">
-						<span class="field-label">Created Time:</span>
+						<span class="field-label">Created time</span>
 						<span class="field-value">
 							{formatTimestamp(metadataViewData.fileobsdata.ctime)}
 						</span>
 					</div>
 					<div class="metadata-field">
-						<span class="field-label">Modified Time:</span>
+						<span class="field-label">Modified time</span>
 						<span class="field-value">
 							{formatTimestamp(metadataViewData.fileobsdata.mtime)}
 						</span>
@@ -508,54 +508,83 @@
 
 {#if metadataViewData.fileinitial}
 	<details class="metadata-section">
-		<summary class="metadata-title">File Content</summary>
+		<summary class="metadata-title">
+			<Icon name="chevron-right" class="tag-folder-chevron" />File content
+		</summary>
 		<textarea readonly class="description-text">{metadataViewData.fileinitial}</textarea>
 	</details>
 {/if}
 
 <style>
 	.metadata-container {
-		padding: 8px;
-		color: var(--text-normal);
+		padding: 0;
+		color: var(--tf-text);
 	}
 
-	.folder-image-container {
-		/* width: 65%; */
-		/* above one grows when sidebar is resized */
-		width: 150px;
-		aspect-ratio: 1 / 1;
-		margin-bottom: 20px;
-		margin-left: auto;
-		margin-right: auto;
+	/*
+	 * Header: a large glyph with the Raindrop button beside it, then the name and the path below.
+	 */
+	.metadata-header {
+		display: flex;
+		flex-direction: column;
+		gap: var(--tf-gap-3);
+		padding: var(--tf-gap-4) 0;
+		margin-bottom: var(--tf-gap-2);
+	}
+
+	.metadata-header-top {
 		display: flex;
 		align-items: center;
-		justify-content: center;
-		background: linear-gradient(
-			135deg,
-			var(--background-secondary) 0%,
-			var(--background-primary) 100%
-		);
-		border-radius: 8px;
-		padding: 25px;
-		box-sizing: border-box;
-
-		position: relative;
+		gap: var(--tf-gap-3);
 	}
 
+	/* The glyph is a third of the panel's width. Obsidian's SVG fills the box. */
+	.metadata-header-glyph {
+		display: flex;
+		flex: 0 0 calc(100% / 3);
+		aspect-ratio: 1;
+		margin-left: 10px;
+	}
+
+	.metadata-header-glyph :global(.tag-folder-icon),
+	.metadata-header-glyph :global(svg) {
+		width: 100%;
+		height: 100%;
+	}
+
+	.metadata-header-text {
+		display: flex;
+		flex-direction: column;
+		gap: var(--size-2-2);
+		min-width: 0;
+		margin-left: 10px;
+	}
+
+	.metadata-header-name {
+		overflow: hidden;
+		color: var(--tf-text);
+		font-size: var(--tf-font-title);
+		font-weight: var(--tf-weight-semibold);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.metadata-header-path {
+		overflow: hidden;
+		color: var(--tf-text-muted);
+		font-family: var(--font-monospace);
+		font-size: var(--tf-font-small);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* Pushed to the bottom-right corner of the icon row. */
 	.raindrop-button {
-		position: absolute;
-		bottom: -2px;
-		right: -2px;
-
-		font-size: 12px;
-		padding: 4px;
-		border-radius: 6px;
-		cursor: pointer;
-		justify-content: flex-end; /* 👈 keeps icon pinned right */
-
-		transition:
-			width 0.25s ease,
-			background 0.2s ease;
+		flex-shrink: 0;
+		align-self: flex-end;
+		margin-left: auto;
+		margin-right: 20px;
+		margin-bottom: 10px;
 	}
 
 	.raindrop-button-internal {
@@ -587,9 +616,9 @@
 
 		transform: translateX(6px);
 		transition:
-			opacity 0.4s ease,
-			transform 0.4s ease,
-			max-width 0.4s ease;
+			opacity var(--tf-duration) var(--tf-ease),
+			transform var(--tf-duration) var(--tf-ease),
+			max-width var(--tf-duration) var(--tf-ease);
 	}
 
 	/* reveal text */
@@ -601,103 +630,100 @@
 		margin-right: 6px;
 	}
 
-	.folder-icon {
-		width: 100%;
-		height: 100%;
-		max-width: 200px;
-		max-height: 200px;
-	}
-
 	.metadata-section {
-		margin-bottom: 20px;
-		padding-bottom: 16px;
-		border-bottom: 1px solid var(--background-modifier-border);
+		padding: var(--tf-gap-3) 0;
+		border-bottom: 1px solid var(--tf-divider);
 	}
 
 	.metadata-section:last-child {
 		border-bottom: none;
-		margin-bottom: 0;
 	}
 
 	.metadata-title {
-		font-size: 14px;
-		font-weight: 600;
-		color: var(--text-normal);
-		margin: 0 0 12px 0;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
+		display: flex;
+		align-items: center;
+		gap: var(--tf-gap-1);
+		margin: 0 calc(-1 * var(--tf-gap-1)) var(--tf-gap-2);
+		padding: var(--tf-gap-1);
+		border-radius: var(--tf-radius-s);
+		color: var(--tf-text);
+		font-size: var(--tf-font-small);
+		font-weight: var(--tf-weight-semibold);
 		cursor: pointer;
 		user-select: none;
 	}
 
 	.metadata-field {
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-start;
-		margin-bottom: 4px;
-		gap: 12px;
+		display: grid;
+		grid-template-columns: minmax(72px, 28%) minmax(0, 1fr);
+		gap: var(--tf-gap-2);
+		margin-bottom: var(--tf-gap-1);
 	}
 
 	.field-label {
-		font-size: 13px;
-		color: var(--text-muted);
-		font-weight: 500;
-		flex-shrink: 0;
-		padding-top: 2px;
+		color: var(--tf-text-muted);
+		font-size: var(--tf-font-smaller);
+		padding-top: 1px;
 	}
 
 	.field-value {
-		font-size: 13px;
-		color: var(--text-normal);
-		text-align: right;
-		word-break: break-word;
 		min-width: 0;
+		color: var(--tf-text);
+		font-size: var(--tf-font-small);
+		overflow-wrap: anywhere;
 	}
 
 	.tags-container {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 4px;
+		gap: var(--tf-gap-1);
 	}
 
 	.tag-pill {
-		border: 1px solid var(--background-modifier-border);
-		background: var(--tag-background);
-		color: var(--text-accent);
-		border-radius: 999px;
-		padding: 2px 8px;
-		font-size: 12px;
-		cursor: pointer;
-		height: 20px;
-		margin-top: 5px;
-		box-shadow: none;
-		text-align: left;
+		display: inline-block;
 		max-width: 100%;
+		padding: var(--tag-padding-y, 2px) var(--tag-padding-x, var(--size-4-2));
+		border: var(--tag-border-width, 0) solid var(--tag-border-color, transparent);
+		border-radius: var(--tag-radius, 2em);
+		background: var(--tag-background);
+		box-shadow: none;
+		color: var(--tag-color, var(--tf-accent-text));
+		font-size: var(--tag-size, var(--tf-font-smaller));
+		font-weight: var(--tag-weight, inherit);
+		text-decoration: var(--tag-decoration, none);
+		text-overflow: ellipsis;
+		text-align: left;
 		white-space: nowrap;
 		overflow: hidden;
-		text-overflow: ellipsis;
-		display: inline;
+		cursor: pointer;
 	}
 
 	.tag-pill:hover {
+		border-color: var(--tag-border-color-hover, var(--tag-border-color, transparent));
 		background: var(--tag-background-hover);
+		color: var(--tag-color-hover, var(--tf-accent-text));
+		text-decoration: var(--tag-decoration-hover, none);
 	}
 
 	.field-value.path {
 		font-family: var(--font-monospace);
-		font-size: 12px;
+		font-size: var(--tf-font-smaller);
 	}
 
 	.description-text {
-		background-color: var(--background-secondary);
-		border-radius: 4px;
-		font-size: 13px;
-		line-height: 1.6;
-		white-space: pre-wrap;
-		word-wrap: break-word;
-		color: var(--text-normal);
+		box-sizing: border-box;
 		width: 100%;
+		min-height: calc(2lh + 2 * var(--tf-gap-2) + 2px);
+		padding: var(--tf-gap-2);
+		border: 1px solid var(--tf-border);
+		border-radius: var(--tf-radius-s);
+		background-color: var(--tf-bg-field);
+		box-shadow: none;
+		color: var(--tf-text);
+		font-size: var(--tf-font-small);
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
 		resize: none;
 		field-sizing: content;
 	}
@@ -705,34 +731,45 @@
 	.legend-list {
 		display: flex;
 		flex-direction: column;
+		gap: var(--tf-gap-1);
 	}
 
 	.legend-item {
-		display: flex;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
 		align-items: center;
-		gap: 10px;
-		padding: 2px 10px;
-		background-color: var(--background-secondary);
-		border-radius: 4px;
-		font-size: 13px;
+		gap: var(--tf-gap-2);
 	}
 
 	.legend-icon {
-		height: 100%;
-		font-size: 18px;
+		display: flex;
 		flex-shrink: 0;
 	}
 
 	.circle {
 		display: inline-block;
-		width: 16px;
-		height: 16px;
+		width: 14px;
+		height: 14px;
 		border-radius: 50%;
-		border: 1px solid #333;
 	}
+	.description-text:focus,
+	.legend-label:focus {
+		border-color: var(--tf-focus-ring);
+		box-shadow: 0 0 0 1px var(--tf-focus-ring);
+		outline: none;
+	}
+
 	.legend-label {
-		color: var(--text-normal);
+		box-sizing: border-box;
 		width: 100%;
+		padding: var(--tf-gap-1) var(--tf-gap-2);
+		border: 1px solid var(--tf-border);
+		border-radius: var(--tf-radius-s);
+		background-color: var(--tf-bg-field);
+		box-shadow: none;
+		color: var(--tf-text);
+		font-size: var(--tf-font-small);
+		line-height: 1.5;
 		resize: none;
 		field-sizing: content;
 	}
@@ -744,31 +781,31 @@
 		font-size: 13px;
 	}
 
-	/* Hide the default marker */
+	/* The browser's own marker is hidden; each heading carries an Icon chevron instead. */
 	details > summary {
 		list-style: none;
-		cursor: pointer;
 	}
 
 	details > summary::-webkit-details-marker {
 		display: none;
 	}
 
-	details > summary::before {
-		content: "";
-		display: inline-block;
-		width: 20px;
-		height: 20px;
-		background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgY2xhc3M9Imx1Y2lkZSBsdWNpZGUtY2hldnJvbi1yaWdodC1pY29uIGx1Y2lkZS1jaGV2cm9uLXJpZ2h0Ij48cGF0aCBkPSJtOSAxOCA2LTYtNi02Ii8+PC9zdmc+");
-		background-size: contain;
-		background-repeat: no-repeat;
-		vertical-align: middle;
-		margin-right: 8px;
-		transition: transform 0.2s ease;
-		stroke: white;
+	.tag-pill:focus-visible,
+	.raindrop-button-internal:focus-visible {
+		outline: none;
+		box-shadow: var(--tf-focus-shadow);
+	}
+	.metadata-title:focus-visible {
+		outline: none;
+		box-shadow: var(--tf-focus-shadow-inset);
+	}
+	.metadata-title:hover {
+		background-color: var(--tf-bg-hover);
 	}
 
-	details[open] > summary::before {
+	/* The chevron turns when the section is open. */
+
+	details[open] > summary :global(.tag-folder-chevron) {
 		transform: rotate(90deg);
 	}
 </style>

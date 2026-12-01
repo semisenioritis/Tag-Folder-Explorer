@@ -120,6 +120,7 @@ Follow Obsidian's **Developer Policies** and **Plugin Guidelines**. In particula
 - Use **bold** to indicate literal UI labels. Prefer "select" for interactions.
 - Use arrow notation for navigation: **Settings → Community plugins**.
 - Keep in-app strings short, consistent, and free of jargon.
+- Follow [docs/ui-design-language.md](docs/ui-design-language.md) for colors, spacing, icons, and states. Use its `--tf-*` tokens; do not add color literals.
 
 ## Performance
 

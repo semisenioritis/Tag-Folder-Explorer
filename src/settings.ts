@@ -141,17 +141,19 @@ export class TagFolderSettingTab extends PluginSettingTab {
 
 		containerEl.empty();
 
-		const setting = new Setting(containerEl)
+		new Setting(containerEl)
 			.setName("Folders to skip in tree")
+			.setDesc("Vault folders left out of the tag tree. One path per line, for example Personal/Journal.")
 			.addTextArea((text) =>
 				text
 					.setPlaceholder("Folder paths")
 					.then((t) => {
 						const control = t.inputEl.closest(".setting-item-control");
 						if (control?.instanceOf(HTMLElement)) {
-							control.addClass("setting-item-control-wide");
+							control.addClass("tag-folder-setting-wide");
 						}
-						t.inputEl.addClass("setting-item-data-contents");
+						t.inputEl.addClass("tag-folder-setting-textarea");
+						t.inputEl.rows = 4;
 					})
 					.setValue(this.plugin.settings.folderPathsToSkip)
 					.onChange(async (value) => {
@@ -159,26 +161,6 @@ export class TagFolderSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					}),
 			);
-
-		setting.descEl.empty();
-
-		const skip_folder_lines = [
-			"These are physical folders in your vault that you don't want to be indexed and included in the Tag-tree.",
-			"",
-			"Enter each folder path on a new line",
-			"",
-			"For e.g:",
-			"Subject/Maths",
-			"Personal/Journal",
-		];
-
-		skip_folder_lines.forEach((line) => {
-			if (line === "") {
-				setting.descEl.createEl("br");
-			} else {
-				setting.descEl.createDiv({ text: line });
-			}
-		});
 
 		new Setting(containerEl)
 			.setName("Show metadata created by Obsidian")
@@ -190,17 +172,19 @@ export class TagFolderSettingTab extends PluginSettingTab {
 				}),
 			);
 
-		const fieldsToSkip = new Setting(containerEl)
+		new Setting(containerEl)
 			.setName("Metadata fields to skip while rendering sidebar")
+			.setDesc("Properties left out of the metadata sidebar. One field per line, for example category.")
 			.addTextArea((text) =>
 				text
 					.setPlaceholder("Metadata fields")
 					.then((t) => {
 						const control = t.inputEl.closest(".setting-item-control");
 						if (control?.instanceOf(HTMLElement)) {
-							control.addClass("setting-item-control-wide");
+							control.addClass("tag-folder-setting-wide");
 						}
-						t.inputEl.addClass("setting-item-data-contents");
+						t.inputEl.addClass("tag-folder-setting-textarea");
+						t.inputEl.rows = 4;
 					})
 					.setValue(this.plugin.settings.fieldsToSkip)
 					.onChange(async (value) => {
@@ -208,27 +192,6 @@ export class TagFolderSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					}),
 			);
-
-		fieldsToSkip.descEl.empty();
-
-		const field_to_skip_lines = [
-			"These are metadata fields in your files that you dont want to render in the Metadata Sidebar.",
-			"",
-			"Enter each metadata field on a new line",
-			"",
-			"For e.g:",
-			"tags",
-			"assigned",
-			"category",
-		];
-
-		field_to_skip_lines.forEach((line) => {
-			if (line === "") {
-				fieldsToSkip.descEl.createEl("br");
-			} else {
-				fieldsToSkip.descEl.createDiv({ text: line });
-			}
-		});
 
 		new Setting(containerEl)
 			.setName("Enable debug logging")

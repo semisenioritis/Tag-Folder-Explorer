@@ -29,6 +29,34 @@ Create a vault named `tfe-test` with about 30 notes. Use frontmatter properties,
 
 Add one empty tag folder from the plugin (create it, leave it empty) so a `.TagNodeMeta` file exists for it. Keep a copy of the vault folder so you can start clean again.
 
+## UI test data
+
+Used by the UI and UX work (Phase C) to judge layout. Add these to the same `tfe-test` vault. Pinning and legend colors are set from the plugin itself.
+
+| Case | How to create it | What it stresses |
+|---|---|---|
+| Long names | A note titled with 90 characters, and one with a 60-character name and no spaces | Wrapping and truncation in cards, rows, the table, and the tree |
+| Deep path | Notes tagged `alpha-long-segment/bravo-long-segment/charlie/delta/echo/foxtrot/golf` (7 levels) | Path bar overflow, tree indentation |
+| Big folder | 200 short notes tagged `bulk/many` (a script or a templater run) | Scrolling, table header, hover performance |
+| Pinned set | Pin 6 folders and 6 notes in one folder | The pinned section and its divider |
+| Legend set | In one folder, give one item each of the six legend colors, and leave one without | Legend dots in every state, on folders and on notes |
+| Tag counts | Notes with 0, 1, and 12 tags; one note with a long `description` property | Metadata panel layout |
+| Empty folder | A tag folder with no notes | Empty state |
+
+## Theme matrix
+
+Check each surface in light and dark where the theme supports both.
+
+| ID | Theme | Why |
+|---|---|---|
+| T1 | Default | Baseline |
+| T2 | Minimal | Restyles buttons, inputs, and the file explorer heavily |
+| T3 | Things | Popular, retuned colors and radii |
+| T4 | Catppuccin | Popular pastel palette; tests legend colors and the accent |
+
+Also vary once, in T1: the accent color (**Settings → Appearance**), a larger font size, the narrowest sidebar widths, and a popout window.
+
+Capture file names: `ui-<surface>-<theme>-<light|dark>-<state>.png`, for example `ui-main-grid-t1-dark-pinned.png`. Captures stay local (not committed).
 ## Startup and view
 
 - [ ] Enable the plugin: the ribbon icon **Open tag explorer** and the commands **Launch tag file explorer** and **Pull all tags from body into metadata** appear.
@@ -145,7 +173,19 @@ Show hidden folders in your file manager to look inside the vault.
 
 ## UI and accessibility
 
-- [ ] Light and dark themes: icons, selection and legend colors are readable **(after B7)**.
+- [ ] Themes: in T1 to T4, light and dark, icons, selection, hover and legend colors are readable, and the six legend colors differ from each other and from the background.
+- [ ] Accent: change the accent color once (T1). Selection, focus rings, pins and tag folder glyphs follow it.
+- [ ] Font size: set **Settings ? Appearance ? Font size** larger. Nothing is clipped, and rows and cards keep their alignment.
+- [ ] Narrow layout: narrow both sidebars to their minimum, and shrink the window. Nothing overlaps, and only the details table scrolls sideways.
+- [ ] Popout window: open the explorer in a popout window. Tooltips, the context menu and dialogs appear and look the same.
+- [ ] Selection: select a card, a list row and a details row. The selected fill is visible in every theme, and it differs from hover, focus and the drop target.
+- [ ] Markers: Tab reaches the pin and legend markers in a card, a row and a details row. Each shows a focus ring and opens with Enter or Space. Pinned items keep a visible pin.
+- [ ] Focus rings: Tab through the toolbar, path bar, tree, main view and metadata panel. Every control shows a ring on keyboard focus, and none shows one after a mouse click.
+- [ ] Dialogs: rename, create, move, copy, add legend and the two delete dialogs. The input is focused, Enter confirms, Escape cancels, and the confirm button is accented. The delete confirm button is red. Titles are in sentence case with no emoji.
+- [ ] Context menu: groups are separated, Pin or Unpin matches the item's state, and Remove file and Delete folder show in the warning color.
+- [ ] Path bar: with the 7-level tag path open, the bar shows the current folder, and each segment navigates to its folder.
+- [ ] Reduced motion: turn on the OS setting for reduced motion. No hover, chevron, sidebar or overlay animation runs, and the spinners are still.
+- [ ] Nothing leaks: with the plugin on, open a core dialog, the file explorer and Settings. They look the same as with the plugin off.
 - [ ] Keyboard: Tab to the tree, arrow keys move, Enter and Space open, the context menu opens without a mouse **(after B7)**. Before it, record what works.
 - [ ] Resize the window narrow: nothing overlaps or is cut off.
 - [ ] Back, forward, parent, home and refresh buttons work, and the back and forward history survives switching between the two views.
