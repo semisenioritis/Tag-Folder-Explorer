@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flushSync, mount, tick, unmount } from "svelte";
+import { flushSync, mount, tick, unmount, type ComponentProps } from "svelte";
 import { reactiveProps } from "./helpers/reactiveProps.svelte";
 
 // Task 1 of the stale-view-rendering-fix spec: bug condition exploration for MainView.
@@ -145,7 +145,10 @@ let target: HTMLElement;
 function render(props: Record<string, unknown>) {
 	target = document.createElement("div");
 	document.body.appendChild(target);
-	mounted = mount(MainView, { target, props });
+	mounted = mount(MainView, {
+		target,
+		props: props as unknown as ComponentProps<typeof MainView>,
+	});
 	flushSync();
 }
 

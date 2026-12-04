@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync, mount, unmount, type ComponentProps } from "svelte";
 
 vi.mock("obsidian", async (importOriginal) => {
 	const original = await importOriginal<Record<string, unknown>>();
@@ -106,7 +106,7 @@ function render(options: {
 			model,
 			onItemDrop,
 			treeView: options.treeView ?? "tree",
-		},
+		} as unknown as ComponentProps<typeof TagTreeView>,
 	});
 	flushSync();
 }

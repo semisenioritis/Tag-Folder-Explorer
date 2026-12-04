@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flushSync, mount, tick, unmount } from "svelte";
+import { flushSync, mount, tick, unmount, type ComponentProps } from "svelte";
 import { reactiveProps } from "./helpers/reactiveProps.svelte";
 import { makeRng, type Rng } from "./helpers/seededRandom";
 
@@ -125,7 +125,10 @@ let target: HTMLElement | null = null;
 function render(props: Record<string, unknown>) {
 	target = document.createElement("div");
 	document.body.appendChild(target);
-	mounted = mount(MainView, { target, props });
+	mounted = mount(MainView, {
+		target,
+		props: props as unknown as ComponentProps<typeof MainView>,
+	});
 	flushSync();
 }
 

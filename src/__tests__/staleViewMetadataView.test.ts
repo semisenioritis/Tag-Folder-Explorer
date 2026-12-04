@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flushSync, mount, tick, unmount } from "svelte";
+import { flushSync, mount, tick, unmount, type ComponentProps } from "svelte";
 import { reactiveProps } from "./helpers/reactiveProps.svelte";
 
 // Task 1 of the stale-view-rendering-fix spec: bug condition exploration for MetadataView (1.4).
@@ -61,7 +61,10 @@ describe("Bug condition exploration: MetadataView (stale-view-rendering-fix, tas
 
 		target = document.createElement("div");
 		document.body.appendChild(target);
-		mounted = mount(MetadataView, { target, props });
+		mounted = mount(MetadataView, {
+			target,
+			props: props as unknown as ComponentProps<typeof MetadataView>,
+		});
 		await tick();
 		await tick();
 		expect(shownNames()).toContain("old-name");

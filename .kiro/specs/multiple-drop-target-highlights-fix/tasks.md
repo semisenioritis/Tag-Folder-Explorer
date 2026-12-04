@@ -75,7 +75,7 @@ This plan captures the existing defect before implementation, locks down unaffec
     - Confirm invalid destinations remain inert and selection, current-folder activation, expansion, sorting, and filtering remain unchanged.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
 
-- [-] 4. Checkpoint - validate tests, static checks, and production build
+- [x] 4. Checkpoint - validate tests, static checks, and production build
   - Run the targeted drag-target Vitest file first, then run `npm test` for the complete test suite.
   - Run `npm run check` to validate TypeScript and Svelte diagnostics.
   - Run `npm run build` to validate the production bundle without committing generated `main.js`.
