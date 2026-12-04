@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from "svelte";
 	import Icon from "./Icon.svelte";
 
 	import { openFileInNewTab, openTagExplorerInNewTab } from "../windows";
@@ -144,6 +145,7 @@
 		parentPath: string,
 	) {
 		event.preventDefault();
+		resetActiveDestination();
 		if (event.dataTransfer) {
 			try {
 				event.dataTransfer.dropEffect = "none";
@@ -258,9 +260,7 @@
 		targetParentPath: string,
 	) {
 		event.preventDefault();
-		activeIndex = null;
-		isRootActive = false;
-		isUntaggedActive = false;
+		resetActiveDestination();
 
 		try {
 			const payload = getDragPayload(event);
@@ -283,9 +283,7 @@
 
 	function handleRootDrop(event: DragEvent, targetType: "folder", targetPath: string) {
 		event.preventDefault();
-		activeIndex = null;
-		isRootActive = false;
-		isUntaggedActive = false;
+		resetActiveDestination();
 
 		if (event.dataTransfer) {
 			try {
@@ -318,9 +316,7 @@
 
 	function handleUntaggedDrop(event: DragEvent, targetType: "folder", targetPath: string) {
 		event.preventDefault();
-		activeIndex = null;
-		isRootActive = false;
-		isUntaggedActive = false;
+		resetActiveDestination();
 
 		if (event.dataTransfer) {
 			try {
@@ -351,45 +347,73 @@
 		}
 	}
 
-	let activeIndex: string | null = $state(null);
-	let isRootActive: boolean = $state(false);
-	let isUntaggedActive: boolean = $state(false);
+	type ActiveDestination =
+		| { type: "folder"; path: string }
+		| { type: "root" }
+		| { type: "untagged" };
 
-	function handleDragEnter(index: number, level: number) {
-		activeIndex = level.toString() + "_" + index.toString();
+	let activeDestination: ActiveDestination | null = $state(null);
+
+	function resetActiveDestination(): void {
+		activeDestination = null;
 	}
 
-	function handleDragLeave(event: DragEvent, index: number) {
-		const target = event.currentTarget as HTMLElement;
-		const related = event.relatedTarget as Node | null;
-		if (target && related && !target.contains(related)) {
-			activeIndex = null;
+	function isActiveDestination(destination: ActiveDestination): boolean {
+		if (destination.type === "folder") {
+			return activeDestination?.type === "folder" && activeDestination.path === destination.path;
 		}
+		return activeDestination?.type === destination.type;
+	}
+
+	function activateDestination(destination: ActiveDestination): void {
+		activeDestination = destination;
+	}
+
+	function clearDestinationOnLeave(
+		event: DragEvent,
+		destination: ActiveDestination,
+	): void {
+		const target = event.currentTarget as HTMLElement | null;
+		const related = event.relatedTarget as Node | null;
+		if (target && related && target.contains(related)) return;
+		if (isActiveDestination(destination)) resetActiveDestination();
+	}
+
+	function handleDragEnter(path: string) {
+		activateDestination({ type: "folder", path });
+	}
+
+	function handleDragLeave(event: DragEvent, path: string) {
+		clearDestinationOnLeave(event, { type: "folder", path });
 	}
 
 	function handleDragEnterRoot() {
-		isRootActive = true;
+		activateDestination({ type: "root" });
 	}
 
 	function handleDragLeaveRoot(event: DragEvent) {
-		const target = event.currentTarget as HTMLElement;
-		const related = event.relatedTarget as Node | null;
-		if (target && related && !target.contains(related)) {
-			isRootActive = false;
-		}
+		clearDestinationOnLeave(event, { type: "root" });
 	}
 
 	function handleDragEnterUntagged() {
-		isUntaggedActive = true;
+		activateDestination({ type: "untagged" });
 	}
 
 	function handleDragLeaveUntagged(event: DragEvent) {
-		const target = event.currentTarget as HTMLElement;
-		const related = event.relatedTarget as Node | null;
-		if (target && related && !target.contains(related)) {
-			isUntaggedActive = false;
-		}
+		clearDestinationOnLeave(event, { type: "untagged" });
 	}
+
+	onMount(() => {
+		const dragWindow =
+			typeof activeWindow === "undefined" ? globalThis.window : activeWindow;
+		dragWindow.addEventListener("dragend", resetActiveDestination);
+		dragWindow.addEventListener("dragcancel", resetActiveDestination);
+
+		return () => {
+			dragWindow.removeEventListener("dragend", resetActiveDestination);
+			dragWindow.removeEventListener("dragcancel", resetActiveDestination);
+		};
+	});
 </script>
 
 {#snippet renderTagNode(node: TagNodeData, parentPath: string = "", index: number, level: number)}
@@ -403,11 +427,11 @@
 			ondragstart={(e) => handleDragStart(e, "folder", node.path, parentPath)}
 			ondragover={handleDragOver}
 			ondrop={(e) => handleDrop(e, "folder", node.path, parentPath)}
-			class:tag-folder-drop-target={activeIndex === `${level}_${index}`}
+			class:tag-folder-drop-target={activeDestination?.type === "folder" && activeDestination.path === node.path}
 			class:is-active={node.path === currentPath}
 			class:tag-folder-selected={isFolderSelected(node.path)}
-			ondragenter={() => handleDragEnter(index, level)}
-			ondragleave={(e) => handleDragLeave(e, index)}
+			ondragenter={() => handleDragEnter(node.path)}
+			ondragleave={(e) => handleDragLeave(e, node.path)}
 			aria-label={node.path}
 		>
 			<div
@@ -465,8 +489,8 @@
 								ondblclick={() => handleFileClick(file.path, node.path)}
 								onkeydown={(e) =>
 									e.key === "Enter" && handleFileClick(file.path, node.path)}
-								ondragenter={() => handleDragEnter(index, level)}
-								ondragleave={(e) => handleDragLeave(e, index)}
+								ondragenter={() => handleDragEnter(node.path)}
+								ondragleave={(e) => handleDragLeave(e, node.path)}
 								aria-label={file.path}
 							>
 								<div class="tree-item-inner nav-file-title-content">
@@ -495,7 +519,7 @@
 					ondrop={(e) => handleRootDrop(e, "folder", "")}
 					onclick={() => toggleTag(ROOT_TAGS_NODE_PATH)}
 					onkeydown={(e) => e.key === "Enter" && toggleTag(ROOT_TAGS_NODE_PATH)}
-					class:tag-folder-drop-target={isRootActive === true}
+					class:tag-folder-drop-target={activeDestination?.type === "root"}
 					ondragenter={() => handleDragEnterRoot()}
 					ondragleave={(e) => handleDragLeaveRoot(e)}
 				>
@@ -534,7 +558,7 @@
 						ondrop={(e) => handleUntaggedDrop(e, "folder", "")}
 						onclick={() => toggleTag("__untagged__")}
 						onkeydown={(e) => e.key === "Enter" && toggleTag("__untagged__")}
-						class:tag-folder-drop-target={isUntaggedActive === true}
+						class:tag-folder-drop-target={activeDestination?.type === "untagged"}
 						ondragenter={() => handleDragEnterUntagged()}
 						ondragleave={(e) => handleDragLeaveUntagged(e)}
 					>
@@ -602,7 +626,7 @@
 						ondrop={(e) => handleUntaggedDrop(e, "folder", "")}
 						onclick={() => toggleTag("__untagged__")}
 						onkeydown={(e) => e.key === "Enter" && toggleTag("__untagged__")}
-						class:tag-folder-drop-target={isUntaggedActive === true}
+						class:tag-folder-drop-target={activeDestination?.type === "untagged"}
 						ondragenter={() => handleDragEnterUntagged()}
 						ondragleave={(e) => handleDragLeaveUntagged(e)}
 					>
