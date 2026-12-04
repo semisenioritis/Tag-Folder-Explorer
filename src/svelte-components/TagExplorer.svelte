@@ -15,7 +15,8 @@
 	import MetadataView from "./MetadataView.svelte";
 
 	import type { TagFolderPluginSettings } from "../settings";
-	import type { NavState } from "../types/navigation";
+	import type { NavState, RebuildState } from "../types/navigation";
+	import { MESSAGES } from "../utils/messages";
 
 	import type { ControllerInterface } from "../controllerInterface";
 	import type { ModelInterface } from "../modelInterface";
@@ -88,6 +89,11 @@
 	// Trigger for forcing MainView to re-derive its data
 	let mainViewRefreshKey = $state(0);
 
+	// Trigger for making the metadata panel read its item again
+	let metadataRefreshKey = $state(0);
+	// Whether the tree is being rebuilt or the last rebuild failed (set by the plugin)
+	let rebuildState = $state<RebuildState>("idle");
+
 	// focusedObjectPath will store:
 	// - Tag path (e.g., "programming/typescript") if focusedObjectType is 'folder'
 	// - Physical file path (e.g., "path/to/file.md") if focusedObjectType is 'file'
@@ -99,15 +105,21 @@
 	export function updateTreeData(newTreeData: unknown, newVersion: number): void {
 		// Pass update directly to TagTreeView - no duplicate state here
 		tagTreeViewRef?.updateTreeData?.(newTreeData, newVersion);
+		metadataRefreshKey++;
 	}
 
 	/**
 	 * Refresh the current node in the main view
 	 * Called when tree changes to ensure main view shows updated node data
 	 */
+	export function setRebuildState(state: RebuildState): void {
+		rebuildState = state;
+	}
+
 	export function refreshCurrentNode(): void {
 		// Increment key to force MainView to re-derive its data
 		mainViewRefreshKey++;
+		metadataRefreshKey++;
 	}
 
 	/**
@@ -499,11 +511,13 @@
 	});
 </script>
 
-{#if $inconsistencyFlag}
+{#if $inconsistencyFlag || rebuildState === "running"}
 	<div class="loading-overlay" transition:fade={{ duration: fadeDuration }}>
 		<div class="spinner"></div>
 		<div class="loading-text">Rebuilding folder structure...</div>
 	</div>
+{:else if rebuildState === "failed"}
+	<div class="rebuild-failed" role="status">{MESSAGES.rebuildFailedStatus}</div>
 {/if}
 
 <div
@@ -805,6 +819,7 @@
 					{controller}
 					{model}
 					{getColorForName}
+					refreshKey={metadataRefreshKey}
 				/>
 			</div>
 		{/if}
@@ -834,6 +849,12 @@
 		width: 20px;
 		height: 20px;
 		animation: spin 1s linear infinite;
+	}
+
+	.rebuild-failed {
+		padding: var(--tf-gap-1) var(--tf-gap-2);
+		font-size: var(--tf-font-smaller);
+		color: var(--tf-danger);
 	}
 
 	.loading-text {

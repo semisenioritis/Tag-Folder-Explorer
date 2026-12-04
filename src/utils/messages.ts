@@ -37,6 +37,9 @@ export const MESSAGES = {
 			: `Skipped ${count} items that no longer exist or cannot be pasted here.`,
 	/** Shown inside a view that was opened before the tag tree was built. */
 	treeBuilding: "Building tag tree...",
+
+	/** Status line in the view when a rebuild failed and the previous tree is still shown. */
+	rebuildFailedStatus: "The tag tree could not be rebuilt. Showing the previous tree.",
 	/** Shown inside a view when the tag tree could not be built. */
 	treeUnavailable: "The tag tree could not be built. Reload the plugin to try again.",
 	/** An action was refused because another one is still running (until B1 adds a queue). */

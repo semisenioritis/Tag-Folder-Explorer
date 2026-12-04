@@ -1,0 +1,175 @@
+{
+  "pbtResults": {
+    "1. Write bug condition exploration test": {
+      "status": "passed",
+      "failingExample": "9 of 9 exploration tests fail on unfixed code. 1.3: getmainViewData called 2 times after the local bump, still 2 after the explorer sets refreshKey=1. 1.9: TypeError \"Cannot read properties of null (reading 'files')\" from the MainView effect. 1.2: B/b1.md swatch \"\" instead of \"red\" after A's late load. 1.7: tree after failed rebuild is {\"rootTags\":[],\"allFiles\":[]}. 1.8: renamed.md not in path map after the flag clears.",
+      "lastRunTimestamp": 1796405612367
+    },
+    "3.5 Verify bug condition exploration test now passes": {
+      "status": "passed",
+      "lastRunTimestamp": 1796406455994
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration test": [
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405270013
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405275483
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405626633
+      }
+    ],
+    "2. Write preservation property tests (BEFORE implementing fix)": [
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405270110
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405629651
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405873297
+      }
+    ],
+    "3.1 Fix MainView status loading, refresh counter, error reporting and missing folder guard": [
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405270155
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405876555
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405975420
+      }
+    ],
+    "3.2 Add the metadata panel refresh trigger": [
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405270221
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405978155
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406101220
+      }
+    ],
+    "3.3 Refresh re-shown tabs and report rebuild state": [
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405270285
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406104419
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406339995
+      }
+    ],
+    "3.4 Replay external file events dropped during a plugin action": [
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405270339
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406343050
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406432119
+      }
+    ],
+    "3.5 Verify bug condition exploration test now passes": [
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405270377
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406435587
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406463495
+      }
+    ],
+    "3.6 Verify preservation tests still pass": [
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405270424
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406440206
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406490009
+      }
+    ],
+    "4. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796405270467
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406493217
+      },
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406523140
+      }
+    ],
+    "3. Fix for stale view rendering": [
+      {
+        "executionId": "b75dc9b3-aca7-4aed-82c9-3901b7095f39",
+        "chatSessionId": "sess_acd7e66e-2a78-4432-9607-aef6addc8f25",
+        "timestamp": 1796406490097
+      }
+    ]
+  }
+}

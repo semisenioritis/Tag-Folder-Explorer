@@ -23,8 +23,13 @@ export function isNavState(value: unknown): value is Partial<NavState> {
 	return true;
 }
 
+/** Whether the tree is being rebuilt, or the last rebuild failed (the previous tree is then still shown). */
+export type RebuildState = "idle" | "running" | "failed";
+
 /** What `TagExplorer.svelte` exposes to the view that mounts it. */
 export interface TagExplorerApi {
+	/** Optional, so a component without a busy indicator still passes the check. */
+	setRebuildState?(state: RebuildState): void;
 	updateTreeData(treeData: unknown, version: number): void;
 	refreshCurrentNode(): void;
 	getNavigationState(): NavState;

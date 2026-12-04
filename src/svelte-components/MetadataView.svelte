@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from "./Icon.svelte";
+	import { logger } from "../utils/logger";
 	import { tooltip } from "./tooltip";
 	import type { ControllerInterface } from "../controllerInterface";
 	import { MESSAGES } from "../utils/messages";
@@ -18,6 +19,8 @@
 		controller: ControllerInterface | null | undefined;
 		model: ModelInterface | null | undefined;
 		getColorForName: (name: string) => string;
+		/** Changes whenever the tree or the shown item changed, so the metadata is read again. */
+		refreshKey?: number;
 	}
 
 	let {
@@ -30,15 +33,31 @@
 		controller,
 		model,
 		getColorForName,
+		refreshKey = 0,
 	}: Props = $props();
 
 	if (!model) {
 		throw new Error("model is not initialized");
 	}
 
-	let metadataViewData: any | null = $derived(
-		await model.getrightSidebarData(focusedObjectParent, focusedObjectType, focusedObjectPath),
-	);
+	/** Reads the metadata of the focused item. A missing item gives null instead of an error. */
+	async function readMetadata(_refreshKey: number): Promise<any | null> {
+		try {
+			return (
+				(await model!.getrightSidebarData(
+					focusedObjectParent,
+					focusedObjectType,
+					focusedObjectPath,
+				)) ?? null
+			);
+		} catch (error) {
+			logger.debug(`Metadata of ${focusedObjectPath} could not be read`, error);
+			return null;
+		}
+	}
+
+	// `refreshKey` is an input, so a change of the tree or of the item reads the metadata again.
+	let metadataViewData: any | null = $derived(await readMetadata(refreshKey));
 
 	let descriptionValue = $derived.by(() => {
 		let tempdescriptionValue;
@@ -288,7 +307,7 @@
 	</div>
 {/snippet}
 {#if focusedObjectType == "folder"}
-	{#if metadataViewData.name == ""}
+	{#if !metadataViewData || metadataViewData.name == ""}
 		<div class="metadata-container">
 			{@render header("home", "Home", "/", false)}
 
@@ -506,7 +525,7 @@
 	{/if}
 {/if}
 
-{#if metadataViewData.fileinitial}
+{#if metadataViewData?.fileinitial}
 	<details class="metadata-section">
 		<summary class="metadata-title">
 			<Icon name="chevron-right" class="tag-folder-chevron" />File content

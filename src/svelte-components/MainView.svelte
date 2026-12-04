@@ -3,7 +3,8 @@
 	import { tooltip } from "./tooltip";
 	import { onDestroy } from "svelte";
 	import { logger } from "../utils/logger";
-	import { reportResult } from "../utils/notify";
+	import { notifyError, reportResult } from "../utils/notify";
+	import { getNearestExistingPath } from "../utils/paths";
 	import { Menu } from "obsidian";
 	import type { ISerializedTagNode, frontendFile, frontendFolder } from "../interfaces";
 	import { openFileInNewTab } from "../windows";
@@ -66,10 +67,21 @@
 		return model;
 	}
 
+	// The view's own refresh counter. It is separate from the `refreshKey` prop, so a request from
+	// the explorer is never swallowed by a local bump that happens to reach the same number.
+	let localRefresh = $state(0);
+
 	let mainViewData: ISerializedTagNode | null = $derived.by(() => {
-		// Include refreshKey in the derivation to force recalculation when it changes
+		// Include both counters in the derivation to force recalculation when either changes
 		void refreshKey;
-		return requireModel().getmainViewData(currentPath, mainViewSortFlag);
+		void localRefresh;
+		try {
+			return requireModel().getmainViewData(currentPath, mainViewSortFlag);
+		} catch (e) {
+			// A missing folder must not throw inside a reactive computation
+			logger.error(`Could not read folder "${currentPath}":`, e);
+			return null;
+		}
 	});
 
 	// Track click timeouts to prevent single-click on double-click
@@ -114,7 +126,7 @@
 					.onClick(async () => {
 						reportResult(await controller?.cyclePinnedOfFile(item.path, currentPath));
 
-						const file = mainViewData!.files.find((f) => f.path === item.path);
+						const file = mainViewData?.files.find((f) => f.path === item.path);
 						if (file) {
 							filePinnedStatuses[item.path] = await getFilePinnedStatus(file);
 						}
@@ -438,7 +450,7 @@
 		// Update only this file's cached legend color; avoid full-view recompute
 
 		// After the action, re-fetch just this file's color
-		const file = mainViewData!.files.find((f) => f.path === filePath);
+		const file = mainViewData?.files.find((f) => f.path === filePath);
 		if (file) {
 			fileButtonColors[filePath] = await getFileButtonColor(file);
 		}
@@ -452,6 +464,7 @@
 			const status = await controller.readLegendStatusOfFile(file.path, currentPath);
 			return status.color || "";
 		} catch (e) {
+			reportReadFailure(`Could not read the legend of "${file.path}"`, e);
 			return "";
 		}
 	}
@@ -482,7 +495,7 @@
 		reportResult(await controller?.cyclePinnedOfFile(filePath, currentPath));
 
 		// After the action, re-fetch just this file's pinned status
-		const file = mainViewData!.files.find((f) => f.path === filePath);
+		const file = mainViewData?.files.find((f) => f.path === filePath);
 		if (file) {
 			filePinnedStatuses[filePath] = await getFilePinnedStatus(file);
 		}
@@ -509,11 +522,27 @@
 
 			return status.pinned || false;
 		} catch (e) {
+			reportReadFailure(`Could not read the pinned state of "${file.path}"`, e);
 			return false;
 		}
 	}
+
+	/** Not reactive: only used to tell a newer load from an older one. */
+	let loadGeneration = 0;
+	let noticeGeneration = -1;
+
+	/** Logs every failed read, and shows one notice per load so a bad folder does not flood. */
+	function reportReadFailure(message: string, error: unknown): void {
+		if (noticeGeneration !== loadGeneration) {
+			noticeGeneration = loadGeneration;
+			notifyError(message, error);
+		} else {
+			logger.error(message, error);
+		}
+	}
+
 	function recomputeMainView(): void {
-		refreshKey++;
+		localRefresh++;
 	}
 
 	let fileButtonColors = $state<Record<string, string>>({});
@@ -532,30 +561,51 @@
 		return hasPinnedFolders || hasPinnedFiles;
 	});
 
-	// Load all colors initially
-	async function loadFileColors() {
-		const entries = await Promise.all(
-			mainViewData!.files.map(async (file) => [file.path, await getFileButtonColor(file)]),
-		);
-		fileButtonColors = Object.fromEntries(entries);
+	/** Loads colors and pinned states together. Only the latest load may write its result. */
+	async function loadFileData(files: frontendFile[]) {
+		const gen = ++loadGeneration;
+		const [colors, pins] = await Promise.all([
+			Promise.all(files.map(async (file) => [file.path, await getFileButtonColor(file)] as const)),
+			Promise.all(files.map(async (file) => [file.path, await getFilePinnedStatus(file)] as const)),
+		]);
+		if (gen !== loadGeneration) return;
+		fileButtonColors = Object.fromEntries(colors);
+		filePinnedStatuses = Object.fromEntries(pins);
 	}
 
-	// Load all pinned statuses initially
-	async function loadFilePinnedStatuses() {
-		const entries = await Promise.all(
-			mainViewData!.files.map(async (file) => [file.path, await getFilePinnedStatus(file)]),
-		);
-		filePinnedStatuses = Object.fromEntries(entries);
-	}
+	let shownFolderPath: string | null = null;
 
-	async function loadFileData() {
-		await loadFileColors();
-		await loadFilePinnedStatuses();
-	}
+	// `$effect.pre` runs before the DOM update, so a folder never renders with another folder's values.
+	$effect.pre(() => {
+		const data = mainViewData;
+		try {
+			if (data?.path !== shownFolderPath) {
+				// A different folder: drop the old values. Files without a value count as unpinned.
+				shownFolderPath = data?.path ?? null;
+				fileButtonColors = {};
+				filePinnedStatuses = {};
+			}
+			void loadFileData(data?.files ?? []).catch((e) =>
+				logger.error("Could not load file statuses:", e),
+			);
+		} catch (e) {
+			logger.error("Could not update file statuses:", e);
+		}
+	});
 
+	// The shown folder is gone (deleted or renamed): move to the nearest folder that still exists.
 	$effect(() => {
-		if (mainViewData!.files) {
-			loadFileData();
+		if (mainViewData !== null || currentPath === "") return;
+		try {
+			const target = getNearestExistingPath(
+				currentPath,
+				(candidate) => requireModel().getmainViewData(candidate, mainViewSortFlag) !== null,
+			);
+			if (target !== currentPath) {
+				onUpdate(target);
+			}
+		} catch (e) {
+			logger.error(`Could not leave missing folder "${currentPath}":`, e);
 		}
 	});
 
@@ -1143,7 +1193,7 @@
 							<!-- Render files -->
 							{#if currentPath != ""}
 								{#each mainViewData.files as file}
-									{#if filePinnedStatuses[file.path] === false}
+									{#if filePinnedStatuses[file.path] !== true}
 										<div
 											class="item-blocks tag-folder-card tag-folder-card-note"
 											class:tag-folder-selected={isSelected("file", file.path)}
@@ -1454,7 +1504,7 @@
 							<!-- Render files -->
 							{#if currentPath != ""}
 								{#each mainViewData.files as file}
-									{#if filePinnedStatuses[file.path] === false}
+									{#if filePinnedStatuses[file.path] !== true}
 										<div
 											class="item-list tag-folder-row file"
 											class:tag-folder-selected={isSelected("file", file.path)}
@@ -2054,7 +2104,7 @@
 
 									{#if currentPath != ""}
 										{#each mainViewData.files as file}
-											{#if filePinnedStatuses[file.path] === false}
+											{#if filePinnedStatuses[file.path] !== true}
 												<div
 													class="details-data-row tag-folder-row"
 													class:tag-folder-selected={isSelected("file", file.path)}
@@ -2413,6 +2463,13 @@ top: 2px;
 left: 1px;
 }
 
+/*
+ * Markers: the pin and the legend dot. Each has a 20px hit area.
+ * A marker that is not shown cannot be clicked or focused. Markers appear while the card or row is
+ * hovered or holds focus, so a keyboard user focuses the row first and then tabs to its markers.
+ * A pinned item keeps a quiet pin: 40% at rest, full on hover or focus. A colored legend dot stays visible.
+ */
+.legend-button,
 .square {
 color: var(--tf-text-faint);
 opacity: 0;

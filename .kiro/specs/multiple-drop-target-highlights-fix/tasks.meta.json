@@ -1,0 +1,166 @@
+{
+  "pbtResults": {
+    "1. Write bug-condition and active-destination lifecycle exploration tests": {
+      "status": "passed",
+      "failingExample": "CollisionCase { leftRoot: \"projects\", rightRoot: \"archive\", leftDestination: \"projects/client\", rightDestination: \"archive/2024\" } produced highlighted paths [\"archive/2024\", \"projects/client\"] after drag-enter on \"projects/client\". File-row entry produced the same duplicate paths. A delayed leave from projects/client after archive/2024 became active produced [], and dragend/dragcancel left [\"archive/2024\", \"projects/client\"] stale.",
+      "lastRunTimestamp": 1796407618831
+    },
+    "2. Write observation-first preservation property tests": {
+      "status": "passed",
+      "lastRunTimestamp": 1796407741952
+    },
+    "3.4 Verify the bug-condition and lifecycle exploration tests now pass": {
+      "status": "passed",
+      "lastRunTimestamp": 1796408076569
+    },
+    "3.5 Verify all preservation properties still pass": {
+      "status": "passed",
+      "lastRunTimestamp": 1796408133902
+    }
+  },
+  "executionHistory": {
+    "1. Write bug-condition and active-destination lifecycle exploration tests": [
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407497424
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407504910
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407634999
+      }
+    ],
+    "2. Write observation-first preservation property tests": [
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407497621
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407640590
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407755122
+      }
+    ],
+    "3.1 Introduce one authoritative destination model": [
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407497779
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407763899
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407866634
+      }
+    ],
+    "3.2 Activate and render the actual destination identity": [
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407497907
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407873882
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407928463
+      }
+    ],
+    "3.3 Centralize identity-aware replacement and cleanup": [
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407498150
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407934600
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796408030860
+      }
+    ],
+    "3.4 Verify the bug-condition and lifecycle exploration tests now pass": [
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407498297
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796408037268
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796408086171
+      }
+    ],
+    "3.5 Verify all preservation properties still pass": [
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407498403
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796408094287
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796408143842
+      }
+    ],
+    "4. Checkpoint - validate tests, static checks, and production build": [
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796407498502
+      },
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796408150259
+      },
+      {
+        "executionId": "f5ed12fe-32f0-48dc-a9a9-e5e150e2e6d8",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796408616013
+      }
+    ],
+    "3. Fix branch-unique drop-target identity and lifecycle": [
+      {
+        "executionId": "0abdf834-603a-4312-9420-46da76060545",
+        "chatSessionId": "sess_b780809b-528c-4960-8d87-2508b484d94c",
+        "timestamp": 1796408144007
+      }
+    ]
+  }
+}
