@@ -1,7 +1,10 @@
 
 
 # Tag Folder Explorer for Obsidian
-<img width="1916" height="1019" alt="tagfolderScreenshot" src="https://github.com/user-attachments/assets/bfb3a34c-e603-4cb5-a03f-21707a858117" />
+
+
+
+<img width="1920" height="1200" alt="Screenshot (550)" src="https://github.com/user-attachments/assets/2398bd61-27a6-4e31-92f7-6c912fd4b489" />
 
 
 
@@ -21,7 +24,10 @@ This project strikes a balance between both approaches. It provides a virtual, n
 
 
 
-https://github.com/user-attachments/assets/56658ef6-98c4-4291-ac19-80c72fd3a66b
+
+https://github.com/user-attachments/assets/70fd860d-619c-4ec1-9cb2-38775e2d6c08
+
+
 
 
 
