@@ -81,6 +81,8 @@ function makeView() {
 		treeRoot: { getSortedTree: () => ({}) } as unknown,
 		getTreeStatus: (): "building" | "ready" | "failed" => "ready",
 		getTreeVersion: () => 0,
+		getChangeStamp: () => 0,
+		getRebuildState: (): "idle" => "idle",
 		addViewInstance: vi.fn(),
 		removeViewInstance: vi.fn(),
 	};

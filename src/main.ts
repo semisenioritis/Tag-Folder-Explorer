@@ -24,6 +24,7 @@ import {
 	isNavState,
 	isTagExplorerApi,
 	type NavState,
+	type RebuildState,
 	type TagExplorerApi,
 } from "./types/navigation";
 
@@ -41,6 +42,10 @@ export class TagExplorerView extends ItemView {
 	component: TagExplorerApi | undefined;
 	plugin: TagFolderPlugin;
 	private currentTreeVersion: number = 0;
+	/** Set when a change was broadcast while this view was hidden. Cleared when it refreshes. */
+	private dirtyWhileHidden = false;
+	/** The plugin's change stamp when this view last refreshed. */
+	private seenChangeStamp = 0;
 	// Stored state for persistence
 	private savedState: {
 		currentPath?: string;
@@ -133,10 +138,25 @@ export class TagExplorerView extends ItemView {
 	private onViewBecameActive(): void {
 		const currentBackendVersion = this.plugin.getTreeVersion();
 
-		// Only fetch new tree if version has changed
-		if (this.currentTreeVersion !== currentBackendVersion) {
+		// A metadata-only change (legend, pin, description) does not change the tree version, so
+		// the hidden marker and the change stamp are checked as well.
+		if (
+			this.currentTreeVersion !== currentBackendVersion ||
+			this.dirtyWhileHidden ||
+			this.seenChangeStamp !== this.plugin.getChangeStamp()
+		) {
 			this.refreshTree();
 		}
+	}
+
+	/** Called by the plugin when it skipped this view because it was hidden during a change. */
+	markDirtyWhileHidden(): void {
+		this.dirtyWhileHidden = true;
+	}
+
+	/** Passes the rebuild state to the mounted component (busy indicator or failure line). */
+	setRebuildState(state: RebuildState): void {
+		this.component?.setRebuildState?.(state);
 	}
 
 	/**
@@ -163,6 +183,8 @@ export class TagExplorerView extends ItemView {
 	 */
 	updateTree(treeData: unknown, version: number): void {
 		this.currentTreeVersion = version;
+		this.seenChangeStamp = this.plugin.getChangeStamp();
+		this.dirtyWhileHidden = false;
 
 		if (this.component) {
 			// Update the Svelte component with new tree data and trigger node refresh
@@ -229,6 +251,8 @@ export class TagExplorerView extends ItemView {
 		const treeData = this.plugin.treeRoot?.getSortedTree();
 		const version = this.plugin.getTreeVersion();
 		this.currentTreeVersion = version;
+		this.seenChangeStamp = this.plugin.getChangeStamp();
+		this.dirtyWhileHidden = false;
 
 		const mounted: unknown = mount(TagExplorer, {
 			target: this.contentEl,
@@ -253,6 +277,8 @@ export class TagExplorerView extends ItemView {
 			);
 		}
 		this.component = mounted;
+		// A rebuild may already be running or have failed when this view mounts
+		this.setRebuildState(this.plugin.getRebuildState());
 
 		logger.debug("Tag Explorer mounted with version:", version);
 	}
@@ -310,6 +336,9 @@ export default class TagFolderPlugin extends Plugin {
 	 * Views are added in onOpen() and removed in onClose().
 	 */
 	private activeViews: Set<TagExplorerView> = new Set();
+	/** Incremented on every broadcast change (see broadcastTreeUpdate). */
+	private changeStamp = 0;
+	private rebuildState: RebuildState = "idle";
 
 	async onload() {
 		initWorkspaceHelpers(this.app);
@@ -521,16 +550,43 @@ export default class TagFolderPlugin extends Plugin {
 	broadcastTreeUpdate(): void {
 		if (!this.treeRoot) return;
 
+		// Every broadcast follows a change, including metadata-only ones that keep the tree version
+		this.changeStamp++;
+
 		const serializedTree = this.treeRoot.getSortedTree();
 		const version = this.treeRoot.getTreeVersion();
 
 		// Broadcast to all active views that are currently visible
 		this.activeViews.forEach((view) => {
 			// Check if the view is a TagExplorerView and its container element is visible in the UI
-			if (view instanceof TagExplorerView && view.containerEl.isShown()) {
-				view.updateTree(serializedTree, version);
+			if (view instanceof TagExplorerView) {
+				if (view.containerEl.isShown()) {
+					view.updateTree(serializedTree, version);
+				} else {
+					// Refreshed when it is shown again (see onViewBecameActive)
+					view.markDirtyWhileHidden();
+				}
 			}
 		});
+	}
+
+	/** Counts the changes broadcast so far. A view that saw an older value is out of date. */
+	getChangeStamp(): number {
+		return this.changeStamp;
+	}
+
+	/** Whether a tree rebuild is running or failed last. */
+	getRebuildState(): RebuildState {
+		return this.rebuildState;
+	}
+
+	/**
+	 * Records the state of a tree rebuild and tells every view, visible or hidden, so each shows
+	 * the busy indicator while it runs, or the failure line with the previous tree.
+	 */
+	setRebuildState(state: RebuildState): void {
+		this.rebuildState = state;
+		this.activeViews.forEach((view) => view.setRebuildState(state));
 	}
 
 	onunload() {

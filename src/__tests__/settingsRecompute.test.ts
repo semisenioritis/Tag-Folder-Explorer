@@ -362,6 +362,7 @@ describe("Orchestrator.recomputeTreeFromSettings", () => {
 			broadcastTreeUpdate: () => {
 				broadcasts++;
 			},
+			setRebuildState: () => undefined,
 		};
 		return {
 			tree,

@@ -712,11 +712,6 @@ export class TreeRoot implements ITreeRoot {
 		currentSettings: TagFolderPluginSettings,
 		mode: ReadMode = "fresh",
 	): Promise<void> {
-		// Clear existing tree
-		this.rootTags.clear();
-		this.rootTagsByName = {};
-		this.untaggedFiles.clear();
-
 		// Get all files from vault
 		const vaultRoot = this.app.vault.getRoot();
 		if (!vaultRoot || !(vaultRoot instanceof TFolder)) {
@@ -724,19 +719,37 @@ export class TreeRoot implements ITreeRoot {
 			return;
 		}
 
-		// One folder per line. Line breaks, spaces and slashes are handled (A4-08).
-		this.excludedFolders = new Set(parseExcludedFolders(currentSettings.folderPathsToSkip));
+		// Build into new containers and keep the previous ones. If the build fails, they are put
+		// back, so a failed rebuild never leaves an empty or half-built tree (2.7).
+		const previous = {
+			rootTags: this.rootTags,
+			rootTagsByName: this.rootTagsByName,
+			untaggedFiles: this.untaggedFiles,
+			excludedFolders: this.excludedFolders,
+			filePathToLeafMap: this.filePathToLeafMap,
+		};
+		this.rootTags = new Set<ITagNode>();
+		this.rootTagsByName = {};
+		this.untaggedFiles = new Set<IFileLeaf>();
 
-		// Build file path dictionary BEFORE tree construction
-		this.filePathToLeafMap = this.buildFilePathDictionary();
-		// Recursively process all files
-		await this.processVaultFolder(vaultRoot, mode);
+		try {
+			// One folder per line. Line breaks, spaces and slashes are handled (A4-08).
+			this.excludedFolders = new Set(parseExcludedFolders(currentSettings.folderPathsToSkip));
 
-		// After computing tree from files, populate empty tag folders from metadata
-		this.populateEmptyTagFoldersFromMetadata();
+			// Build file path dictionary BEFORE tree construction
+			this.filePathToLeafMap = this.buildFilePathDictionary();
+			// Recursively process all files
+			await this.processVaultFolder(vaultRoot, mode);
 
-		// New tag folders write their metadata file in the background. Wait for those writes.
-		await this.store.whenIdle();
+			// After computing tree from files, populate empty tag folders from metadata
+			this.populateEmptyTagFoldersFromMetadata();
+
+			// New tag folders write their metadata file in the background. Wait for those writes.
+			await this.store.whenIdle();
+		} catch (error) {
+			Object.assign(this, previous);
+			throw error;
+		}
 
 		// Increment version counter and invalidate cache after tree recomputation
 		this.treeVersion++;

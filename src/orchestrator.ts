@@ -58,11 +58,47 @@ export class Orchestrator {
      * Write the shared Tag Explorer global flag.
      */
     setInconsistencyFlag(value: boolean): void {
+        const wasSet = this.getInconsistencyFlag();
         this.plugin.setTagExplorerInconsistentStateFlag(value);
         // Defer the store update to avoid Svelte state_unsafe_mutation during render
         queueMicrotask(() => {
             inconsistencyFlag.set(value);
         });
+        if (wasSet && !value && this.pendingEvents.size > 0) {
+            void this.replayPendingEvents();
+        }
+    }
+
+    /**
+     * External file events that arrived while a plugin action ran, in arrival order. Keyed by kind
+     * and path (a rename also by its old path), so a repeated event for the same file is kept once.
+     */
+    private pendingEvents = new Map<string, () => Promise<void>>();
+
+    private queueEvent(key: string, replay: () => Promise<void>): void {
+        // delete first so the kept event moves to the end and the order stays the order of arrival
+        this.pendingEvents.delete(key);
+        this.pendingEvents.set(key, replay);
+    }
+
+    /**
+     * Applies the events that were held back during a plugin action, in order, through the same
+     * handlers, and tells the views once. Events that the plugin's own writes caused are skipped
+     * by the handlers' own checks (the tree already matches the vault for them).
+     */
+    private async replayPendingEvents(): Promise<void> {
+        const events = [...this.pendingEvents.values()];
+        this.pendingEvents.clear();
+        try {
+            await this.batchTreeUpdates(async () => {
+                for (const replay of events) {
+                    // a new action may have started meanwhile: the handlers queue the rest again
+                    await replay();
+                }
+            });
+        } catch (error) {
+            logger.error("Error while replaying external file events:", error);
+        }
     }
 
 
@@ -120,12 +156,17 @@ export class Orchestrator {
             return { success: false, error: BUSY_ERROR };
         }
         this.setInconsistencyFlag(true);
+        this.plugin.setRebuildState("running");
         try {
+            // TreeRoot.recomputeTree puts the previous tree back if the build fails
             await this.treeRoot.recomputeTree(settings);
+            this.plugin.setRebuildState("idle");
             this.plugin.broadcastTreeUpdate();
             return { success: true };
         } catch (error) {
             logger.error("Error in recomputeTreeFromSettings:", error);
+            // The caller shows the error notice. The views keep the previous tree and are told.
+            this.plugin.setRebuildState("failed");
             return { success: false, error };
         } finally {
             this.setInconsistencyFlag(false);
@@ -211,6 +252,12 @@ export class Orchestrator {
     async syncExternalFileRename(file: TFile, oldPath: string): Promise<void> {
         try {
             if (this.getInconsistencyFlag()) {
+                // Replayed after the action. Skipped when the tree already has the new path and not
+                // the old one (our own rename).
+                this.queueEvent(`rename:${oldPath}>${file.path}`, async () => {
+                    if (!this.treeRoot.fileLeafRetriever(oldPath) && this.treeRoot.fileLeafRetriever(file.path)) return;
+                    await this.syncExternalFileRename(file, oldPath);
+                });
                 return;
             }
 
@@ -259,6 +306,9 @@ export class Orchestrator {
     async syncExternalFileModify(file: TFile): Promise<void> {
         try {
             if (this.getInconsistencyFlag()) {
+                // Replayed after the action. The handler compares the note with the tree, so a
+                // modification that matches the tree changes nothing.
+                this.queueEvent(`modify:${file.path}`, () => this.syncExternalFileModify(file));
                 return;
             }
 
@@ -336,6 +386,11 @@ export class Orchestrator {
     async syncExternalFileDelete(file: TFile): Promise<void> {
         try {
             if (this.getInconsistencyFlag()) {
+                // Replayed after the action. Skipped when the tree no longer has the note (our own delete).
+                this.queueEvent(`delete:${file.path}`, async () => {
+                    if (!this.treeRoot.fileLeafRetriever(file.path)) return;
+                    await this.syncExternalFileDelete(file);
+                });
                 return;
             }
 
