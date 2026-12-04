@@ -81,6 +81,11 @@ export class Orchestrator {
         this.pendingEvents.set(key, replay);
     }
 
+    /** How many batchTreeUpdates calls are running. While it is above 0, tree changes are only recorded. */
+    private batchDepth = 0;
+    /** Whether a sync handler changed the tree during the running batch. */
+    private batchDirty = false;
+
     /**
      * Applies the events that were held back during a plugin action, in order, through the same
      * handlers, and tells the views once. Events that the plugin's own writes caused are skipped

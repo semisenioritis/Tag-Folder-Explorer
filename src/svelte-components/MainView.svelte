@@ -2463,6 +2463,13 @@ top: 2px;
 left: 1px;
 }
 
+/*
+ * Markers: the pin and the legend dot. Each has a 20px hit area.
+ * A marker that is not shown cannot be clicked or focused. Markers appear while the card or row is
+ * hovered or holds focus, so a keyboard user focuses the row first and then tabs to its markers.
+ * A pinned item keeps a quiet pin: 40% at rest, full on hover or focus. A colored legend dot stays visible.
+ */
+.legend-button,
 .square {
 color: var(--tf-text-faint);
 opacity: 0;
