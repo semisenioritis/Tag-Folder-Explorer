@@ -106,12 +106,6 @@ export class Orchestrator {
         }
     }
 
-
-    /** How many batchTreeUpdates calls are running. While it is above 0, tree changes are only recorded. */
-    private batchDepth = 0;
-    /** Whether a sync handler changed the tree during the running batch. */
-    private batchDirty = false;
-
     /**
      * The tree was changed by a sync handler: drops the serialized copies and tells the views.
      * Inside batchTreeUpdates this only records the change, and the outermost batch does it once.
